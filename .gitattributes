@@ -1,0 +1,11 @@
+# Keep LF line endings everywhere (Windows checkouts included).
+# Migration files are checksummed by the migration runner, so their bytes must never change.
+* text=auto eol=lf
+*.sql text eol=lf
+
+# Binary files
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

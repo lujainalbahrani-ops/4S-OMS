@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "its-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.js"],
+      "port": 3100,
+      "url": "http://127.0.0.1:3100"
+    },
+    {
+      "name": "its-mockup",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "3150", "--bind", "127.0.0.1", "--directory", "mockups"],
+      "port": 3150,
+      "url": "http://127.0.0.1:3150"
+    }
+  ]
+}

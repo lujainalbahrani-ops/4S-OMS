@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Environment and secrets - never commit real values
+.env
+.env.*
+!.env.example
+
+# Runtime data
+storage/uploads/*
+!storage/uploads/.gitkeep
+logs/
+*.log
+npm-debug.log*
+
+# Test and tooling output
+test-results/
+playwright-report/
+blob-report/
+.playwright-browsers/
+coverage/
+
+# Source documents and legacy workbook.
+# These contain employee personal data (names, ID/Iqama numbers, mobiles)
+# and must never be pushed to a repository.
+Installations_Tracking_Attachments/
+*.xlsx
+*.xls
+*.docx
+# Import templates hold column headers only, so they may be committed.
+# "mockups/templates/WASL Form.xlsx" stays ignored: it carries the vendor's
+# customer block with a named contact's mobile and email.
+!mockups/templates/*TEMPLATE.xlsx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Shareable mockup build: embeds the vendor WASL template (contact details).
+mockups/share/

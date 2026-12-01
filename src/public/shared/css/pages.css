@@ -1,0 +1,22 @@
+/* Simple standalone pages (404, technician placeholder). */
+.centered-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--space-4);
+}
+
+.centered-page__card {
+  width: min(440px, 100%);
+  text-align: center;
+}
+
+.centered-page__code {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  color: var(--color-primary-600);
+}
+
+.centered-page__text {
+  color: var(--color-text-muted);
+}

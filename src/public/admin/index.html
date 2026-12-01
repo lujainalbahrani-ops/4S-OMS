@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Home · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+  </head>
+  <body data-page="home">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">IT</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Sprint 0 · Foundation</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span aria-hidden="true">&#9776;</span><span class="visually-hidden">Open navigation</span>
+          </button>
+          <h1 class="topbar__title">Home</h1>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <span class="topbar__user" data-user></span>
+        </header>
+
+        <main class="content" id="content">
+          <div class="page-header">
+            <h1>Installations Tracking System</h1>
+            <p>Technical foundation for GPS, Dashcam and SIM installation lifecycle management.</p>
+          </div>
+
+          <div class="grid">
+            <section class="card" aria-labelledby="status-title">
+              <div class="card__header">
+                <h2 class="card__title" id="status-title">System status</h2>
+                <button class="btn btn--secondary" type="button" data-refresh-status>Refresh</button>
+              </div>
+              <div class="card__body">
+                <dl class="kv">
+                  <dt>API</dt>
+                  <dd><span class="badge badge--neutral" data-status="api">Checking…</span></dd>
+                  <dt>Database</dt>
+                  <dd><span class="badge badge--neutral" data-status="database">Checking…</span></dd>
+                  <dt>Migrations</dt>
+                  <dd><span class="badge badge--neutral" data-status="migrations">Checking…</span></dd>
+                  <dt>Last checked</dt>
+                  <dd data-checked-at>–</dd>
+                </dl>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="scope-title">
+              <div class="card__header">
+                <h2 class="card__title" id="scope-title">About this build</h2>
+              </div>
+              <div class="card__body stack">
+                <div class="notice">
+                  This is the Sprint 0 application shell. Business modules appear in the navigation with the sprint
+                  in which they are planned and are not available yet.
+                </div>
+                <p>Operators and System Administrators will sign in to this interface. Technicians use a separate
+                  mobile submission form and never sign in.</p>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/home.js"></script>
+  </body>
+</html>
