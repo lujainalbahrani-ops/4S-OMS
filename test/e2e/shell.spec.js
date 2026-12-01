@@ -49,11 +49,13 @@ test("a wrong password shows a generic message", async ({ page }) => {
 test("after sign-in the shell shows status, the user and only permitted modules", async ({ page, isMobile }) => {
   const problems = collectProblems(page);
   await signIn(page);
-  await expect(page.getByRole("heading", { level: 1, name: "Installations Tracking System" })).toBeVisible();
+  await expect(page.locator("[data-greeting]")).toContainText("E2E");
   await expect(page.locator('[data-status="api"]')).toHaveText("Connected");
   await expect(page.locator('[data-status="database"]')).toHaveText("Connected");
+  await expect(page.locator('[data-module="users"]')).toBeVisible();
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
-  // Wide screens: sign-out in the top bar. Phones: inside the slide-out menu.
+  else await page.locator("[data-user-menu]").click();
+  // Wide window: sign-out in the user menu. Narrow window: inside the slide-out menu.
   await expect(page.locator("[data-sign-out]:visible")).toHaveCount(1);
   await expect(page.locator("a.nav__item", { hasText: "Users & Roles" })).toBeVisible();
   await expect(page.locator(".nav__item", { hasText: "Approvals" })).toHaveAttribute("aria-disabled", "true");
@@ -71,7 +73,7 @@ test("Users & Roles, Technician List and Audit Log work end to end", async ({ pa
 
   const name = "E2E Tech " + Date.now().toString(36);
   await page.goto("/admin/technicians.html");
-  await page.getByRole("button", { name: "+ Add technician" }).click();
+  await page.getByRole("button", { name: "Add technician" }).click();
   await page.getByLabel("Name as shown in the technician form").fill(name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator(`[data-technician-row="${name}"]`)).toBeVisible();
@@ -85,6 +87,7 @@ test("Users & Roles, Technician List and Audit Log work end to end", async ({ pa
 test("signing out returns to the sign-in page", async ({ page, isMobile }) => {
   await signIn(page);
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
+  else await page.locator("[data-user-menu]").click();
   await page.locator("[data-sign-out]:visible").click();
   await expect(page).toHaveURL(/\/admin\/login\.html/);
   await page.goto("/admin/users.html");

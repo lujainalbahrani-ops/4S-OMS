@@ -8,15 +8,16 @@
 
   function openDialog(t) {
     var isNew = !t;
-    var name = el("input", { className: "input", type: "text", maxlength: "100", value: t ? t.displayName : "", required: true });
+    var name = el("input", { className: "input", type: "text", maxlength: "100", value: t ? t.displayName : "", required: true, placeholder: "e.g. Waleed H." });
     var d = ui.openDialog({
       title: isNew ? "Add technician" : "Rename technician",
+      icon: isNew ? "user-plus" : "pencil",
       submitLabel: isNew ? "Add" : "Save",
       onSubmit: async function () {
         if (isNew) await global.ItsApi.post("/api/admin/technicians", { displayName: name.value });
         else await global.ItsApi.patch("/api/admin/technicians/" + t.id, { displayName: name.value });
         await load();
-        ui.toast(isNew ? "Technician added" : "Saved");
+        ui.toast(isNew ? "Technician added" : "Changes saved");
       },
     });
     d.body.appendChild(ui.field("Name as shown in the technician form", name, "Each name must be unique."));
@@ -33,6 +34,14 @@
     }
   }
 
+  function renderStats() {
+    var box = ui.clear(document.querySelector("[data-stats]"));
+    var active = state.items.filter(function (t) { return t.isActive; }).length;
+    box.appendChild(ui.stat("hard-hat", state.items.length, "Technicians"));
+    box.appendChild(ui.stat("circle-check", active, "Active — shown in the form", "green"));
+    box.appendChild(ui.stat("circle-x", state.items.length - active, "Inactive", "slate"));
+  }
+
   function render() {
     var body = ui.clear(document.querySelector("[data-body]"));
     var q = state.q.toLowerCase();
@@ -42,17 +51,17 @@
     });
     document.querySelector("[data-count]").textContent = rows.length + " of " + state.items.length;
     if (!rows.length) {
-      body.appendChild(el("tr", {}, [el("td", { colspan: "4", className: "table__empty", text: state.items.length ? "No technician matches." : "No technicians yet. Add the first one." })]));
+      body.appendChild(ui.emptyState("hard-hat", state.items.length ? "No technician matches." : "No technicians yet. Add the first one.", 4));
       return;
     }
     rows.forEach(function (t) {
       body.appendChild(el("tr", { "data-technician-row": t.displayName }, [
-        el("td", {}, [el("strong", { text: t.displayName })]),
+        el("td", {}, [el("div", { className: "person" }, [ui.avatar(t.displayName), el("span", { className: "person__name", text: t.displayName })])]),
         el("td", {}, [t.isActive ? ui.badge("Active", "success") : ui.badge("Inactive", "neutral")]),
-        el("td", { text: ui.formatDateTime(t.createdAt) }),
+        el("td", { className: "nowrap muted", text: ui.formatDateTime(t.createdAt) }),
         el("td", {}, [el("div", { className: "row-actions" }, [
-          el("button", { className: "btn btn--secondary btn--small", type: "button", text: "Rename", onclick: function () { openDialog(t); } }),
-          el("button", { className: "btn btn--ghost btn--small", type: "button", text: t.isActive ? "Make inactive" : "Make active", onclick: function () { toggleActive(t); } }),
+          ui.iconButton("pencil", "Rename", "btn btn--secondary btn--small", function () { openDialog(t); }),
+          ui.iconButton(t.isActive ? "circle-x" : "circle-check", t.isActive ? "Make inactive" : "Make active", "btn btn--ghost btn--small", function () { toggleActive(t); }),
         ])]),
       ]));
     });
@@ -60,6 +69,7 @@
 
   async function load() {
     state.items = await global.ItsApi.get("/api/admin/technicians");
+    renderStats();
     render();
   }
 

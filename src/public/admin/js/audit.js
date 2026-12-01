@@ -7,18 +7,19 @@
   var PAGE_SIZE = 50;
   var state = { page: 1, filters: {} };
 
-  var ACTION_LABELS = {
-    "auth.login": ["Signed in", "success"],
-    "auth.login_failed": ["Sign-in failed", "danger"],
-    "user.created": ["User created", "neutral"],
-    "user.updated": ["User changed", "neutral"],
-    "user.password_reset": ["Password reset", "warning"],
-    "user.password_changed": ["Password changed", "neutral"],
-    "role.created": ["Role created", "neutral"],
-    "role.updated": ["Role changed", "neutral"],
-    "role.deleted": ["Role deleted", "warning"],
-    "technician.created": ["Technician added", "neutral"],
-    "technician.updated": ["Technician changed", "neutral"],
+  // action -> [label, tone, icon]
+  var ACTIONS = {
+    "auth.login": ["Signed in", "success", "circle-check"],
+    "auth.login_failed": ["Sign-in failed", "danger", "triangle-alert"],
+    "user.created": ["User created", "neutral", "user-plus"],
+    "user.updated": ["User changed", "neutral", "user-cog"],
+    "user.password_reset": ["Password reset", "warning", "key-round"],
+    "user.password_changed": ["Password changed", "neutral", "key-round"],
+    "role.created": ["Role created", "neutral", "shield"],
+    "role.updated": ["Role changed", "neutral", "shield"],
+    "role.deleted": ["Role deleted", "warning", "trash-2"],
+    "technician.created": ["Technician added", "neutral", "hard-hat"],
+    "technician.updated": ["Technician changed", "neutral", "hard-hat"],
   };
 
   function fmt(v) {
@@ -35,9 +36,7 @@
     var keys = Object.keys(Object.assign({}, before, after));
     var list = el("ul", { className: "change-list" });
     keys.forEach(function (k) {
-      var b = JSON.stringify(before[k]);
-      var a = JSON.stringify(after[k]);
-      if (item.before && b === a) return;
+      if (item.before && JSON.stringify(before[k]) === JSON.stringify(after[k])) return;
       list.appendChild(el("li", {}, [
         el("span", { className: "change-list__key", text: k + ": " }),
         item.before ? el("span", { className: "change-list__old", text: fmt(before[k]) }) : null,
@@ -54,13 +53,16 @@
   function render(data) {
     var body = ui.clear(document.querySelector("[data-body]"));
     document.querySelector("[data-count]").textContent = data.total + " entr" + (data.total === 1 ? "y" : "ies");
-    if (!data.items.length) body.appendChild(el("tr", {}, [el("td", { colspan: "5", className: "table__empty", text: "No entries match." })]));
+    if (!data.items.length) body.appendChild(ui.emptyState("scroll-text", "No entries match.", 5));
     data.items.forEach(function (it) {
-      var label = ACTION_LABELS[it.action] || [it.action, "neutral"];
+      var a = ACTIONS[it.action] || [it.action, "neutral", "activity"];
       body.appendChild(el("tr", { "data-audit-row": it.action }, [
-        el("td", { className: "nowrap", text: ui.formatDateTime(it.at) }),
-        el("td", { text: it.actor.label }),
-        el("td", {}, [ui.badge(label[0], label[1])]),
+        el("td", { className: "nowrap", title: ui.formatDateTime(it.at) }, [
+          el("div", { text: ui.relativeTime(it.at) }),
+          el("div", { className: "muted small", text: ui.formatDateTime(it.at) }),
+        ]),
+        el("td", {}, [el("div", { className: "person" }, [ui.avatar(it.actor.label, true), el("span", { text: it.actor.label })])]),
+        el("td", {}, [el("span", { className: "action action--" + a[1] }, [el("span", { className: "action__icon" }, [ui.icon(a[2])]), a[0]])]),
         el("td", {}, [el("div", { text: it.entityLabel || "–" }), el("div", { className: "muted small", text: it.entityType })]),
         el("td", {}, [changes(it)]),
       ]));
@@ -68,10 +70,10 @@
 
     var pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
     var pager = ui.clear(document.querySelector("[data-pager]"));
-    var prev = el("button", { className: "btn btn--secondary btn--small", type: "button", text: "Previous", disabled: state.page <= 1 });
-    var next = el("button", { className: "btn btn--secondary btn--small", type: "button", text: "Next", disabled: state.page >= pages });
-    prev.addEventListener("click", function () { state.page -= 1; load(); });
-    next.addEventListener("click", function () { state.page += 1; load(); });
+    var prev = ui.iconButton("chevron-left", "Previous", "btn btn--secondary btn--small", function () { state.page -= 1; load(); });
+    var next = ui.iconButton("chevron-right", "Next", "btn btn--secondary btn--small", function () { state.page += 1; load(); });
+    prev.disabled = state.page <= 1;
+    next.disabled = state.page >= pages;
     pager.appendChild(prev);
     pager.appendChild(el("span", { className: "muted", text: "Page " + state.page + " of " + pages }));
     pager.appendChild(next);

@@ -20,7 +20,8 @@
     "db:check": "node scripts/db-check.js",
     "db:migrate": "node scripts/migrate.js up",
     "db:migrate:status": "node scripts/migrate.js status",
-    "admin:create": "node scripts/create-admin.js"
+    "admin:create": "node scripts/create-admin.js",
+    "assets:build": "node scripts/build-assets.js"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",
@@ -38,9 +39,12 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@fontsource/fira-code": "5.3.0",
+    "@fontsource/fira-sans": "5.3.0",
     "@playwright/test": "1.65.0",
     "eslint": "9.39.5",
     "globals": "17.14.0",
+    "lucide-static": "1.85.0",
     "nodemon": "3.1.14",
     "supertest": "7.3.2"
   }

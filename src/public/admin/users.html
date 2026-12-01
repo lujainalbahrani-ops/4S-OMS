@@ -6,6 +6,8 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Users &amp; Roles · Installations Tracking</title>
     <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
     <link rel="stylesheet" href="/shared/css/tokens.css" />
     <link rel="stylesheet" href="/shared/css/base.css" />
     <link rel="stylesheet" href="/shared/css/shell.css" />
@@ -15,39 +17,41 @@
     <div class="shell" data-nav-open="false">
       <aside class="sidebar" id="sidebar" aria-label="Main navigation">
         <div class="sidebar__brand">
-          <span class="sidebar__logo" aria-hidden="true">IT</span>
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
           <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
         </div>
         <nav class="nav" data-nav></nav>
-        <div class="sidebar__footer">Sprint 1 · Security</div>
+        <div class="sidebar__footer">Local development · Sprint 1</div>
       </aside>
       <div class="scrim" data-nav-scrim></div>
       <div class="main">
         <header class="topbar">
-          <button class="btn btn--ghost topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
-            <span aria-hidden="true">&#9776;</span><span class="visually-hidden">Open navigation</span>
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
           </button>
-          <h1 class="topbar__title">Users &amp; Roles</h1>
+          <div class="topbar__title">Users &amp; Roles</div>
           <span class="badge badge--warning topbar__env">Local development</span>
-          <span class="topbar__user" data-user></span>
+          <div class="topbar__user" data-user></div>
         </header>
         <main class="content" id="content">
           <div class="page-header page-header--actions">
             <div>
+              <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-shield-check"></use></svg>Administration</div>
               <h1>Users &amp; Roles</h1>
               <p>Who can sign in and what each user type may do. Technicians do not sign in; manage them in the Technician List.</p>
             </div>
-            <button class="btn btn--primary" type="button" data-add></button>
+            <button class="btn btn--primary" type="button" data-add><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-plus"></use></svg><span data-add-label>Add user</span></button>
           </div>
+          <div class="stats" data-stats></div>
           <div class="tabs" role="tablist">
-            <button class="tabs__tab" type="button" role="tab" aria-selected="true" data-tab="users">Users</button>
-            <button class="tabs__tab" type="button" role="tab" aria-selected="false" data-tab="roles">Roles (user types)</button>
+            <button class="tabs__tab" type="button" role="tab" aria-selected="true" data-tab="users"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-users"></use></svg> Users</button>
+            <button class="tabs__tab" type="button" role="tab" aria-selected="false" data-tab="roles"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-key-round"></use></svg> Roles (user types)</button>
           </div>
           <section class="card" data-panel="users">
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
-                <tbody data-users-body><tr><td colspan="6" class="table__empty">Loading…</td></tr></tbody>
+                <thead><tr><th>User</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+                <tbody data-users-body><tr><td colspan="5" class="table__empty">Loading…</td></tr></tbody>
               </table>
             </div>
           </section>

@@ -10,6 +10,10 @@ Bin Quraya's system for the installation lifecycle of **GPS devices, dashcams an
 
 Node.js (20.19+; DMS baseline) · Express 5 · PostgreSQL 16 with raw parameterised SQL (`pg`) · Joi · express-session + connect-pg-simple · bcryptjs · Helmet · express-rate-limit · CORS · morgan + JSON logger · dotenv · busboy (multipart uploads) · static HTML / CSS / vanilla JS (no framework, no build step) · node:test · Supertest · Playwright · ESLint 9 · GitHub Actions.
 
+## Design
+
+The admin interface (desktop only; phones are for the technician app) uses the "Graphite & Ember" design: graphite sidebar, frosted top bar, Bin Quraya red with safety-orange accents, light and dark themes (user menu → Dark theme, remembered per browser). Tokens are in [src/public/shared/css/tokens.css](src/public/shared/css/tokens.css). Fonts (Fira Sans, Fira Code; SIL OFL) and icons (Lucide; ISC) are self-hosted because the Content-Security-Policy allows same-origin files only. Rebuild them after changing the lists in [scripts/build-assets.js](scripts/build-assets.js) with `npm run assets:build`.
+
 ## Quick start (local)
 
 Full instructions, including installing PostgreSQL: [LOCAL_DEVELOPMENT_SETUP.md](LOCAL_DEVELOPMENT_SETUP.md).

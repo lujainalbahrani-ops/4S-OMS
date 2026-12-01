@@ -6,6 +6,8 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Home · Installations Tracking</title>
     <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
     <link rel="stylesheet" href="/shared/css/tokens.css" />
     <link rel="stylesheet" href="/shared/css/base.css" />
     <link rel="stylesheet" href="/shared/css/shell.css" />
@@ -15,69 +17,44 @@
     <div class="shell" data-nav-open="false">
       <aside class="sidebar" id="sidebar" aria-label="Main navigation">
         <div class="sidebar__brand">
-          <span class="sidebar__logo" aria-hidden="true">IT</span>
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
           <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
         </div>
         <nav class="nav" data-nav></nav>
-        <div class="sidebar__footer">Sprint 1 · Security</div>
+        <div class="sidebar__footer">Local development · Sprint 1</div>
       </aside>
       <div class="scrim" data-nav-scrim></div>
-
       <div class="main">
         <header class="topbar">
-          <button class="btn btn--ghost topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
-            <span aria-hidden="true">&#9776;</span><span class="visually-hidden">Open navigation</span>
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
           </button>
-          <h1 class="topbar__title">Home</h1>
+          <div class="topbar__title">Home</div>
           <span class="badge badge--warning topbar__env">Local development</span>
-          <span class="topbar__user" data-user></span>
+          <div class="topbar__user" data-user></div>
         </header>
-
         <main class="content" id="content">
-          <div class="page-header">
-            <h1>Installations Tracking System</h1>
-            <p>Technical foundation for GPS, Dashcam and SIM installation lifecycle management.</p>
+          <section class="hero">
+            <div class="hero__eyebrow">Installations Tracking System</div>
+            <h1 data-greeting>Welcome back</h1>
+            <p>GPS, Dashcam, AI camera, PWAS and SIM installations across the Bin Quraya fleet, from the technician's submission to approval, FMS update and audit.</p>
+          </section>
+          <div class="section-title"><span>System status</span><button class="btn btn--secondary btn--small" type="button" data-refresh-status><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-refresh-cw"></use></svg> Refresh</button></div>
+          <div class="stats">
+            <div class="stat"><span class="stat__icon stat__icon--green"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-activity"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="api">Checking…</span></div><div class="stat__label">API</div></div></div>
+            <div class="stat"><span class="stat__icon stat__icon--slate"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-database"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="database">Checking…</span></div><div class="stat__label">Database</div></div></div>
+            <div class="stat"><span class="stat__icon stat__icon--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-layers"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="migrations">Checking…</span></div><div class="stat__label">Migrations</div></div></div>
+            <div class="stat"><span class="stat__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-clock"></use></svg></span><div><div class="stat__value"><span class="small" data-checked-at>–</span></div><div class="stat__label">Last checked</div></div></div>
           </div>
-
-          <div class="grid">
-            <section class="card" aria-labelledby="status-title">
-              <div class="card__header">
-                <h2 class="card__title" id="status-title">System status</h2>
-                <button class="btn btn--secondary" type="button" data-refresh-status>Refresh</button>
-              </div>
-              <div class="card__body">
-                <dl class="kv">
-                  <dt>API</dt>
-                  <dd><span class="badge badge--neutral" data-status="api">Checking…</span></dd>
-                  <dt>Database</dt>
-                  <dd><span class="badge badge--neutral" data-status="database">Checking…</span></dd>
-                  <dt>Migrations</dt>
-                  <dd><span class="badge badge--neutral" data-status="migrations">Checking…</span></dd>
-                  <dt>Last checked</dt>
-                  <dd data-checked-at>–</dd>
-                </dl>
-              </div>
-            </section>
-
-            <section class="card" aria-labelledby="scope-title">
-              <div class="card__header">
-                <h2 class="card__title" id="scope-title">About this build</h2>
-              </div>
-              <div class="card__body stack">
-                <div class="notice">
-                  Sprint 1 (security part): sign-in, Users &amp; Roles, Technician List and Audit Log are available.
-                  Modules planned for later sprints appear in the navigation with their sprint number.
-                </div>
-                <p>Operators and System Administrators sign in to this interface. Technicians use a separate
-                  mobile submission form and never sign in.</p>
-              </div>
-            </section>
-          </div>
+          <div class="section-title"><span>Your modules</span></div>
+          <div class="modules" data-modules></div>
+          <div class="section-title" data-planned-title><span>Coming in the next sprints</span></div>
+          <div class="modules" data-planned></div>
         </main>
       </div>
     </div>
-
     <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
     <script src="/shared/js/nav-registry.js"></script>
     <script src="/shared/js/shell.js"></script>
     <script src="/admin/js/home.js"></script>

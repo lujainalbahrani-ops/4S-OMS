@@ -6,58 +6,77 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Sign in · Installations Tracking</title>
     <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
     <link rel="stylesheet" href="/shared/css/tokens.css" />
     <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
     <link rel="stylesheet" href="/shared/css/pages.css" />
   </head>
   <body data-page="login">
-    <main class="centered-page">
-      <div class="card centered-page__card auth-card">
-        <div class="auth-card__brand">
-          <span class="sidebar__logo auth-card__logo" aria-hidden="true">IT</span>
-          <div>
-            <div class="auth-card__name">Installations Tracking</div>
-            <div class="auth-card__sub">Bin Quraya</div>
-          </div>
+    <div class="auth">
+      <section class="auth__brand" aria-hidden="true">
+        <div class="auth__logo">
+          <span class="sidebar__logo">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
         </div>
+        <div class="auth__pitch">
+          <h2>Every installation, <span>tracked end to end.</span></h2>
+          <p>GPS, Dashcam, AI camera, PWAS and SIM inventory, technician operations, approvals and the audit trail, in one controlled place.</p>
+          <ul class="auth__features">
+            <li><svg class="icon" focusable="false"><use href="/shared/img/icons.svg#i-satellite-dish"></use></svg>Devices and SIMs from stock to installation</li>
+            <li><svg class="icon" focusable="false"><use href="/shared/img/icons.svg#i-clipboard-check"></use></svg>Technician submissions reviewed before they apply</li>
+            <li><svg class="icon" focusable="false"><use href="/shared/img/icons.svg#i-scroll-text"></use></svg>Every change recorded with a name and time</li>
+          </ul>
+        </div>
+        <div class="auth__foot">Local development · internal use only</div>
+      </section>
 
-        <form class="auth-form" data-login-form novalidate>
-          <h1 class="auth-card__title">Sign in</h1>
-          <label class="field">
-            <span class="field__label">Email</span>
-            <input class="input" type="email" name="email" autocomplete="username" required maxlength="254" />
-          </label>
-          <label class="field">
-            <span class="field__label">Password</span>
-            <input class="input" type="password" name="password" autocomplete="current-password" required maxlength="1024" />
-          </label>
-          <p class="form-error" role="alert" data-login-error hidden></p>
-          <button class="btn btn--primary btn--block" type="submit">Sign in</button>
-          <p class="auth-card__note">Technicians do not sign in here: they use the technician form.</p>
-        </form>
+      <main class="auth__panel">
+        <div class="card auth-card">
+          <form class="auth-form" data-login-form novalidate>
+            <div>
+              <h1 class="auth-card__title">Sign in</h1>
+              <p class="auth-card__lead">Welcome back. Use your work email to continue.</p>
+            </div>
+            <label class="field">
+              <span class="field__label">Email</span>
+              <span class="input-wrap"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-mail"></use></svg><input class="input" type="email" name="email" autocomplete="username" required maxlength="254" placeholder="name@binquraya.com" /></span>
+            </label>
+            <label class="field">
+              <span class="field__label">Password</span>
+              <span class="input-wrap"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-lock"></use></svg><input class="input" type="password" name="password" autocomplete="current-password" required maxlength="1024" /></span>
+            </label>
+            <p class="form-error" role="alert" data-login-error hidden></p>
+            <button class="btn btn--primary btn--block" type="submit">Sign in</button>
+            <p class="auth-card__note"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-info"></use></svg>Technicians do not sign in here: they use the technician form on their phone.</p>
+          </form>
 
-        <form class="auth-form" data-change-form novalidate hidden>
-          <h1 class="auth-card__title">Change your password</h1>
-          <p class="auth-card__note" data-change-intro>Choose a new password.</p>
-          <label class="field">
-            <span class="field__label">Current or temporary password</span>
-            <input class="input" type="password" name="currentPassword" autocomplete="current-password" required maxlength="1024" />
-          </label>
-          <label class="field">
-            <span class="field__label">New password</span>
-            <input class="input" type="password" name="newPassword" autocomplete="new-password" required maxlength="128" />
-            <span class="field__hint">At least 12 characters.</span>
-          </label>
-          <label class="field">
-            <span class="field__label">Repeat new password</span>
-            <input class="input" type="password" name="repeatPassword" autocomplete="new-password" required maxlength="128" />
-          </label>
-          <p class="form-error" role="alert" data-change-error hidden></p>
-          <button class="btn btn--primary btn--block" type="submit">Save new password</button>
-          <button class="btn btn--ghost btn--block" type="button" data-change-cancel hidden>Cancel</button>
-        </form>
-      </div>
-    </main>
+          <form class="auth-form" data-change-form novalidate hidden>
+            <div>
+              <h1 class="auth-card__title">Change your password</h1>
+              <p class="auth-card__lead" data-change-intro>Choose a new password.</p>
+            </div>
+            <label class="field">
+              <span class="field__label">Current or temporary password</span>
+              <input class="input" type="password" name="currentPassword" autocomplete="current-password" required maxlength="1024" />
+            </label>
+            <label class="field">
+              <span class="field__label">New password</span>
+              <input class="input" type="password" name="newPassword" autocomplete="new-password" required maxlength="128" />
+              <span class="field__hint">At least 12 characters.</span>
+            </label>
+            <label class="field">
+              <span class="field__label">Repeat new password</span>
+              <input class="input" type="password" name="repeatPassword" autocomplete="new-password" required maxlength="128" />
+            </label>
+            <p class="form-error" role="alert" data-change-error hidden></p>
+            <button class="btn btn--primary btn--block" type="submit">Save new password</button>
+            <button class="btn btn--ghost btn--block" type="button" data-change-cancel hidden>Cancel</button>
+          </form>
+        </div>
+      </main>
+    </div>
     <script src="/shared/js/api-client.js"></script>
     <script src="/admin/js/login.js"></script>
   </body>

@@ -4,6 +4,9 @@
 (function (global, document) {
   "use strict";
 
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var SPRITE = "/shared/img/icons.svg";
+
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     Object.keys(attrs || {}).forEach(function (key) {
@@ -22,9 +25,42 @@
     return node;
   }
 
+  /** Lucide icon from the self-hosted sprite (decorative: hidden from screen readers). */
+  function icon(name, extraClass) {
+    var svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "icon" + (extraClass ? " " + extraClass : ""));
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    var use = document.createElementNS(SVG_NS, "use");
+    use.setAttribute("href", SPRITE + "#i-" + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  /** Button with an icon and a visible label. */
+  function iconButton(iconName, label, className, onClick, attrs) {
+    var b = el("button", Object.assign({ className: className || "btn btn--secondary btn--small", type: "button" }, attrs || {}), [icon(iconName, "icon--sm"), label]);
+    if (onClick) b.addEventListener("click", onClick);
+    return b;
+  }
+
   function clear(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
     return node;
+  }
+
+  function initials(name) {
+    var parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+    var first = parts[0] ? parts[0][0] : "?";
+    var last = parts.length > 1 ? parts[parts.length - 1].replace(/[^A-Za-z؀-ۿ]/g, "")[0] || "" : "";
+    return (first + last).toUpperCase();
+  }
+
+  var AVATAR_TONES = ["", "avatar--slate", "avatar--amber", "avatar--rose", "avatar--teal"];
+  function avatar(name, small) {
+    var h = 0;
+    String(name || "").split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; });
+    return el("span", { className: "avatar " + AVATAR_TONES[h % AVATAR_TONES.length] + (small ? " avatar--sm" : ""), "aria-hidden": "true", text: initials(name) });
   }
 
   function formatDateTime(value) {
@@ -34,8 +70,24 @@
     return d.toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 
+  function relativeTime(value) {
+    if (!value) return "Never";
+    var diff = (Date.now() - new Date(value).getTime()) / 1000;
+    if (diff < 60) return "Just now";
+    if (diff < 3600) return Math.floor(diff / 60) + " min ago";
+    if (diff < 86400) return Math.floor(diff / 3600) + " h ago";
+    if (diff < 7 * 86400) return Math.floor(diff / 86400) + " d ago";
+    return formatDateTime(value);
+  }
+
   function badge(text, tone) {
     return el("span", { className: "badge badge--" + (tone || "neutral"), text: text });
+  }
+
+  function emptyState(iconName, text, colspan) {
+    return el("tr", {}, [el("td", { colspan: String(colspan), className: "table__empty" }, [
+      el("div", { className: "empty" }, [icon(iconName), el("span", { text: text })]),
+    ])]);
   }
 
   var toastTimer = null;
@@ -45,11 +97,13 @@
       node = el("div", { className: "toast", role: "status", "aria-live": "polite", "data-toast": "" });
       document.body.appendChild(node);
     }
-    node.textContent = message;
+    clear(node);
+    node.appendChild(icon(tone === "danger" ? "triangle-alert" : "circle-check"));
+    node.appendChild(el("span", { text: message }));
     node.className = "toast toast--" + (tone || "success") + " toast--visible";
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
-      node.className = "toast";
+      node.className = "toast toast--" + (tone || "success");
     }, 3500);
   }
 
@@ -64,15 +118,19 @@
 
   /**
    * Modal dialog built on <dialog>. Returns { dialog, body, error, close }.
-   * options: title, submitLabel, onSubmit(async) -> close on success; cancelLabel.
+   * options: title, icon, submitLabel, onSubmit(async) -> close on success; cancelLabel.
    */
   function openDialog(options) {
-    var error = el("p", { className: "form-error", role: "alert", hidden: true });
+    var errorText_ = el("span");
+    var error = el("p", { className: "form-error", role: "alert", hidden: true }, [icon("triangle-alert", "icon--sm"), errorText_]);
     var body = el("div", { className: "dialog__body" });
     var submit = options.submitLabel ? el("button", { className: "btn btn--primary", type: "submit", text: options.submitLabel }) : null;
     var cancel = el("button", { className: "btn btn--secondary", type: "button", text: options.cancelLabel || (submit ? "Cancel" : "Close") });
     var form = el("form", { className: "dialog__form", method: "dialog", novalidate: true }, [
-      el("h2", { className: "dialog__title", text: options.title }),
+      el("div", { className: "dialog__head" }, [
+        el("span", { className: "dialog__head-icon" }, [icon(options.icon || "sparkles")]),
+        el("h2", { className: "dialog__title", text: options.title }),
+      ]),
       body,
       error,
       el("div", { className: "dialog__actions" }, [cancel, submit]),
@@ -98,7 +156,7 @@
         var keepOpen = await options.onSubmit();
         if (!keepOpen) close();
       } catch (err) {
-        error.textContent = errorText(err);
+        errorText_.textContent = errorText(err);
         error.hidden = false;
       } finally {
         if (submit) submit.disabled = false;
@@ -133,5 +191,16 @@
     return wrap;
   }
 
-  global.ItsUi = { el: el, clear: clear, formatDateTime: formatDateTime, badge: badge, toast: toast, errorText: errorText, openDialog: openDialog, field: field, checkboxList: checkboxList };
+  function stat(iconName, value, label, tone) {
+    return el("div", { className: "stat" }, [
+      el("span", { className: "stat__icon" + (tone ? " stat__icon--" + tone : "") }, [icon(iconName)]),
+      el("div", {}, [el("div", { className: "stat__value", text: String(value) }), el("div", { className: "stat__label", text: label })]),
+    ]);
+  }
+
+  global.ItsUi = {
+    el: el, icon: icon, iconButton: iconButton, clear: clear, avatar: avatar, initials: initials,
+    formatDateTime: formatDateTime, relativeTime: relativeTime, badge: badge, emptyState: emptyState,
+    toast: toast, errorText: errorText, openDialog: openDialog, field: field, checkboxList: checkboxList, stat: stat,
+  };
 })(window, document);

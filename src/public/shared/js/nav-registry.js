@@ -1,8 +1,8 @@
 /* Navigation registry for the admin shell (plain browser script).
-   Each entry names the permission that gates it; the sidebar shows only what
-   the signed-in user may open. The server enforces permissions; the sidebar
-   only mirrors them. Entries with `available: false` are placeholders for
-   modules planned in later sprints (Data Model v0.3, section 9). */
+   Each entry names the permission that gates it; the sidebar and the home page
+   show only what the signed-in user may open. The server enforces
+   permissions; the screens only mirror them. Entries without `available` are
+   modules planned for a later sprint (Data Model v0.3, section 9). */
 (function (global) {
   "use strict";
 
@@ -10,41 +10,41 @@
     {
       heading: "Overview",
       items: [
-        { id: "home", label: "Home", href: "/admin/", available: true },
-        { id: "dashboard", label: "Dashboard", permission: "dashboard.view", sprint: 6 },
+        { id: "home", label: "Home", icon: "house", href: "/admin/", available: true },
+        { id: "dashboard", label: "Dashboard", icon: "layout-dashboard", permission: "dashboard.view", sprint: 6, desc: "Fleet-wide figures, warnings and charts per department." },
       ],
     },
     {
       heading: "Operations",
       items: [
-        { id: "approvals", label: "Approvals", permission: "operations.approve", sprint: 4 },
-        { id: "fms", label: "FMS Updates", permission: "fms.confirm", sprint: 4 },
-        { id: "operations", label: "Operations", permission: "operations.view", sprint: 4 },
+        { id: "approvals", label: "Approvals", icon: "clipboard-check", permission: "operations.approve", sprint: 4, desc: "Review technician submissions and apply them." },
+        { id: "fms", label: "FMS Updates", icon: "refresh-cw", permission: "fms.confirm", sprint: 4, desc: "Changes to enter in the FMS, confirmed with your name." },
+        { id: "operations", label: "Operations", icon: "history", permission: "operations.view", sprint: 4, desc: "Every operation, with technician reports." },
       ],
     },
     {
       heading: "Fleet & Inventory",
       items: [
-        { id: "assets", label: "Assets", permission: "assets.view", sprint: 1 },
-        { id: "devices", label: "Devices", permission: "inventory.view", sprint: 2 },
-        { id: "sims", label: "SIM Cards", permission: "inventory.view", sprint: 2 },
+        { id: "assets", label: "Assets", icon: "truck", permission: "assets.view", sprint: 1, desc: "BQ FLEET assets, departments and drivers." },
+        { id: "devices", label: "Devices", icon: "cpu", permission: "inventory.view", sprint: 2, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
+        { id: "sims", label: "SIM Cards", icon: "card-sim", permission: "inventory.view", sprint: 2, desc: "GPS and Dashcam SIM inventory and status." },
       ],
     },
     {
       heading: "SIM Management",
       items: [
-        { id: "consumption", label: "SIM Consumption", permission: "consumption.import", sprint: 5 },
-        { id: "cancellation", label: "Cancellation Batches", permission: "cancellation.manage", sprint: 5 },
+        { id: "consumption", label: "SIM Consumption", icon: "gauge", permission: "consumption.import", sprint: 5, desc: "Weekly usage imports and warnings." },
+        { id: "cancellation", label: "Cancellation Batches", icon: "ban", permission: "cancellation.manage", sprint: 5, desc: "Public SIMs sent to IOT for cancellation." },
       ],
     },
     {
       heading: "Administration",
       items: [
-        { id: "users", label: "Users & Roles", href: "/admin/users.html", permission: "users.manage", available: true },
-        { id: "technicians", label: "Technician List", href: "/admin/technicians.html", permission: "technicians.manage", available: true },
-        { id: "audit", label: "Audit Log", href: "/admin/audit.html", permission: "audit.view", available: true },
-        { id: "employees", label: "Employees", permission: "employees.view", sprint: 1 },
-        { id: "integrations", label: "Google Sheets Sync", permission: "integrations.manage", sprint: 1 },
+        { id: "users", label: "Users & Roles", icon: "shield-check", href: "/admin/users.html", permission: "users.manage", available: true, desc: "Who can sign in and what each user type may do." },
+        { id: "technicians", label: "Technician List", icon: "hard-hat", href: "/admin/technicians.html", permission: "technicians.manage", available: true, desc: "Names offered in the technician form." },
+        { id: "audit", label: "Audit Log", icon: "scroll-text", href: "/admin/audit.html", permission: "audit.view", available: true, desc: "Every change and sign-in, permanently recorded." },
+        { id: "employees", label: "Employees", icon: "id-card", permission: "employees.view", sprint: 1, desc: "BQ EMP employees, synced from Google Sheets." },
+        { id: "integrations", label: "Google Sheets Sync", icon: "database", permission: "integrations.manage", sprint: 1, desc: "BQ FLEET and BQ EMP synchronisation." },
       ],
     },
   ];
