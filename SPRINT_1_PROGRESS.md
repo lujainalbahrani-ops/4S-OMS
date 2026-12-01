@@ -144,7 +144,7 @@ Decisions are recorded in [SPRINT_0_REVIEW.md](SPRINT_0_REVIEW.md).
   - Live sheet result: Registration 2,347 dates (1,791 converted from Hijri), MVPI 1,468, Operation Card 424.
   - 8 dates are unreadable in BQ FLEET itself.
 - **English plate for WASL:**
-  - Converted from the Arabic plate in the format `1234-ABJ`.
+  - Converted from the Arabic plate, letters reversed (checked against a real vehicle): `أ ب ح 1234` → `1234-JBA`.
   - All 2,354 real plates convert; the remaining placeholder cells ("ـــــ") are treated as empty.
 - **Administration section:** System Administrator only (migration `005`). Operators keep the driver picker on the asset profile.
 - **Screens follow the approved mockup:**

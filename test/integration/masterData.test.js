@@ -183,7 +183,7 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.equal(parsed.rejected, 2);
       const a = parsed.assets[0];
       assert.equal(a.plate, "أ ب ح 1001");
-      assert.equal(a.plateEn, "1001-ABJ");
+      assert.equal(a.plateEn, "1001-JBA");
       assert.equal(a.serialReg, "SR1");
       assert.equal(a.year, 2022);
       assert.deepEqual(a.documents.map((d) => [d.type, d.date]), [["registration", "2027-03-15"], ["operation_card", "2026-11-01"]]);
@@ -235,12 +235,12 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
     });
 
     test("Arabic plates are converted to the English plate for WASL", () => {
-      assert.equal(toEnglishPlate("أ ب ح 1234").value, "1234-ABJ");
-      assert.equal(toEnglishPlate("د ر س ٥٦٧٨").value, "5678-DRS");
+      assert.equal(toEnglishPlate("أ ب ح 1234").value, "1234-JBA");
+      assert.equal(toEnglishPlate("د ر س ٥٦٧٨").value, "5678-SRD");
       assert.equal(toEnglishPlate("ص ط ع ق ").reason, "is not a plate (letters and digits expected)");
       assert.equal(toEnglishPlate("ك ل م ن").reason, "is not a plate (letters and digits expected)");
-      assert.equal(toEnglishPlate("ك ل م  12").value, "12-KLZ");
-      assert.equal(toEnglishPlate("هـ و ى 9").value, "9-HUV");
+      assert.equal(toEnglishPlate("ك ل م  12").value, "12-ZLK");
+      assert.equal(toEnglishPlate("هـ و ى 9").value, "9-VUH");
       assert.equal(toEnglishPlate("ج خ ذ 1").reason, "has a letter that is not used on Saudi plates");
       assert.equal(toEnglishPlate("").value, null);
       const badPlate = fleetRow(1, "900-00-001");
@@ -371,7 +371,7 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.match(res.headers["content-type"], /text\/csv/);
       assert.match(res.headers["content-disposition"], /attachment; filename="assets-\d{4}-\d{2}-\d{2}\.csv"/);
       assert.ok(res.text.startsWith("﻿Asset Door No.,Model,Brand,"));
-      assert.match(res.text, /900-00-001,PICKUP TEST,OTHERMAKER,[^,]*,1001-ABJ,أ ب ح 1001,No,No,No/);
+      assert.match(res.text, /900-00-001,PICKUP TEST,OTHERMAKER,[^,]*,1001-JBA,أ ب ح 1001,No,No,No/);
     });
 
     test("an inactive employee cannot be assigned", async () => {

@@ -5,9 +5,9 @@
  * the English plate only; BQ FLEET holds the Arabic plate).
  *
  * Saudi plates use 17 Arabic letters, each with an official Latin letter, and
- * 1-4 digits. The letters keep their reading order: the first Arabic letter
- * (read right to left) is the first English letter (read left to right).
- * Result format: "1234-ABJ" (digits, dash, letters), as in the approved mockup.
+ * 1-4 digits. The English letters are the Arabic letters in reverse order of
+ * how BQ FLEET stores them ("أ ب ح 1234" -> "1234-JBA").
+ * Result format: digits, dash, letters, as in the approved mockup.
  */
 
 const LETTERS = {
@@ -46,7 +46,9 @@ function toEnglishPlate(arabic) {
   }
   if (!letters || !digits) return { value: null, reason: "is not a plate (letters and digits expected)" };
   if (letters.length > 3 || digits.length > 4) return { value: null, reason: "is longer than a Saudi plate" };
-  return { value: `${digits}-${letters}`, reason: null };
+  // BQ FLEET stores the Arabic letters in the opposite order to the English letters
+  // on the plate (confirmed by the business owner against a real vehicle, 2 Dec 2026).
+  return { value: `${digits}-${[...letters].reverse().join("")}`, reason: null };
 }
 
 module.exports = { toEnglishPlate, LETTERS };
