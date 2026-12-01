@@ -1354,7 +1354,7 @@ var T_STOCK={
 };
 var T_OPS={new:"New installation",sim:"SIM replacement",dev:"Device replacement",rem:"Removal",cfg:"Configuration",mnt:"Maintenance",ai:"AI camera replacement"};
 function aiStock(){return devs.filter(function(d){return devKind(d[0])==="AI"&&d[4]==="Available stock"}).map(function(d){return [d[0],"Available stock"]})}
-var DEV_DISP=["Available stock","Maintenance","Defective","Retired"];
+var DEV_DISP=["Available stock","Maintenance","Defective"];
 var SIM_DISP=["Available","Defective"]; // M2MLight SIMs only; Public-profile SIMs are always Public
 function simDisp(cur,label){
  if(cur.prof==="Public"){tState.disp.sim="Public";return '<label class="fl">'+label+'</label><div class="cur" style="border-style:solid;background:var(--o100);border-color:#f6d3a8"><span class="badge b-warn">Public</span> <span style="font-size:12.5px">set automatically — this SIM has a Public profile and will go to a cancellation batch.</span></div>'}

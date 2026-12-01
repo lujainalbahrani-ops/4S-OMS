@@ -1,10 +1,10 @@
 # Data Model v0.3 — draft for review
 
-**Status:** draft, 1 Dec 2026 · **Replaces:** Database Schema v0.2 (21 tables) · **Database:** PostgreSQL 16
+**Status:** draft, 1 Dec 2026 — **your answers of 1 Dec 2026 to the 8 questions are applied (§8)**; waiting for final approval of the whole model · **Replaces:** Database Schema v0.2 (21 tables) · **Database:** PostgreSQL 16
 
 Schema v0.2 was written before the decisions of 27 Nov – 1 Dec 2026 and change requests CR-1 to CR-16. This draft brings the data model up to date so that every sprint builds tables that will not need to be reworked later. **No table in this document exists yet**: the database currently holds only `sessions` and `schema_migrations` (Sprint 0). Each table is created by a numbered migration in the sprint shown in §9, after you approve this draft.
 
-How to review: read §1 (what changed) and §8 (questions for you). The diagrams in §3 show how tables connect; §4–§7 list every table and its important columns.
+How to review: read §1 (what changed) and §8 (your decisions and their effect). The diagrams in §3 show how tables connect; §4–§7 list every table and its important columns.
 
 ---
 
@@ -14,7 +14,7 @@ How to review: read §1 (what changed) and §8 (questions for you). The diagrams
 |---|---|---|
 | Users & access | **Added** `permissions`, `role_permissions`, `user_permissions` | Permissions are granted per role and, where the rules say "if granted", per user. User types are still to be defined (CR-7), so roles are data, not code. |
 | Assets | **Changed** `assets`: department is managed in the app (`department_id`), not synced; adds technician-added assets (CR-1), company / rental ownership, BQ FLEET link status (CR-3) | Decisions 27 Nov, CR-1, CR-3 |
-| Assets | **Added** `departments`, `asset_documents` (registration, MVPI, operation card expiry), `asset_number_changes`, `asset_link_candidates` | Department list; operation cards for Trucks (CR-9); BQ FLEET matching by chassis (CR-3) |
+| Assets | **Added** `departments`, `asset_department_history`, `asset_documents` (registration, MVPI, operation card expiry), `asset_number_changes`, `asset_link_candidates` | Department list and history (reports use the department at the time, §8 Q1); operation cards for Trucks (CR-9); BQ FLEET matching by chassis (CR-3) |
 | Drivers | **Added** `driver_assignments` (history, replaces a single driver field) | Duplicate Drivers, "unassigned by", No Driver list (CR-11), AI Lookup (CR-13) |
 | Devices | **Changed** `devices`: type is GPS, Dashcam **or AI camera**; no `model`; adds location (CR-10); inventory status list `available · reserved · installed · maintenance · defective · retired` | Decisions 27–29 Nov, CR-10 |
 | SIMs | **Changed** `sim_cards`: `profile` (M2MLight / Public) drives `status`; provider Active/Inactive and activation date; location | Decision 27 Nov, CR-6, CR-10 |
@@ -32,7 +32,7 @@ How to review: read §1 (what changed) and §8 (questions for you). The diagrams
 | Platform | **Added** `notifications`, `notification_reads`, `app_settings`, `technician_access_links` | CR-3, CR-8 notifications; allowances and low-stock threshold; R-02 technician access |
 | Removed | `configuration_events.resulting_status` (always Configured, CR-2) | CR-2 |
 
-Result: **47 business tables** (plus `sessions` and `schema_migrations`), up from 21.
+Result: **48 business tables** (plus `sessions` and `schema_migrations`), up from 21.
 
 ---
 
@@ -133,6 +133,8 @@ erDiagram
 ```mermaid
 erDiagram
     departments ||--o{ assets : "current department"
+    assets ||--o{ asset_department_history : "department history"
+    departments ||--o{ asset_department_history : "held by"
     assets ||--o{ asset_documents : "expiry dates"
     assets ||--o{ asset_number_changes : "number history"
     assets ||--o{ asset_link_candidates : "BQ FLEET matches"
@@ -155,6 +157,13 @@ erDiagram
         text chassis_last5
         text bq_link_status
         boolean source_present
+    }
+    asset_department_history {
+        uuid id PK
+        uuid asset_id FK
+        uuid department_id FK
+        timestamptz valid_from
+        timestamptz valid_to
     }
     asset_documents {
         uuid asset_id FK
@@ -292,6 +301,7 @@ erDiagram
         text transaction_no UK
         uuid asset_id FK
         uuid technician_id FK
+        uuid department_id FK "at the time"
         text category "gps, dashcam, weight_sensor, pwas"
         text operation_type
         date performed_on
@@ -494,10 +504,11 @@ erDiagram
 |---|---|---|
 | `departments` | Department / Project list (4S, Logistics, Facility, MGS Project, Jafurah Project, Ras Tanura Project, Yanbu Project) | `name` unique · `is_active` · `sort_order`. Used by assets, offline GPS cases and filters. |
 | `assets` | Fleet assets: BQ FLEET records plus technician-added assets | **Identity:** `asset_no` unique (text, max 10 for technician-added) · `origin` (`bq_fleet` / `technician`) · `ownership` (`company` / `rental`). **BQ FLEET fields (read-only, synced):** `maker`, `model`, `description`, `use`, `chassis_full`, `model_year`, `plate_no_ar`, `plate_no_en`, `color`, `serial_registration_no`, `source_present`, `source_synced_at`. **Derived:** `chassis_last5` (generated, upper case) with an index for matching. **Technician-added:** `added_reason` (`new_asset` / `rental_asset`), `added_asset_type`, `added_plate`, `added_by_transaction_id`. **BQ FLEET link (CR-3):** `bq_link_status` (`not_applicable` · `awaiting` · `needs_decision` · `linked`), `linked_at`. **App-managed:** `department_id`, `department_assigned_at`, `department_assigned_by_user_id`. |
+| `asset_department_history` | Which department / project an asset belonged to, and when (§8 Q1) | `asset_id`, `department_id`, `valid_from`, `valid_to` (empty = current), `assigned_by_user_id`, `source` (`manual` · `ai_lookup` · `migration`). One current row per asset. Every department change closes the current row and opens a new one, in the same database transaction as the change on `assets`. Reports use it to show the department **at the time** of each operation. |
 | `asset_documents` | Registration, MVPI and Operation Card expiry (synced from BQ FLEET) | unique (`asset_id`, `document_type`) · `expiry_date` · `expiry_hijri` (as written) · `source_synced_at`. Drives the Trucks "expiring" tab. |
 | `asset_number_changes` | When linking to BQ FLEET changes the Asset No. | `old_asset_no`, `new_asset_no`, `changed_at`, `reason` (`bq_fleet_link`), `sync_run_id` |
 | `asset_link_candidates` | BQ FLEET records matching an awaiting asset by chassis (more than one → approver decides) | `asset_id`, `bq_asset_no`, `bq_chassis_full`, `sync_run_id`, `resolved_at`, `chosen` |
-| `employees` | Employee directory (BQ EMP) used for drivers | `badge` unique · `full_name` · `id_number` (restricted) · `mobile` · `department`, `position` · `is_active` · `source_synced_at` |
+| `employees` | Employee directory, **synced from the BQ EMP Google Sheet** (§8 Q2): an employee added there appears here after the next sync | `badge` unique · `full_name` · `id_number` (restricted) · `mobile` · `department`, `position` · `is_active` · `source_present` · `source_synced_at`. Read-only in the app, like BQ FLEET fields. An employee missing from the sheet is flagged, never deleted (driver history stays intact). |
 | `driver_assignments` | Driver history per asset (CR-11) | `asset_id`, `employee_id`, `assigned_at`, `assigned_by_user_id`, `source` (`manual` · `ai_lookup`), `ended_at`, `ended_by_user_id`, `end_reason` (`replaced` · `duplicate_cancelled` · `unassigned` · `ai_lookup`). **One current driver per asset** (unique while `ended_at` is empty). The same employee **may** be current on several assets — that is what Duplicate Drivers lists. |
 | `technicians` | Technician List for the dropdown | `display_name` · `is_active` · optional `employee_id` (not automatic) |
 | `sync_runs` | Each BQ FLEET / BQ EMP sync | `source` (`bq_fleet` / `bq_emp`), `started_at`, `completed_at`, `status` (`running` · `succeeded` · `failed` · `partial`), `started_by_user_id`, row counts, `error_summary` |
@@ -510,9 +521,9 @@ erDiagram
 
 | Table | Purpose | Key columns and rules |
 |---|---|---|
-| `devices` | GPS units, Dashcams and AI cameras | `device_type` (`gps` · `dashcam` · `ai_camera`) · `imei` unique when present (GPS, Dashcam; 15 digits) · `serial_number` (Dashcam D_Serial; AI camera serial, required) unique per type · `configuration_status` (`configured` / `requires_configuration`; **empty for AI cameras**) · `inventory_status` (`available` · `reserved` · `installed` · `maintenance` · `defective` · `retired`) · `location_text` (only when not installed, CR-10) · `import_batch_id` · `notes`. No `model` (decision 27 Nov). |
+| `devices` | GPS units, Dashcams and AI cameras | `device_type` (`gps` · `dashcam` · `ai_camera`) · `imei` unique, **required for GPS and Dashcam** (15 digits; CHECK — legacy devices without an IMEI are rejected, §8 Q6), empty for AI cameras · `serial_number` (Dashcam D_Serial; AI camera serial, required) unique per type · `configuration_status` (`configured` / `requires_configuration`; **empty for AI cameras**) · `inventory_status` (`available` · `reserved` · `installed` · `maintenance` · `defective` · `retired`) · `location_text` (only when not installed, CR-10) · `import_batch_id` · `notes`. No `model` (decision 27 Nov). |
 | `sim_cards` | GPS and Dashcam SIMs | `iccid` unique (18–20 digits) · `msisdn`, `imsi` · `sim_category` (`gps` / `dashcam`) · `profile` (`m2mlight` / `public`) · `status` (`available` · `public` · `defective`) with a CHECK: **Public profile ⇒ status Public; M2MLight ⇒ Available or Defective** · `provider_status` (`active` / `inactive`, information only) · `activation_date` (required when Active) · `location_text` · `import_batch_id` |
-| `equipment_records` | Weight sensor and PWAS on an asset (yes/no with history) | `equipment_type` (`weight_sensor` / `pwas`) · `reference_no` (PWAS only; filled by import, may be empty after a technician install) · `installed_at`, `removed_at` · `installed_by_transaction_id` / `removed_by_transaction_id` · `source` (`technician` / `import`) · `import_batch_id`. **One current record per asset and type**; a PWAS reference can be current on one asset only. |
+| `equipment_records` | Weight sensor and PWAS on an asset (yes/no with history) | `equipment_type` (`weight_sensor` / `pwas`) · `reference_no` (PWAS only; filled by import, may be empty after a technician install) · `installed_at`, `removed_at` · `installed_by_transaction_id` / `removed_by_transaction_id` · `source` (`technician` / `import`) · `import_batch_id`. **One current record per asset and type**; a PWAS reference can be current on one asset only, and may be installed on another asset after it has been removed (§8 Q7). |
 | `import_batches` | Every Excel import except weekly consumption | `import_type` (`gps` · `dashcam` · `ai_camera` · `sim` · `pwas` · `offline_gps` · `lookup_department` · `lookup_driver` · `wasl_drivers`) · `file_name`, `file_sha256` · `uploaded_by_user_id`, `uploaded_at` · `rows_total`, `rows_valid`, `rows_rejected` · `rejected_file_key` (downloadable exception file) · `status` |
 
 ### 6.2 Installations
@@ -527,14 +538,14 @@ erDiagram
 
 | Table | Purpose | Key columns and rules |
 |---|---|---|
-| `transactions` | Technician operations | `transaction_no` unique · `technician_id` · `asset_id` (**empty only while the asset is a technician proposal**, filled on approval) · `category` (`gps` · `dashcam` · `weight_sensor` · `pwas`) · `operation_type` (`new_installation` · `sim_replacement` · `device_replacement` · `removal` · `configuration` · `maintenance` · `ai_camera_replacement`) with a CHECK of allowed pairs (weight sensor: install / removal / maintenance; PWAS: install / removal; AI camera replacement: Dashcam only) · `performed_on` · `submitted_at` · `status` (`pending_approval` · `approved` · `rejected`) · `notes` · `submitted_context` (snapshot of what the technician saw). Indexed on `performed_on`, (`technician_id`, `performed_on`) for the technician reports (CR-15). |
+| `transactions` | Technician operations | `transaction_no` unique · `technician_id` · `asset_id` (**empty only while the asset is a technician proposal**, filled on approval) · `department_id` — the asset's department **when the work was performed**, taken from `asset_department_history` and fixed on approval, so reports by department stay correct after later changes (§8 Q1) · `category` (`gps` · `dashcam` · `weight_sensor` · `pwas`) · `operation_type` (`new_installation` · `sim_replacement` · `device_replacement` · `removal` · `configuration` · `maintenance` · `ai_camera_replacement`) with a CHECK of allowed pairs (weight sensor: install / removal / maintenance; PWAS: install / removal; AI camera replacement: Dashcam only) · `performed_on` · `submitted_at` · `status` (`pending_approval` · `approved` · `rejected`) · `notes` · `submitted_context` (snapshot of what the technician saw). Indexed on `performed_on`, (`technician_id`, `performed_on`) for the technician reports (CR-15). |
 | `transaction_new_assets` | Asset typed by the technician (CR-1) | `transaction_id` primary key · `reason` (`new_asset` / `rental_asset`) · `asset_no` (letters, digits, "-", max 10) · `asset_type` · `chassis_last5` (exactly 5) · `plate`. On approval it becomes an `assets` row with `origin = technician`. |
-| `transaction_device_changes` | Old / new device per operation (GPS, Dashcam or AI camera) | `old_device_id`, `new_device_id`, `old_disposition` (`available` · `maintenance` · `defective` · `retired`) |
+| `transaction_device_changes` | Old / new device per operation (GPS, Dashcam or AI camera) | `old_device_id`, `new_device_id`, `old_disposition` (`available` · `maintenance` · `defective`, §8 Q5). **Retired** is not a technician choice; only the System Administrator sets it through Update status. |
 | `transaction_sim_changes` | Old / new SIM per operation | `old_sim_id`, `new_sim_id`, `old_disposition` (`available` / `defective` for M2MLight; Public SIMs become Public automatically) |
 | `inventory_reservations` | Items held by a pending operation so nobody else can pick them | `transaction_id` and exactly one of `device_id` / `sim_id` · `released_at`. One active reservation per item (partial unique index). Released on approval or rejection. |
 | `approvals` | Approve / reject decisions | `reviewer_user_id`, `decision` (`approved` / `rejected`), `reason` (required on rejection), `decided_at`. Keeps every decision, including re-approval after a reversal. |
 | `operation_returns` | Return to Approval (CR-5) | `transaction_id`, `fms_task_id`, `returned_by_user_id`, `reason` (required), `returned_at`, `decision` (`reversed` / `kept`), `decided_by_user_id`, `decided_at`, `decision_note`. A transaction "shows as Returned" while it has an open return; a reversal writes compensating rows and puts the transaction back to `pending_approval`. |
-| `attachments` | Files: operation photos, offline-GPS proofs, WASL Istimara and exported forms, WASL Iqama pictures | `storage_key` (private storage, never a public URL), `original_filename`, `mime_type`, `file_size_bytes`, `sha256`, `uploaded_at` · **exactly one** of `transaction_id`, `offline_case_id`, `wasl_form_id`, `wasl_driver_id` (CHECK), plus `purpose` (`photo` · `proof` · `istimara` · `exported_form` · `iqama`) |
+| `attachments` | Files: operation photos, offline-GPS proofs, WASL Istimara and exported forms, WASL Iqama pictures | `storage_key` (private storage, never a public URL), `original_filename`, `mime_type`, `file_size_bytes`, `sha256`, `uploaded_at` · **kept permanently** (§8 Q8) · **exactly one** of `transaction_id`, `offline_case_id`, `wasl_form_id`, `wasl_driver_id` (CHECK), plus `purpose` (`photo` · `proof` · `istimara` · `exported_form` · `iqama`) |
 | `fms_tasks` | FMS Updates | `task_type` (`gps_installation` · `gps_replacement` · `gps_removal` · `dashcam_installation` · `dashcam_replacement` · `dashcam_removal` · `driver_change` · `department_change` · `asset_linked`) · `asset_id` · `transaction_id` / `driver_assignment_id` (what created it) · `before_json`, `after_json` · `status` (`waiting` · `returned` · `cancelled` · `confirmed`) · `confirmed_by_user_id`, `confirmed_at`, `fms_reference`. Never deleted. |
 
 ---
@@ -559,18 +570,18 @@ erDiagram
 
 ---
 
-## 8. Questions for you
+## 8. Decisions (answered 1 Dec 2026)
 
-Defaults in brackets are what I will build if you agree.
-
-1. **Department history:** is the audit log enough to show "assigned <date> by <user>" and past departments, or do reports need the department an asset had **at the time** of each operation? [Audit log only; reports use the current department.]
-2. **Employees (BQ EMP) source:** is it a Google Sheet like BQ FLEET, or an Excel file imported from time to time? [Excel import by the System Administrator.]
-3. **Returned / Reversed:** CR-5 named them as transaction statuses. I model them as a separate `operation_returns` record, so the transaction keeps the three statuses and the full return history is kept. Screens still show "Returned" and "Reversed". [Separate record.]
-4. **Final inventory status list for devices:** available · reserved · installed · maintenance · defective · retired. [As listed.]
-5. **Old-device / old-SIM choices** when a technician removes or replaces: device → available, maintenance, defective, retired; M2MLight SIM → available, defective. [As listed.]
-6. **Legacy devices without an IMEI:** allow importing them (IMEI empty, serial required) or reject? [Allow, flagged for review.]
-7. **PWAS reference reuse:** may a reference that was removed from one asset be installed on another later? [Yes, only one asset at a time.]
-8. **Photos and proofs retention:** keep forever, or delete after N years? [Keep; decide before go-live.]
+| # | Question | Decision | Effect on the model |
+|---|---|---|---|
+| Q1 | Do reports need the department an asset had at the time of each operation? | **Yes** | New table `asset_department_history`; `transactions.department_id` keeps the department at the time of the work |
+| Q2 | Is the employee list (BQ EMP) a Google Sheet or an Excel file? | **Google Sheet** — an employee added there must appear in the system | `employees` is synced like BQ FLEET (`sync_runs.source = bq_emp`); the sheet details are needed before Sprint 1 (R-09) |
+| Q3 | "Returned" / "Reversed" as a separate record instead of transaction statuses? | **Yes (default)** | `operation_returns`; transactions keep `pending_approval` · `approved` · `rejected` |
+| Q4 | Device inventory statuses | **available · reserved · installed · maintenance · defective · retired** | CHECK list on `devices.inventory_status` |
+| Q5 | Technician's choices for the old item | Device → **available, maintenance, defective** (no *retired*); M2MLight SIM → **available, defective** | CHECK lists on the dispositions; *retired* only through the System Administrator's Update status. The mockup's technician choices were updated (Retired removed). |
+| Q6 | Legacy devices without an IMEI | **Reject** | `imei` required for GPS and Dashcam; such rows go to the migration exception report (Sprint 8) |
+| Q7 | May a removed PWAS reference be installed on another asset later? | **Yes, one asset at a time** | Unique only among current `equipment_records` |
+| Q8 | Photos and proofs retention | **Keep permanently** | No deletion job; storage growth to be sized with the server administrator (R-07) |
 
 ---
 
@@ -579,7 +590,7 @@ Defaults in brackets are what I will build if you agree.
 | Sprint | Theme | Tables |
 |---|---|---|
 | 0 (done) | Foundation | `sessions`, `schema_migrations` |
-| 1 | Security and master data | `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permissions`, `audit_logs`, `app_settings`, `departments`, `assets`, `asset_documents`, `asset_number_changes`, `employees`, `driver_assignments`, `technicians`, `sync_runs` |
+| 1 | Security and master data | `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permissions`, `audit_logs`, `app_settings`, `departments`, `assets`, `asset_department_history`, `asset_documents`, `asset_number_changes`, `employees`, `driver_assignments`, `technicians`, `sync_runs` |
 | 2 | Inventory | `import_batches`, `devices`, `sim_cards`, `equipment_records` |
 | 3 | Technician submissions | `technician_access_links`, `transactions`, `transaction_new_assets`, `transaction_device_changes`, `transaction_sim_changes`, `inventory_reservations`, `attachments` |
 | 4 | Approvals and history | `approvals`, `installations`, `ai_camera_installations`, `configuration_events`, `fms_tasks`, `operation_returns`, `asset_link_candidates`, `notifications`, `notification_reads` |
