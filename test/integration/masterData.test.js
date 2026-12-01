@@ -16,10 +16,11 @@ const { setupIsolatedDb } = require("../helpers/isolatedDb");
 const { buildXlsx } = require("../helpers/xlsx");
 const { createApp } = require("../../src/app");
 const { createSessionMiddleware } = require("../../src/config/session");
-const { ROLES } = require("../../src/auth/permissions");
+const { ROLES, SYSTEM_ADMINISTRATOR_ONLY } = require("../../src/auth/permissions");
 const googleAuth = require("../../src/services/googleAuth.service");
 const { parseFleet, parseDate } = require("../../src/services/fleetSync.service");
 const { normalizeMobile } = require("../../src/services/employees.service");
+const { toEnglishPlate } = require("../../src/utils/plate");
 
 /**
  * Sprint 1 master data: departments, BQ EMP Excel import, Google connection,
@@ -32,7 +33,7 @@ const FLEET_HEADER = ["SN", "Asset No.", "Maker", "Description", "Use", "Chassis
 const BANNER = ["THIS SHEET IS LIVE UPDATED (test banner)"];
 
 function fleetRow(sn, assetNo, extra = {}) {
-  const r = [String(sn), assetNo, "TESTMAKER", "PICKUP TEST", "Service", `TESTCHASSIS0000${sn}AB12${sn}`, "2022", "أ ب ج " + (1000 + sn), "White", "Private", `SR${sn}`,
+  const r = [String(sn), assetNo, "TESTMAKER", "PICKUP TEST", "Service", `TESTCHASSIS0000${sn}AB12${sn}`, "2022", "أ ب ح " + (1000 + sn), "White", "Private", `SR${sn}`,
     "3", "2027", "15/03/2027", "", "", "", "11", "2026", "01/11/2026"];
   if (extra.maker) r[2] = extra.maker;
   if (extra.mvpi) r[16] = extra.mvpi;
@@ -144,16 +145,29 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.deepEqual(gone.rows[0], { is_active: false, source_present: false });
     });
 
-    test("operators see employees with ID and mobile masked; they cannot import", async () => {
-      const list = await operator.get("/api/admin/employees?q=Driver One").expect(200);
-      const e = list.body.data.items[0];
-      assert.equal(list.body.data.canSeePersonal, false);
-      assert.notEqual(e.idNumber, "1000000001");
-      assert.ok(e.idNumber.endsWith("0001"));
-      assert.notEqual(e.mobile, "966500000001");
-      const full = await admin.get("/api/admin/employees?q=Driver One").expect(200);
-      assert.equal(full.body.data.items[0].mobile, "966500000001");
+    test("the Employees section is for the System Administrator only; operators get only the driver picker", async () => {
+      await operator.get("/api/admin/employees").expect(403);
+      await operator.get("/api/admin/employees/imports").expect(403);
       await operator.post("/api/admin/employees/import").set("Content-Type", "application/octet-stream").send(Buffer.from("PK..")).expect(403);
+      const picker = await operator.get("/api/admin/employees/search?q=Driver One").expect(200);
+      assert.deepEqual(Object.keys(picker.body.data[0]).sort(), ["badge", "fullName", "id", "position"]);
+      const full = await admin.get("/api/admin/employees?q=Driver One").expect(200);
+      assert.equal(full.body.data.canSeePersonal, true);
+      assert.equal(full.body.data.items[0].mobile, "966500000001");
+    });
+
+    test("Administration permissions are System Administrator only, in the database and in the code", async () => {
+      const { rows } = await env.pool.query("SELECT code FROM permissions WHERE system_admin_only ORDER BY code");
+      assert.deepEqual(rows.map((r) => r.code), [...SYSTEM_ADMINISTRATOR_ONLY].sort());
+      const leaked = await env.pool.query(
+        `SELECT rp.permission_code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.code = rp.permission_code
+          WHERE p.system_admin_only AND r.code <> 'system_administrator'`
+      );
+      assert.equal(leaked.rowCount, 0);
+      for (const path of ["/api/admin/users", "/api/admin/technicians", "/api/admin/audit", "/api/admin/integrations/google"]) {
+        await operator.get(path).expect(403);
+      }
+      await operator.post("/api/admin/departments").send({ name: "Operator Project" }).expect(403);
     });
 
     test("a file that is not an Excel workbook is refused", async () => {
@@ -168,7 +182,8 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.equal(parsed.assets.length, 1);
       assert.equal(parsed.rejected, 2);
       const a = parsed.assets[0];
-      assert.equal(a.plate, "أ ب ج 1001");
+      assert.equal(a.plate, "أ ب ح 1001");
+      assert.equal(a.plateEn, "1001-ABJ");
       assert.equal(a.serialReg, "SR1");
       assert.equal(a.year, 2022);
       assert.deepEqual(a.documents.map((d) => [d.type, d.date]), [["registration", "2027-03-15"], ["operation_card", "2026-11-01"]]);
@@ -217,6 +232,22 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.equal(parsed.hijriConverted, 0);
       assert.equal(parsed.assets[0].documents[2].hijri, "10/05/1448");
       assert.equal(parsed.problems.length, 0);
+    });
+
+    test("Arabic plates are converted to the English plate for WASL", () => {
+      assert.equal(toEnglishPlate("أ ب ح 1234").value, "1234-ABJ");
+      assert.equal(toEnglishPlate("د ر س ٥٦٧٨").value, "5678-DRS");
+      assert.equal(toEnglishPlate("ص ط ع ق ").reason, "is not a plate (letters and digits expected)");
+      assert.equal(toEnglishPlate("ك ل م ن").reason, "is not a plate (letters and digits expected)");
+      assert.equal(toEnglishPlate("ك ل م  12").value, "12-KLZ");
+      assert.equal(toEnglishPlate("هـ و ى 9").value, "9-HUV");
+      assert.equal(toEnglishPlate("ج خ ذ 1").reason, "has a letter that is not used on Saudi plates");
+      assert.equal(toEnglishPlate("").value, null);
+      const badPlate = fleetRow(1, "900-00-001");
+      badPlate[7] = "تحت الإجراء";
+      const parsed = parseFleet([FLEET_HEADER, badPlate]);
+      assert.equal(parsed.assets[0].plateEn, null);
+      assert.equal(parsed.platesNotConverted, 1);
     });
 
     test("dates are DD/MM/YYYY and impossible dates are refused", () => {
@@ -329,10 +360,18 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
 
     test("keeping both assignments is allowed when chosen; unassign ends it", async () => {
       await operator.put(`/api/admin/assets/${assetA}/driver`).send({ employeeId: driverId, cancelOthers: false }).expect(200);
-      const emp = await operator.get("/api/admin/employees?q=Driver One").expect(200);
+      const emp = await admin.get("/api/admin/employees?q=Driver One").expect(200);
       assert.deepEqual(emp.body.data.items[0].currentAssets, ["900-00-001", "900-00-002"]);
       const res = await operator.delete(`/api/admin/assets/${assetA}/driver`).expect(200);
       assert.equal(res.body.data.driver, null);
+    });
+
+    test("Export to Excel gives a UTF-8 CSV that Excel opens with Arabic intact", async () => {
+      const res = await operator.get("/api/admin/assets/export").expect(200);
+      assert.match(res.headers["content-type"], /text\/csv/);
+      assert.match(res.headers["content-disposition"], /attachment; filename="assets-\d{4}-\d{2}-\d{2}\.csv"/);
+      assert.ok(res.text.startsWith("﻿Asset Door No.,Model,Brand,"));
+      assert.match(res.text, /900-00-001,PICKUP TEST,OTHERMAKER,[^,]*,1001-ABJ,أ ب ح 1001,No,No,No/);
     });
 
     test("an inactive employee cannot be assigned", async () => {

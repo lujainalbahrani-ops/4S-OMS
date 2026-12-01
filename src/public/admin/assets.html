@@ -34,34 +34,30 @@
           <div class="topbar__user" data-user></div>
         </header>
         <main class="content" id="content">
-          <div class="page-header">
+          <div class="page-header page-header--actions">
             <div>
               <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-truck"></use></svg>Fleet &amp; Inventory</div>
               <h1>Assets</h1>
-              <p>Every asset from BQ FLEET. BQ FLEET details are read-only here; the department / project and the driver are managed in this system, with full history.</p>
+              <p>All assets with a GPS installed. Select an asset to open its profile.</p>
             </div>
+            <a class="btn btn--secondary" href="/api/admin/assets/export" download data-export><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-cloud-download"></use></svg><span>Export to Excel</span></a>
           </div>
-          <div class="stats" data-stats></div>
+          <div data-note></div>
           <section class="card">
             <div class="toolbar">
-              <div class="input-wrap toolbar__search"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Asset No., plate, chassis, driver" data-search aria-label="Search assets" /></div>
-              <select class="input toolbar__select" data-department aria-label="Department / project"><option value="">All departments</option><option value="none">No department yet</option></select>
-              <div class="segmented" role="group" aria-label="Document expiry">
-                <button type="button" class="segmented__btn" aria-pressed="true" data-expiry="">Any expiry</button>
-                <button type="button" class="segmented__btn" aria-pressed="false" data-expiry="soon">Within 30 days</button>
-                <button type="button" class="segmented__btn" aria-pressed="false" data-expiry="expired">Expired</button>
-              </div>
-              <div class="segmented" role="group" aria-label="BQ FLEET presence">
-                <button type="button" class="segmented__btn" aria-pressed="true" data-presence="present">In BQ FLEET</button>
-                <button type="button" class="segmented__btn" aria-pressed="false" data-presence="missing">Not in BQ FLEET</button>
-                <button type="button" class="segmented__btn" aria-pressed="false" data-presence="all">All</button>
+              <div class="input-wrap toolbar__search toolbar__search--wide"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Search door number, model or department/project…" data-search aria-label="Search assets" /></div>
+              <select class="input toolbar__select" data-department aria-label="Department / project"><option value="">All departments / projects</option></select>
+              <div class="segmented" role="group" aria-label="Installed equipment">
+                <button type="button" class="segmented__btn" aria-pressed="true" data-dc="">All</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-dc="yes" disabled title="Available once installations are recorded (Sprint 4)">With Dashcam</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-dc="no" disabled title="Available once installations are recorded (Sprint 4)">GPS only</button>
               </div>
               <span class="muted toolbar__count" data-count></span>
             </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Asset No.</th><th>Vehicle</th><th>Plate No.</th><th>Department / project</th><th>Driver</th><th>Next expiry</th></tr></thead>
-                <tbody data-body><tr><td colspan="6" class="table__empty">Loading…</td></tr></tbody>
+                <thead><tr><th>Asset Door No.</th><th>Model</th><th>Department / Project</th><th>GPS installed</th><th>Dashcam installed</th><th>Weight sensor</th><th></th></tr></thead>
+                <tbody data-body><tr><td colspan="7" class="table__empty">Loading…</td></tr></tbody>
               </table>
             </div>
             <div class="pager" data-pager></div>

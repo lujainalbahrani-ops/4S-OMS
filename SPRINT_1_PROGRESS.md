@@ -85,7 +85,7 @@ New permissions:
 - `employees.import`: import the BQ EMP file.
 - `employees.personal`: see ID numbers and mobiles in full; otherwise they are masked.
 
-Both are System Administrator only by default. You can grant them to an Operator in Users & Roles.
+Both are System Administrator only, like everything in the Administration section (decision 2 Dec 2026, migration `005`).
 
 ### Application
 
@@ -134,6 +134,21 @@ Both are System Administrator only by default. You can grant them to an Operator
 3. Go to **Google Sheets Sync → Connect Google**, sign in with the account that can open BQ FLEET, then **Sync BQ FLEET now**.
 4. Go to **Employees → Import BQ EMP file** and choose `BQ EMP.xlsx`.
 
-Open points:
-- Does the WASL vendor need an English plate?
-- Should Operators import employees or see personal data? This is a per-user grant in Users & Roles, so no code change is needed.
+### Follow-up after the first real sync (2 Dec 2026)
+
+Decisions are recorded in [SPRINT_0_REVIEW.md](SPRINT_0_REVIEW.md).
+
+- **Expiry dates:**
+  - The Gregorian date is used wherever it sits in its group.
+  - A Hijri-only date is converted with the Umm al-Qura calendar (migration `004`: `expiry_hijri`, `date_source`).
+  - Live sheet result: Registration 2,347 dates (1,791 converted from Hijri), MVPI 1,468, Operation Card 424.
+  - 8 dates are unreadable in BQ FLEET itself.
+- **English plate for WASL:**
+  - Converted from the Arabic plate in the format `1234-ABJ`.
+  - All 2,354 real plates convert; the remaining placeholder cells ("ـــــ") are treated as empty.
+- **Administration section:** System Administrator only (migration `005`). Operators keep the driver picker on the asset profile.
+- **Screens follow the approved mockup:**
+  - The Assets list has no expiry status and includes Export to Excel.
+  - The asset profile has one Fleet details card with a documents table.
+
+Tests: lint clean · `npm test` 104 passed, 0 failed · `npm run test:e2e` 8 passed.

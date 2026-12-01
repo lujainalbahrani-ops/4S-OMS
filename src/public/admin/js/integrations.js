@@ -48,7 +48,7 @@
       el("div", { className: "dialog__section", text: "Columns read from BQ FLEET" }),
       el("dl", { className: "mapping" }, [
         el("dt", { text: "Asset" }), el("dd", { text: "SN, Asset No., Maker, Description, Use, Chassis (Full), M.Year, Color, Serial Reg. No." }),
-        el("dt", { text: "Plate No." }), el("dd", { text: "Arabic, as written in BQ FLEET" }),
+        el("dt", { text: "Plate No." }), el("dd", { text: "Arabic, as written in BQ FLEET; English converted for WASL" }),
         el("dt", { text: "Expiry dates" }), el("dd", { text: "Registration · MVPI · Operation card (M · Y · EXP. Date)" }),
         el("dt", { text: "Ignored" }), el("dd", { text: "The “Registration” column" }),
       ]),

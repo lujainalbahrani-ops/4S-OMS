@@ -216,10 +216,14 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       let me = await agent.get("/api/auth/me").expect(200);
       assert.deepEqual(me.body.data.permissions, ["inventory.manage", "inventory.view"]);
 
-      await admin.patch(`/api/admin/roles/${role.body.data.id}`).send({ permissions: ["inventory.view", "technicians.manage"] }).expect(200);
+      await admin.patch(`/api/admin/roles/${role.body.data.id}`).send({ permissions: ["inventory.view", "assets.view"] }).expect(200);
       me = await agent.get("/api/auth/me").expect(200);
-      assert.deepEqual(me.body.data.permissions, ["inventory.view", "technicians.manage"]);
-      await agent.get("/api/admin/technicians").expect(200);
+      assert.deepEqual(me.body.data.permissions, ["assets.view", "inventory.view"]);
+      await agent.get("/api/admin/assets").expect(200);
+      // The Administration section can never be given to another user type (decision 2 Dec 2026).
+      const refused = await admin.patch(`/api/admin/roles/${role.body.data.id}`).send({ permissions: ["technicians.manage"] }).expect(400);
+      assert.match(refused.body.errors[0].message, /Only the System Administrator/);
+      await agent.get("/api/admin/technicians").expect(403);
 
       const inUse = await admin.delete(`/api/admin/roles/${role.body.data.id}`).expect(409);
       assert.match(inUse.body.message, /given to 1 user/);

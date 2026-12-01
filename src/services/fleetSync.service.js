@@ -5,6 +5,7 @@ const { getConfig } = require("../config/env");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
 const { hijriToGregorian } = require("../utils/hijri");
+const { toEnglishPlate } = require("../utils/plate");
 const googleAuth = require("./googleAuth.service");
 
 /**
@@ -151,6 +152,7 @@ function parseFleet(values) {
   let badDates = 0;
   let formulaErrors = 0;
   let hijriConverted = 0;
+  let platesNotConverted = 0;
   let snOnlyRows = 0;
 
   rows.slice(headerIndex + 1).forEach((row, i) => {
@@ -194,21 +196,30 @@ function parseFleet(values) {
         documents.push({ type, month: String(Number(r.date.slice(5, 7))), year: r.date.slice(0, 4), date: r.date, hijri: r.hijriText, source: r.source });
       }
     }
+    // Cells holding only "ـــــ" (Arabic tatweel) are placeholders, i.e. no plate.
+    const plateRaw = clean(row[cols.plate], 40);
+    const plate = plateRaw && plateRaw.replace(/ـ/g, "").trim() ? plateRaw : null;
+    const plateEn = toEnglishPlate(plate);
+    if (plate && !plateEn.value && plateEn.reason) {
+      platesNotConverted += 1;
+      note({ row: rowNo, assetNo, issue: `Plate No. ${plateEn.reason}, so no English plate` });
+    }
     assets.push({
       assetNo,
+      plateEn: plateEn.value,
       sn: snText && /^\d{1,9}$/.test(snText) ? +snText : null,
       maker: clean(row[cols.maker]),
       description: clean(row[cols.description]),
       use: clean(row[cols.use]),
       chassis: clean(row[cols.chassis], 60),
       year,
-      plate: clean(row[cols.plate], 40),
+      plate,
       color: clean(row[cols.color], 60),
       serialReg: clean(row[cols.serialReg], 40),
       documents,
     });
   });
-  return { assets, problems, rejected, badDates, formulaErrors, hijriConverted, snOnlyRows, columnsFound: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v >= 0])), documentGroups: Object.keys(groups) };
+  return { assets, problems, rejected, badDates, formulaErrors, hijriConverted, platesNotConverted, snOnlyRows, columnsFound: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v >= 0])), documentGroups: Object.keys(groups) };
 }
 
 async function fetchSheet() {
@@ -231,7 +242,7 @@ async function fetchSheet() {
 async function applyAssets(c, runId, assets) {
   await c.query(
     `CREATE TEMP TABLE fleet_in (asset_no text PRIMARY KEY, source_sn integer, maker text, description text, use_text text,
-       chassis_full text, model_year smallint, plate_no_ar text, color text, serial_registration_no text) ON COMMIT DROP`
+       chassis_full text, model_year smallint, plate_no_ar text, color text, serial_registration_no text, plate_no_en text) ON COMMIT DROP`
   );
   await c.query("CREATE TEMP TABLE fleet_docs (asset_no text, document_type text, exp_month text, exp_year text, expiry_date date, expiry_hijri text, date_source text) ON COMMIT DROP");
   const CHUNK = 500;
@@ -240,9 +251,9 @@ async function applyAssets(c, runId, assets) {
     const values = [];
     const params = [];
     part.forEach((a, j) => {
-      const b = j * 10;
-      values.push(`(${Array.from({ length: 10 }, (_, k) => `$${b + k + 1}`).join(",")})`);
-      params.push(a.assetNo, a.sn, a.maker, a.description, a.use, a.chassis, a.year, a.plate, a.color, a.serialReg);
+      const b = j * 11;
+      values.push(`(${Array.from({ length: 11 }, (_, k) => `$${b + k + 1}`).join(",")})`);
+      params.push(a.assetNo, a.sn, a.maker, a.description, a.use, a.chassis, a.year, a.plate, a.color, a.serialReg, a.plateEn);
     });
     await c.query(`INSERT INTO fleet_in VALUES ${values.join(",")}`, params);
     const docValues = [];
@@ -257,7 +268,7 @@ async function applyAssets(c, runId, assets) {
     if (docValues.length) await c.query(`INSERT INTO fleet_docs VALUES ${docValues.join(",")}`, docParams);
   }
 
-  const fields = "source_sn, maker, description, use_text, chassis_full, model_year, plate_no_ar, color, serial_registration_no";
+  const fields = "source_sn, maker, description, use_text, chassis_full, model_year, plate_no_ar, color, serial_registration_no, plate_no_en";
   const inserted = await c.query(
     `INSERT INTO assets (asset_no, origin, ${fields}, source_present, source_synced_at, last_sync_run_id)
      SELECT f.asset_no, 'bq_fleet', ${fields.split(", ").map((x) => `f.${x}`).join(", ")}, true, now(), $1
@@ -323,6 +334,7 @@ async function runSync(principal, requestId) {
         badDates: parsed.badDates,
         formulaErrorsInSheet: parsed.formulaErrors,
         hijriDatesConverted: parsed.hijriConverted,
+        platesNotConverted: parsed.platesNotConverted,
         emptyNumberedRows: parsed.snOnlyRows,
       };
       await audit.record(c, { actor: audit.actorOf(principal), action: "bq_fleet.synced", entityType: "sync_run", entityId: runId, entityLabel: "BQ FLEET", after: summary, requestId });

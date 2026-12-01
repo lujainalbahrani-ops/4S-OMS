@@ -61,6 +61,24 @@ module.exports = {
   async listAssets(req, res) {
     ok(res, await assets.list(req.validated.query));
   },
+  /** Export to Excel: UTF-8 CSV with a byte-order mark, so Excel shows Arabic correctly. */
+  async exportAssets(req, res) {
+    const items = await assets.list({ ...req.validated.query, all: true });
+    const cell = (v) => {
+      let s = v === null || v === undefined ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // never let a cell run as a formula in Excel
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = ["Asset Door No.", "Model", "Brand", "Department / Project", "Plate No. (EN)", "Plate No. (AR)", "GPS installed", "Dashcam installed", "Weight sensor"];
+    const lines = [header.map(cell).join(",")];
+    for (const a of items) {
+      lines.push([a.assetNo, a.description, a.maker, a.department ? a.department.name : "", a.plateNoEn, a.plateNoAr, "No", "No", "No"].map(cell).join(","));
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="assets-${stamp}.csv"`);
+    res.send("﻿" + lines.join("\r\n") + "\r\n");
+  },
   async getAsset(req, res) {
     ok(res, await assets.get(req.validated.params.id));
   },

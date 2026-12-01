@@ -20,6 +20,7 @@ function summaryDto(r) {
     description: r.description,
     use: r.use_text,
     plateNoAr: r.plate_no_ar,
+    plateNoEn: r.plate_no_en,
     modelYear: r.model_year,
     chassisLast5: r.chassis_last5 || null,
     inBqFleet: r.source_present,
@@ -40,14 +41,14 @@ const LIST_SELECT = `
     LEFT JOIN LATERAL (SELECT expiry_date, document_type FROM asset_documents x
                         WHERE x.asset_id = a.id AND x.expiry_date IS NOT NULL ORDER BY x.expiry_date LIMIT 1) nx ON true`;
 
-async function list({ q, departmentId, noDepartment, presence = "present", expiry, page = 1, pageSize = 50 } = {}) {
+async function list({ q, departmentId, noDepartment, presence = "present", expiry, page = 1, pageSize = 50, all = false } = {}) {
   const where = [];
   const params = [];
   const add = (sql, value) => {
     params.push(value);
     where.push(sql.replaceAll("?", `$${params.length}`));
   };
-  if (q) add("(a.asset_no ILIKE ? OR a.plate_no_ar ILIKE ? OR a.chassis_full ILIKE ? OR a.maker ILIKE ? OR a.description ILIKE ? OR e.full_name ILIKE ? OR e.badge ILIKE ?)", `%${q}%`);
+  if (q) add("(a.asset_no ILIKE ? OR d.name ILIKE ? OR a.plate_no_ar ILIKE ? OR translate(a.plate_no_en, ' -', '') ILIKE translate(?, ' -', '') OR a.chassis_full ILIKE ? OR a.maker ILIKE ? OR a.description ILIKE ? OR e.full_name ILIKE ? OR e.badge ILIKE ?)", `%${q}%`);
   if (departmentId) add("a.department_id = ?", departmentId);
   if (noDepartment) where.push("a.department_id IS NULL");
   if (presence === "present") where.push("a.source_present");
@@ -56,6 +57,11 @@ async function list({ q, departmentId, noDepartment, presence = "present", expir
   if (expiry === "soon") where.push(`nx.expiry_date BETWEEN current_date AND current_date + ${EXPIRY_SOON_DAYS}`);
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
+  if (all) {
+    // Export: every matching asset (the fleet is a few thousand rows).
+    const { rows } = await db.query(`${LIST_SELECT} ${whereSql} ORDER BY a.asset_no LIMIT 20000`, params);
+    return rows.map(summaryDto);
+  }
   const total = await db.query(`SELECT count(*)::int AS n FROM (${LIST_SELECT} ${whereSql}) t`, params);
   params.push(pageSize, (page - 1) * pageSize);
   const { rows } = await db.query(`${LIST_SELECT} ${whereSql} ORDER BY a.asset_no LIMIT $${params.length - 1} OFFSET $${params.length}`, params);

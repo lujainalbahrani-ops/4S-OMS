@@ -19,7 +19,8 @@ function createMasterDataRouters() {
 
   const employees = express.Router();
   employees.get("/", requirePermission(PERMISSIONS.EMPLOYEES_VIEW), validate(schemas.employeeQuery, "query"), c.listEmployees);
-  employees.get("/search", requirePermission(PERMISSIONS.EMPLOYEES_VIEW), validate(schemas.employeeSearch, "query"), c.searchEmployees);
+  // Driver picker on the asset profile: badge, name and position only (no personal data).
+  employees.get("/search", requirePermission(PERMISSIONS.ASSETS_MANAGE), validate(schemas.employeeSearch, "query"), c.searchEmployees);
   employees.get("/imports", requirePermission(PERMISSIONS.EMPLOYEES_IMPORT), c.listEmployeeImports);
   employees.post(
     "/import",
@@ -31,6 +32,7 @@ function createMasterDataRouters() {
   const assets = express.Router();
   assets.use(requirePermission(PERMISSIONS.ASSETS_VIEW));
   assets.get("/", validate(schemas.assetQuery, "query"), c.listAssets);
+  assets.get("/export", validate(schemas.assetQuery, "query"), c.exportAssets);
   assets.get("/:id", id, c.getAsset);
   assets.put("/:id/department", requirePermission(PERMISSIONS.ASSETS_MANAGE), id, validate(schemas.assetDepartment), c.setAssetDepartment);
   assets.put("/:id/driver", requirePermission(PERMISSIONS.ASSETS_MANAGE), id, validate(schemas.assetDriver), c.assignAssetDriver);

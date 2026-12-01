@@ -18,17 +18,6 @@
     ]);
   }
 
-  function spec(label, value, opts) {
-    var o = opts || {};
-    var empty = value === null || value === undefined || value === "";
-    return el("div", { className: "spec" }, [
-      el("dt", { text: label }),
-      el("dd", { className: (empty ? "is-empty " : "") + (o.mono ? "mono" : "") }, [
-        empty ? "Not in BQ FLEET" : o.rtl ? el("span", { className: "plate", dir: "rtl", lang: "ar", text: String(value) }) : String(value),
-      ]),
-    ]);
-  }
-
   function timeline(items, emptyText) {
     if (!items.length) return el("p", { className: "timeline__empty", text: emptyText });
     return el("ol", { className: "timeline" }, items.map(function (t) {
@@ -41,6 +30,73 @@
 
   function period(from, to) {
     return ui.formatDateTime(from) + " → " + (to ? ui.formatDateTime(to) : "now");
+  }
+
+  // ---- Fleet details card (approved mockup): details in two columns, documents in one table.
+  function kv(label, value, opts) {
+    var o = opts || {};
+    var empty = value === null || value === undefined || value === "";
+    var content = empty ? "—" : o.rtl ? el("span", { className: "plate", dir: "rtl", lang: "ar", text: String(value) }) : String(value);
+    return el("div", { className: "kv" }, [el("dt", { text: label }), el("dd", { className: (empty ? "is-empty " : "") + (o.mono ? "mono" : "") }, [content])]);
+  }
+
+  function statusBadge(date) {
+    var days = ui.daysUntil(date);
+    if (days === null) return el("span", { className: "dot-badge dot-badge--none", text: "No date" });
+    if (days < 0) return el("span", { className: "dot-badge dot-badge--expired", text: "Expired" });
+    if (days <= 30) return el("span", { className: "dot-badge dot-badge--soon", text: days === 0 ? "Expires today" : "Expires in " + days + (days === 1 ? " day" : " days") });
+    return el("span", { className: "dot-badge dot-badge--ok", text: "Valid" });
+  }
+
+  function documentRow(type, d) {
+    // Month and year as BQ FLEET writes them: from the Hijri date when there is one, otherwise from the Gregorian date.
+    var month = "—";
+    var year = "—";
+    var h = d && d.expiryHijri ? d.expiryHijri.split("/") : null;
+    if (h && h.length === 3) {
+      month = String(Number(h[1]));
+      year = h[2];
+    } else if (d && d.expiryDate) {
+      month = String(Number(d.expiryDate.slice(5, 7)));
+      year = d.expiryDate.slice(0, 4);
+    }
+    var greg = d && d.expiryDate ? ui.formatDate(d.expiryDate) : "—";
+    return el("tr", { "data-document": type }, [
+      el("td", { text: DOC_LABEL[type] }),
+      el("td", { text: month }),
+      el("td", { text: year }),
+      el("td", { className: "mono", text: d && d.expiryHijri ? d.expiryHijri : "—" }),
+      el("td", { title: d && d.dateSource === "hijri_converted" ? "Converted from the Hijri date (Umm al-Qura)" : null, text: greg }),
+      el("td", {}, [d && d.expiryDate ? statusBadge(d.expiryDate) : el("span", { className: "muted", text: "—" })]),
+    ]);
+  }
+
+  function fleetCard(a) {
+    var meta = el("div", { className: "fleet-meta" }, [
+      a.inBqFleet ? el("span", { className: "dot-badge dot-badge--ok", text: "Imported from BQ FLEET" }) : el("span", { className: "dot-badge dot-badge--soon", text: "Not in BQ FLEET" }),
+      el("span", { className: "fleet-meta__text", text: (a.syncedAt ? "synced " + ui.relativeTime(a.syncedAt).toLowerCase() + " · " : "") + "read-only" }),
+    ]);
+    var byType = {};
+    a.documents.forEach(function (d) { byType[d.type] = d; });
+    return el("section", { className: "card" }, [
+      el("div", { className: "card__head" }, [el("div", { className: "card__title" }, [ui.icon("file-spreadsheet"), "Fleet details"]), meta]),
+      el("div", { className: "card__body" }, [
+        el("dl", { className: "kv-grid" }, [
+          kv("Asset No.", a.assetNo, { mono: true }), kv("Brand", a.maker),
+          kv("Model", a.description), kv("Use", a.use),
+          kv("Chassis (Full)", a.chassisFull, { mono: true }), kv("Model year", a.modelYear),
+          kv("Plate No. (AR)", a.plateNoAr, { rtl: true }), kv("Plate No. (EN)", a.plateNoEn, { mono: true }),
+          kv("Color", a.color), kv("Serial Registration No.", a.serialRegistrationNo, { mono: true }),
+        ]),
+        el("div", { className: "doc-table-wrap table-wrap" }, [
+          el("table", { className: "table doc-table" }, [
+            el("thead", {}, [el("tr", {}, ["Document", "Month", "Year", "Hijri expiry", "Gregorian expiry", "Status"].map(function (t) { return el("th", { text: t }); }))]),
+            el("tbody", {}, ["registration", "mvpi", "operation_card"].map(function (t) { return documentRow(t, byType[t]); })),
+          ]),
+        ]),
+        el("p", { className: "card__foot", text: "These fields are managed in BQ FLEET and cannot be edited here." }),
+      ]),
+    ]);
   }
 
   function render() {
@@ -66,34 +122,13 @@
       ]),
       el("div", { className: "profile-head__plate" }, [
         el("div", { className: "profile-head__plate-label", text: "Plate No." }),
-        el("div", { className: "profile-head__plate-value plate", dir: "rtl", lang: "ar", text: a.plateNoAr || "–" }),
+        el("div", { className: "profile-head__plate-value mono", text: a.plateNoEn || "–" }),
+        el("div", { className: "plate muted", dir: "rtl", lang: "ar", text: a.plateNoAr || "" }),
       ]),
     ]));
 
     // ---- left column: BQ FLEET details, documents, history
-    var docs = ["registration", "mvpi", "operation_card"].map(function (type) {
-      var d = a.documents.filter(function (x) { return x.type === type; })[0];
-      return el("div", { className: "doc-card" }, [
-        el("div", { className: "doc-card__name", text: DOC_LABEL[type] }),
-        el("div", { className: "doc-card__date" + (d && d.expiryDate ? "" : " is-empty"), text: d && d.expiryDate ? ui.formatDate(d.expiryDate) : "No expiry date in BQ FLEET" }),
-        d && d.expiryDate ? ui.expiryChip(d.expiryDate) : null,
-        d && d.expiryHijri
-          ? el("div", { className: "muted small", text: (d.dateSource === "hijri_converted" ? "Converted from Hijri " : "Hijri ") + d.expiryHijri + (d.dateSource === "hijri_converted" ? " (Umm al-Qura)" : " (as in BQ FLEET)") })
-          : null,
-      ]);
-    });
-
-    var left = el("div", { className: "profile-col" }, [
-      card("file-spreadsheet", "BQ FLEET details", [
-        el("dl", { className: "spec-grid" }, [
-          spec("Maker", a.maker), spec("Description", a.description), spec("Use", a.use), spec("Model year", a.modelYear),
-          spec("Chassis (full)", a.chassisFull, { mono: true }), spec("Chassis – last 5", a.chassisLast5, { mono: true }),
-          spec("Plate No.", a.plateNoAr, { rtl: true }), spec("Color", a.color),
-          spec("Serial Reg. No.", a.serialRegistrationNo, { mono: true }), spec("BQ FLEET SN", a.sourceSn, { mono: true }),
-        ]),
-      ], el("span", { className: "card__note" }, [ui.icon("lock"), "Read-only, from BQ FLEET"])),
-      card("calendar-clock", "Document expiry", [el("div", { className: "doc-cards" }, docs)]),
-    ]);
+    var left = el("div", { className: "profile-col" }, [fleetCard(a)]);
 
     // ---- right column: department, driver, histories
     var deptBody = [

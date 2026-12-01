@@ -73,22 +73,36 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.ASSETS_VIEW,
     PERMISSIONS.ASSETS_MANAGE, // confirmed 30 Nov 2026: Operators edit department/project and driver
     PERMISSIONS.INVENTORY_VIEW,
-    PERMISSIONS.EMPLOYEES_VIEW,
-    PERMISSIONS.EMPLOYEES_MANAGE,
     PERMISSIONS.FMS_CONFIRM, // confirmed 30 Nov 2026: Operators confirm FMS updates
     PERMISSIONS.OPERATIONS_RETURN, // confirmed 30 Nov 2026: Operators may Return to Approval (CR-5)
     PERMISSIONS.REPORTS_VIEW,
     // Confirmed 30 Nov 2026 NOT for Operators (they are viewers for inventory):
     // INVENTORY_MANAGE (add / import devices and SIMs, update device status),
     // CONSUMPTION_IMPORT, CANCELLATION_MANAGE.
-    // Not default for Operator (spec v0.4: "only if granted" / "System Administrator only"):
-    // OPERATIONS_APPROVE, OPERATIONS_EDIT, TECHNICIANS_MANAGE, INTEGRATIONS_MANAGE,
-    // USERS_MANAGE, SETTINGS_MANAGE, AUDIT_VIEW.
+    // Not default for Operator (spec v0.4: "only if granted"): OPERATIONS_APPROVE.
+    // The Administration section is System Administrator only (see below).
   ]),
 });
 
-/** Permissions that can never be granted to Operators (System Administrator only per spec). */
-const SYSTEM_ADMINISTRATOR_ONLY = Object.freeze([PERMISSIONS.INTEGRATIONS_MANAGE, PERMISSIONS.OPERATIONS_EDIT]);
+/**
+ * Permissions that can never be given to anyone but the System Administrator.
+ * Decision 2 Dec 2026: everything under the Administration section (Users &
+ * Roles, Technician List, Audit Log, Employees, Departments, Google Sheets
+ * Sync) is for the System Administrator only (migration 005). Operators still
+ * pick drivers for assets through assets.manage.
+ */
+const SYSTEM_ADMINISTRATOR_ONLY = Object.freeze([
+  PERMISSIONS.OPERATIONS_EDIT,
+  PERMISSIONS.USERS_MANAGE,
+  PERMISSIONS.TECHNICIANS_MANAGE,
+  PERMISSIONS.AUDIT_VIEW,
+  PERMISSIONS.EMPLOYEES_VIEW,
+  PERMISSIONS.EMPLOYEES_MANAGE,
+  PERMISSIONS.EMPLOYEES_IMPORT,
+  PERMISSIONS.EMPLOYEES_PERSONAL,
+  PERMISSIONS.SETTINGS_MANAGE,
+  PERMISSIONS.INTEGRATIONS_MANAGE,
+]);
 
 function isKnownPermission(p) {
   return ALL_PERMISSIONS.includes(p);
