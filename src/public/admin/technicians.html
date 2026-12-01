@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Technician List · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="technicians" data-permission="technicians.manage">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">IT</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Sprint 1 · Security</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span aria-hidden="true">&#9776;</span><span class="visually-hidden">Open navigation</span>
+          </button>
+          <h1 class="topbar__title">Technician List</h1>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <span class="topbar__user" data-user></span>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header page-header--actions">
+            <div>
+              <h1>Technician List</h1>
+              <p>Names shown in the technician form dropdown. Technicians never sign in. Make a technician inactive instead of deleting, so past operations keep their name.</p>
+            </div>
+            <button class="btn btn--primary" type="button" data-add>+ Add technician</button>
+          </div>
+          <section class="card">
+            <div class="toolbar">
+              <input class="input toolbar__search" type="search" placeholder="Search name" data-search aria-label="Search technicians" />
+              <div class="segmented" role="group" aria-label="Show">
+                <button type="button" class="segmented__btn" aria-pressed="true" data-filter="">All</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-filter="true">Active</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-filter="false">Inactive</button>
+              </div>
+              <span class="muted toolbar__count" data-count></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Name</th><th>Status</th><th>Added</th><th></th></tr></thead>
+                <tbody data-body><tr><td colspan="4" class="table__empty">Loading…</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/technicians.js"></script>
+  </body>
+</html>

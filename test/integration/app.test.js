@@ -10,6 +10,7 @@ const { errorHandler } = require("../../src/middleware/errorHandler");
 const { createRateLimiters } = require("../../src/middleware/rateLimiters");
 const AppError = require("../../src/utils/AppError");
 
+// Sprint 0 style: a principal placed in the session is trusted (loadPrincipal: null), no database lookup.
 function fakeSession(principal) {
   return (req, res, next) => {
     req.session = principal ? { principal } : {};
@@ -18,7 +19,7 @@ function fakeSession(principal) {
 }
 
 const config = makeConfig();
-const app = createApp(config, { sessionMiddleware: fakeSession(null) });
+const app = createApp(config, { loadPrincipal: null, sessionMiddleware: fakeSession(null) });
 
 describe("health endpoints", () => {
   test("GET /api/health/live returns the standard success envelope", async () => {
@@ -107,7 +108,7 @@ describe("security behaviour", () => {
   });
 
   test("CORS allow-list is honoured when configured", async () => {
-    const allowedApp = createApp(makeConfig({ CORS_ORIGIN: "http://localhost:5173" }), { sessionMiddleware: fakeSession(null) });
+    const allowedApp = createApp(makeConfig({ CORS_ORIGIN: "http://localhost:5173" }), { loadPrincipal: null, sessionMiddleware: fakeSession(null) });
     const res = await request(allowedApp).get("/api/health/live").set("Origin", "http://localhost:5173").expect(200);
     assert.equal(res.headers["access-control-allow-origin"], "http://localhost:5173");
   });
@@ -126,7 +127,7 @@ describe("security behaviour", () => {
 
   test("an authenticated principal can read /api/auth/me", async () => {
     const principal = { userId: "u-1", displayName: "Local Test Admin", roles: ["system_administrator"], permissions: ["dashboard.view"] };
-    const authed = createApp(config, { sessionMiddleware: fakeSession(principal) });
+    const authed = createApp(config, { loadPrincipal: null, sessionMiddleware: fakeSession(principal) });
     const res = await request(authed).get("/api/auth/me").expect(200);
     assert.equal(res.body.data.displayName, "Local Test Admin");
     await request(authed).get("/api/admin/not-built-yet").expect(404);
@@ -139,7 +140,7 @@ describe("security behaviour", () => {
 
   test("API rate limiting returns 429 with the standard envelope", async () => {
     const limited = makeConfig({ API_RATE_LIMIT_MAX: "2" });
-    const limitedApp = createApp(limited, { sessionMiddleware: fakeSession(null), rateLimiters: createRateLimiters(limited) });
+    const limitedApp = createApp(limited, { loadPrincipal: null, sessionMiddleware: fakeSession(null), rateLimiters: createRateLimiters(limited) });
     await request(limitedApp).get("/api/auth/me").expect(401);
     await request(limitedApp).get("/api/auth/me").expect(401);
     const res = await request(limitedApp).get("/api/auth/me").expect(429);

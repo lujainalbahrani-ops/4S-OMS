@@ -97,7 +97,17 @@ npm run db:migrate
 npm run db:migrate:status
 ```
 
-Expected: `db:check` prints `OK - connected to "its_dev"…`. `db:migrate` applies `001_session_store.sql`. `db:migrate:status` lists it as applied with nothing pending.
+Expected: `db:check` prints `OK - connected to "its_dev"…`. `db:migrate` applies all migrations (`001_session_store.sql`, `002_access_control.sql`, …). `db:migrate:status` lists them as applied with nothing pending.
+
+### Create your System Administrator account (once)
+
+There are no default accounts. Create yours in a terminal; you type the password twice with hidden input (at least 12 characters):
+
+```powershell
+npm run admin:create -- --email you@company.com --name "Your Name"
+```
+
+Add every other user afterwards from **Users & Roles** in the application; each new user gets a one-time temporary password and must change it at the first sign-in.
 
 ## 7. Start the application
 
@@ -105,7 +115,7 @@ Expected: `db:check` prints `OK - connected to "its_dev"…`. `db:migrate` appli
 npm run dev
 ```
 
-Open http://127.0.0.1:3100 — it redirects to the admin shell at `/admin/`. The **System status** card should show API *Connected*, Database *Connected*, Migrations *Up to date*.
+Open http://127.0.0.1:3100 — it redirects to the sign-in page. After signing in, the **System status** card on the home page should show API *Connected*, Database *Connected*, Migrations *Up to date*.
 
 - `npm start` runs without auto-reload.
 - Without a database the app still starts in development and the status card shows *Not configured*.

@@ -12,6 +12,7 @@ const channel = process.env.PW_CHANNEL || undefined;
 
 module.exports = defineConfig({
   testDir: "test/e2e",
+  globalSetup: "./test/e2e/global-setup.js",
   timeout: 30_000,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),

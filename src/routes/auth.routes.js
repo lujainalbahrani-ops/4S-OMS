@@ -1,16 +1,23 @@
 "use strict";
 
 const express = require("express");
-const { requireAuth } = require("../middleware/auth");
+const validate = require("../middleware/validate");
+const schemas = require("../models/access.schemas");
 const authController = require("../controllers/auth.controller");
 
 /**
  * /api/auth - Operator / System Administrator authentication.
- * Sprint 1 adds: POST /login (with rateLimiters.login + Joi), POST /logout.
+ *   POST /login            (login rate limiter + validation)
+ *   POST /logout
+ *   GET  /me               (allowed while a temporary password must be changed)
+ *   POST /password         change own password (same)
  */
-function createAuthRouter() {
+function createAuthRouter({ requireAuthAllowPending, loginLimiter }) {
   const router = express.Router();
-  router.get("/me", requireAuth, authController.me);
+  router.post("/login", loginLimiter, validate(schemas.login), authController.login);
+  router.post("/logout", authController.logout);
+  router.get("/me", requireAuthAllowPending, authController.me);
+  router.post("/password", requireAuthAllowPending, validate(schemas.changePassword), authController.changePassword);
   return router;
 }
 

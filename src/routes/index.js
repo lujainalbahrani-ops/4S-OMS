@@ -1,22 +1,33 @@
 "use strict";
 
 const express = require("express");
+const db = require("../config/db");
 const { createHealthRouter } = require("./health.routes");
 const { createAuthRouter } = require("./auth.routes");
-const { requireAuth, technicianSubmissionScope } = require("../middleware/auth");
+const { createAccessRouters } = require("./access.routes");
+const { createRequireAuth, technicianSubmissionScope } = require("../middleware/auth");
 const { createSessionMiddleware } = require("../config/session");
 const { sameOriginMutations } = require("../middleware/security");
 const { createRateLimiters } = require("../middleware/rateLimiters");
+const { loadPrincipal: dbLoadPrincipal } = require("../services/principal.service");
 
 /**
  * API route mounting. One router per module; each module router declares its
- * own guards. Future routers (Sprint 1+) mount under:
+ * own guards.
+ *   /api/auth                 sign-in, sign-out, me, own password
  *   /api/admin/<module>       authenticated Operator / System Administrator APIs
  *   /api/technician/...       submission-only technician APIs (no login)
+ *
+ * deps (tests): sessionMiddleware, rateLimiters, loadPrincipal.
+ *   loadPrincipal defaults to the database loader when a database is
+ *   configured; pass `null` to trust a principal placed in the session.
  */
 function createApiRouter(config, deps = {}) {
   const api = express.Router();
   const limiters = deps.rateLimiters || createRateLimiters(config);
+  const loadPrincipal = deps.loadPrincipal !== undefined ? deps.loadPrincipal : db.isConfigured() ? dbLoadPrincipal : null;
+  const requireAuth = createRequireAuth(loadPrincipal);
+  const requireAuthAllowPending = createRequireAuth(loadPrincipal, { allowPasswordChangePending: true });
 
   // Health checks: no session, no rate limit (used by local checks and future release tooling).
   api.use("/health", createHealthRouter(config));
@@ -27,12 +38,15 @@ function createApiRouter(config, deps = {}) {
 
   // Admin/Operator surface: sessions only exist here.
   const sessionMiddleware = deps.sessionMiddleware || createSessionMiddleware(config);
-  api.use("/auth", sessionMiddleware, createAuthRouter());
+  api.use("/auth", sessionMiddleware, createAuthRouter({ requireAuthAllowPending, loginLimiter: limiters.login }));
 
   const admin = express.Router();
   admin.use(requireAuth);
-  // Sprint 1+: admin.use("/users", ...), admin.use("/technicians", ...), etc.
-  // Until then every /api/admin request is 401 without a session and 404 with one.
+  const access = createAccessRouters();
+  admin.use("/users", access.users);
+  admin.use("/roles", access.roles);
+  admin.use("/technicians", access.technicians);
+  admin.use("/audit", access.audit);
   api.use("/admin", sessionMiddleware, admin);
 
   // Technician surface: never has a session; disabled until access control is approved.

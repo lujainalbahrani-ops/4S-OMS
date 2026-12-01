@@ -19,7 +19,8 @@
     "check": "npm run lint && npm test",
     "db:check": "node scripts/db-check.js",
     "db:migrate": "node scripts/migrate.js up",
-    "db:migrate:status": "node scripts/migrate.js status"
+    "db:migrate:status": "node scripts/migrate.js status",
+    "admin:create": "node scripts/create-admin.js"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",

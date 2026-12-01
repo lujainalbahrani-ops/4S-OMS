@@ -18,6 +18,7 @@ function createApp(config, deps = {}) {
   const app = express();
 
   app.disable("x-powered-by");
+  app.locals.sessionCookieName = config.session.name;
   app.set("trust proxy", config.trustProxy ? 1 : false);
   app.set("query parser", "simple");
 

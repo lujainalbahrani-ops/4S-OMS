@@ -1,21 +1,24 @@
 "use strict";
 
 /**
- * Authorization vocabulary (Sprint 0 foundation).
+ * Authorization vocabulary.
  *
  * - Operators and System Administrators are authenticated users with roles.
  * - Technicians are NOT users: they never log in. Their requests run in the
  *   separate, submission-only TECHNICIAN_SUBMISSION access scope.
  *
- * Sprint 1 moves roles, permissions and user_roles into database tables
- * (Technical Architecture v0.2 section 6). This file is the code-side
- * catalogue those tables will be seeded from, and what route guards reference.
- *
- * DEFAULT_ROLE_PERMISSIONS is PROVISIONAL. It follows System Specification v0.4
- * section 4 (the primary reference). Capabilities marked "only if granted" in
- * the specification are deliberately NOT in the Operator default set; they are
- * granted per user later. Conflicts with the Implementation Blueprint are listed
- * in SPRINT_0_REVIEW.md (C-03) and must be confirmed before Sprint 1.
+ * Since Sprint 1 the database is the source of truth for roles and their
+ * permissions (tables roles, role_permissions, user_permissions; migration
+ * 002). This file holds:
+ *   - PERMISSIONS: the permission codes the route guards check. Every code here
+ *     must exist in the "permissions" table (a test enforces it). A new code
+ *     needs a migration that inserts it.
+ *   - DEFAULT_ROLE_PERMISSIONS: the defaults migration 002 seeded for the two
+ *     built-in roles (Operator rights confirmed 30 Nov 2026, CR-7). The System
+ *     Administrator may change the Operator role afterwards.
+ *   - resolvePermissions(): the rule that turns roles + per-user grants into
+ *     the effective permission set (System Administrator = everything;
+ *     System-Administrator-only permissions never reach anyone else).
  */
 
 const ROLES = Object.freeze({

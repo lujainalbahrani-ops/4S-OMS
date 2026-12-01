@@ -70,6 +70,12 @@
     post: function (path, json, opts) {
       return request("POST", path, Object.assign({}, opts, { json: json }));
     },
+    patch: function (path, json, opts) {
+      return request("PATCH", path, Object.assign({}, opts, { json: json }));
+    },
+    del: function (path, opts) {
+      return request("DELETE", path, opts);
+    },
     upload: function (path, formData, opts) {
       return request("POST", path, Object.assign({}, opts, { formData: formData }));
     },

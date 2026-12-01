@@ -77,4 +77,13 @@ async function closePool() {
   }
 }
 
-module.exports = { getPool, createPool, query, withTransaction, closePool, isConfigured };
+/**
+ * Tests only: make the shared pool point at a pool of the test's own
+ * throw-away schema (see test/helpers/isolatedDb.js). Refused outside tests.
+ */
+function setPoolForTesting(testPool) {
+  if (!getConfig().isTest) throw new Error("setPoolForTesting is only available in tests");
+  pool = testPool;
+}
+
+module.exports = { getPool, createPool, query, withTransaction, closePool, isConfigured, setPoolForTesting };

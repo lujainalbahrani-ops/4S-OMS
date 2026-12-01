@@ -7,8 +7,11 @@ const { ACCESS_SCOPES } = require("../auth/permissions");
  * Authentication and authorization guards. Authorization is always enforced
  * here on the server; the frontend navigation only mirrors it.
  *
- * Session principal shape (written by the Sprint 1 login service):
- *   req.session.principal = { userId, displayName, roles: [...], permissions: [...] }
+ * The session stores only the user id (req.session.userId, set at sign-in).
+ * On every request the user and their rights are re-read from the database by
+ * `loadPrincipal`, so deactivation or a role change takes effect at once.
+ * When no loader is given (unit/integration tests without a database), a
+ * principal object placed in req.session.principal is used as-is.
  */
 
 function getPrincipal(req) {
@@ -17,13 +20,49 @@ function getPrincipal(req) {
   return p;
 }
 
-function requireAuth(req, res, next) {
-  const principal = getPrincipal(req);
-  if (!principal) return next(AppError.unauthorized());
-  req.principal = principal;
-  req.accessScope = ACCESS_SCOPES.ADMIN_SESSION;
-  return next();
+function destroySession(req) {
+  return new Promise((resolve) => {
+    if (!req.session || typeof req.session.destroy !== "function") return resolve();
+    req.session.destroy(() => resolve());
+  });
 }
+
+/**
+ * @param {(userId: string) => Promise<object|null>} [loadPrincipal]
+ * @param {{ allowPasswordChangePending?: boolean }} [options]
+ *   Unless allowPasswordChangePending is true, a user who must change a
+ *   temporary password is refused (403 PASSWORD_CHANGE_REQUIRED).
+ */
+function createRequireAuth(loadPrincipal, { allowPasswordChangePending = false } = {}) {
+  return async function requireAuth(req, res, next) {
+    try {
+      let principal;
+      if (loadPrincipal) {
+        const userId = req.session && req.session.userId;
+        if (!userId) return next(AppError.unauthorized());
+        principal = await loadPrincipal(userId);
+        if (!principal) {
+          await destroySession(req); // user deactivated or removed since sign-in
+          return next(AppError.unauthorized());
+        }
+      } else {
+        principal = getPrincipal(req);
+        if (!principal) return next(AppError.unauthorized());
+      }
+      if (principal.mustChangePassword && !allowPasswordChangePending) {
+        return next(new AppError(403, "PASSWORD_CHANGE_REQUIRED", "Change your temporary password before continuing"));
+      }
+      req.principal = principal;
+      req.accessScope = ACCESS_SCOPES.ADMIN_SESSION;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
+/** Sprint 0 compatible guard (session principal only). */
+const requireAuth = createRequireAuth(null);
 
 /** Require ALL listed permissions. Use after requireAuth. */
 function requirePermission(...required) {
@@ -54,4 +93,4 @@ function technicianSubmissionScope(config) {
   };
 }
 
-module.exports = { requireAuth, requirePermission, technicianSubmissionScope, getPrincipal };
+module.exports = { createRequireAuth, requireAuth, requirePermission, technicianSubmissionScope, getPrincipal };

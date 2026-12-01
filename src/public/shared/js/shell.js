@@ -1,7 +1,11 @@
 /* Admin application shell (plain browser script).
-   Renders the sidebar from ItsNavRegistry, handles the mobile off-canvas menu
-   and shows the signed-in user when a session exists. No inline scripts are
-   used, so the strict Content-Security-Policy holds. */
+   - Checks the session (GET /api/auth/me). Signed out -> sign-in page; a
+     temporary password that must be changed -> the change-password form.
+   - Renders the sidebar from ItsNavRegistry, showing only what the user may
+     open (the server enforces permissions; this only mirrors them).
+   - Shows the user menu (change password, sign out) and the mobile menu.
+   - When ready, sets window.ItsSession and fires "its:ready" for page scripts.
+   No inline scripts are used, so the strict Content-Security-Policy holds. */
 (function (global, document) {
   "use strict";
 
@@ -18,11 +22,22 @@
     return node;
   }
 
-  function renderNav(container, currentId) {
+  function loginUrl(extra) {
+    var next = global.location.pathname + global.location.search;
+    return "/admin/login.html?" + (extra ? extra + "&" : "") + "next=" + encodeURIComponent(next);
+  }
+
+  function canSee(item, principal) {
+    return !item.permission || principal.permissions.indexOf(item.permission) !== -1;
+  }
+
+  function renderNav(container, currentId, principal) {
     var registry = global.ItsNavRegistry || [];
     registry.forEach(function (section) {
+      var visible = section.items.filter(function (item) { return canSee(item, principal); });
+      if (!visible.length) return;
       var list = el("ul", { className: "nav__list" });
-      section.items.forEach(function (item) {
+      visible.forEach(function (item) {
         var link;
         if (item.available) {
           link = el("a", { className: "nav__item", href: item.href }, [el("span", { text: item.label })]);
@@ -60,25 +75,64 @@
     });
   }
 
-  async function showUser() {
+  function renderUserMenu(principal) {
     var target = document.querySelector("[data-user]");
-    if (!target || !global.ItsApi) return;
-    try {
-      var me = await global.ItsApi.get("/api/auth/me");
-      target.textContent = me.displayName || "Signed in";
-    } catch (err) {
-      // Sprint 0 has no login yet; 401 is the expected state.
-      target.textContent = err.status === 401 ? "Not signed in" : "";
-    }
+    if (!target) return;
+    target.textContent = "";
+    var signOut = el("button", { className: "btn btn--ghost btn--small", type: "button", text: "Sign out", "data-sign-out": "" });
+    signOut.addEventListener("click", async function () {
+      signOut.disabled = true;
+      try {
+        await global.ItsApi.post("/api/auth/logout", {});
+      } finally {
+        global.location.href = "/admin/login.html";
+      }
+    });
+    target.appendChild(el("span", { className: "topbar__name", text: principal.displayName, title: principal.email }));
+    target.appendChild(el("a", { className: "btn btn--ghost btn--small", href: "/admin/login.html?change=1&next=" + encodeURIComponent(global.location.pathname), text: "Change password" }));
+    target.appendChild(signOut);
   }
 
-  function init() {
+  async function init() {
     var shell = document.querySelector(".shell");
     var nav = document.querySelector("[data-nav]");
     if (!shell || !nav) return;
-    renderNav(nav, document.body.getAttribute("data-page"));
     setupMobileNav(shell);
-    showUser();
+
+    global.addEventListener("its:unauthorized", function () {
+      global.location.href = loginUrl();
+    });
+
+    var principal;
+    try {
+      principal = await global.ItsApi.get("/api/auth/me");
+    } catch (err) {
+      if (err.status === 401) return void (global.location.href = loginUrl());
+      if (err.status === 403 && err.code === "PASSWORD_CHANGE_REQUIRED") return void (global.location.href = loginUrl("change=1"));
+      var user = document.querySelector("[data-user]");
+      if (user) user.textContent = "Session check failed";
+      return;
+    }
+    if (principal.mustChangePassword) return void (global.location.href = loginUrl("change=1"));
+
+    renderNav(nav, document.body.getAttribute("data-page"), principal);
+    renderUserMenu(principal);
+
+    var needed = document.body.getAttribute("data-permission");
+    if (needed && principal.permissions.indexOf(needed) === -1) {
+      var content = document.querySelector("#content");
+      if (content) {
+        content.textContent = "";
+        content.appendChild(el("div", { className: "notice notice--warning", text: "You do not have permission to open this page." }));
+      }
+      return;
+    }
+
+    global.ItsSession = {
+      principal: principal,
+      can: function (permission) { return principal.permissions.indexOf(permission) !== -1; },
+    };
+    global.dispatchEvent(new CustomEvent("its:ready", { detail: principal }));
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

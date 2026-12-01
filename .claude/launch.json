@@ -9,6 +9,14 @@
       "url": "http://127.0.0.1:3100"
     },
     {
+      "name": "its-test-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.js"],
+      "env": { "NODE_ENV": "test", "PORT": "3160", "LOG_LEVEL": "warn" },
+      "port": 3160,
+      "url": "http://127.0.0.1:3160"
+    },
+    {
       "name": "its-mockup",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "3150", "--bind", "127.0.0.1", "--directory", "mockups"],

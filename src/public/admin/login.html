@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Sign in · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="login">
+    <main class="centered-page">
+      <div class="card centered-page__card auth-card">
+        <div class="auth-card__brand">
+          <span class="sidebar__logo auth-card__logo" aria-hidden="true">IT</span>
+          <div>
+            <div class="auth-card__name">Installations Tracking</div>
+            <div class="auth-card__sub">Bin Quraya</div>
+          </div>
+        </div>
+
+        <form class="auth-form" data-login-form novalidate>
+          <h1 class="auth-card__title">Sign in</h1>
+          <label class="field">
+            <span class="field__label">Email</span>
+            <input class="input" type="email" name="email" autocomplete="username" required maxlength="254" />
+          </label>
+          <label class="field">
+            <span class="field__label">Password</span>
+            <input class="input" type="password" name="password" autocomplete="current-password" required maxlength="1024" />
+          </label>
+          <p class="form-error" role="alert" data-login-error hidden></p>
+          <button class="btn btn--primary btn--block" type="submit">Sign in</button>
+          <p class="auth-card__note">Technicians do not sign in here: they use the technician form.</p>
+        </form>
+
+        <form class="auth-form" data-change-form novalidate hidden>
+          <h1 class="auth-card__title">Change your password</h1>
+          <p class="auth-card__note" data-change-intro>Choose a new password.</p>
+          <label class="field">
+            <span class="field__label">Current or temporary password</span>
+            <input class="input" type="password" name="currentPassword" autocomplete="current-password" required maxlength="1024" />
+          </label>
+          <label class="field">
+            <span class="field__label">New password</span>
+            <input class="input" type="password" name="newPassword" autocomplete="new-password" required maxlength="128" />
+            <span class="field__hint">At least 12 characters.</span>
+          </label>
+          <label class="field">
+            <span class="field__label">Repeat new password</span>
+            <input class="input" type="password" name="repeatPassword" autocomplete="new-password" required maxlength="128" />
+          </label>
+          <p class="form-error" role="alert" data-change-error hidden></p>
+          <button class="btn btn--primary btn--block" type="submit">Save new password</button>
+          <button class="btn btn--ghost btn--block" type="button" data-change-cancel hidden>Cancel</button>
+        </form>
+      </div>
+    </main>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/admin/js/login.js"></script>
+  </body>
+</html>
