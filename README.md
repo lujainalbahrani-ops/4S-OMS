@@ -2,7 +2,9 @@
 
 Bin Quraya's system for the installation lifecycle of **GPS devices, dashcams and their SIM cards** across fleet assets. It replaces the multi-sheet "Installations Tracking" workbook with one controlled application: separate device and SIM inventories, technician operation submissions with photos, administrator approval, assignment history, weekly SIM consumption imports, Public SIM cancellation batches, dashboards and audit.
 
-> **Status: Sprint 1 in progress.** Security part done: sign-in, Users & Roles, Technician List, Audit Log. Master data (assets, departments, employees, Google Sheets sync) is next. See [SPRINT_1_PROGRESS.md](SPRINT_1_PROGRESS.md), the approved [data model](docs/DATA_MODEL.md) and [SPRINT_0_COMPLETION_REPORT.md](SPRINT_0_COMPLETION_REPORT.md).
+> **Status: Sprint 1 built (local).**
+> - Security: sign-in, Users & Roles, Technician List, Audit Log.
+> - Master data: Assets with their profile, Departments, Employees (BQ EMP Excel import), Google Sheets Sync for BQ FLEET. See [SPRINT_1_PROGRESS.md](SPRINT_1_PROGRESS.md), the approved [data model](docs/DATA_MODEL.md) and [SPRINT_0_COMPLETION_REPORT.md](SPRINT_0_COMPLETION_REPORT.md).
 >
 > **Local development only.** This project has no deployment and no access to company servers. It is a separate application from DMS: own code, own database, own configuration.
 
@@ -62,7 +64,11 @@ All settings are read in one place, [src/config/env.js](src/config/env.js). [.en
 
 - Migrations: `sql/migrations/NNN_description.sql`, each wrapped in `BEGIN; … COMMIT;`. Applied files are tracked in `schema_migrations` (name, SHA-256 checksum, applied_at, applied_by, duration). Editing an applied file is detected and blocks further migrations.
 - `npm run db:migrate` applies pending migrations. `npm run db:migrate:status` shows the state. `npm run db:check` tests the connection.
-- `001` creates the session store; `002` (Sprint 1) creates users, roles, permissions, the Technician List, the append-only audit log and settings. The full plan is in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
+- `001` creates the session store.
+- `002` (Sprint 1) creates users, roles, permissions, the Technician List, the append-only audit log and settings.
+- `003` (Sprint 1) creates departments, assets with their history and documents, employees, driver assignments, import batches, sync runs and the encrypted Google connection.
+- The full plan is in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
+- BQ FLEET is read from Google Sheets with your own Google account; see [docs/GOOGLE_SHEETS_SETUP.md](docs/GOOGLE_SHEETS_SETUP.md).
 - `npm run admin:create -- --email … --name "…"` creates a System Administrator; the password is typed in the terminal with hidden input and is never taken from arguments, files or environment variables.
 
 ## Running the application

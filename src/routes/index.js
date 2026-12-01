@@ -5,6 +5,7 @@ const db = require("../config/db");
 const { createHealthRouter } = require("./health.routes");
 const { createAuthRouter } = require("./auth.routes");
 const { createAccessRouters } = require("./access.routes");
+const { createMasterDataRouters } = require("./masterData.routes");
 const { createRequireAuth, technicianSubmissionScope } = require("../middleware/auth");
 const { createSessionMiddleware } = require("../config/session");
 const { sameOriginMutations } = require("../middleware/security");
@@ -47,6 +48,11 @@ function createApiRouter(config, deps = {}) {
   admin.use("/roles", access.roles);
   admin.use("/technicians", access.technicians);
   admin.use("/audit", access.audit);
+  const master = createMasterDataRouters();
+  admin.use("/departments", master.departments);
+  admin.use("/employees", master.employees);
+  admin.use("/assets", master.assets);
+  admin.use("/integrations", master.integrations);
   api.use("/admin", sessionMiddleware, admin);
 
   // Technician surface: never has a session; disabled until access control is approved.

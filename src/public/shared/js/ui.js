@@ -198,7 +198,57 @@
     ]);
   }
 
+  /** "YYYY-MM-DD" -> "15 Mar 2027" (dates without a time, shown as written). */
+  function formatDate(value) {
+    if (!value) return "–";
+    var m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return formatDateTime(value);
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+  }
+
+  /** Days from today (local) to a "YYYY-MM-DD" date; negative when past. */
+  function daysUntil(value) {
+    var m = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    var now = new Date();
+    var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - today) / 86400000);
+  }
+
+  /** Expiry status chip: icon + words, never colour alone. */
+  function expiryChip(date, prefix) {
+    var days = daysUntil(date);
+    var tone, iconName, text;
+    if (days === null) { tone = "none"; iconName = "circle-dashed"; text = "No date"; }
+    else if (days < 0) { tone = "expired"; iconName = "circle-x"; text = "Expired " + formatDate(date); }
+    else if (days <= 30) { tone = "soon"; iconName = "clock"; text = (days === 0 ? "Expires today" : "Expires in " + days + " d"); }
+    else { tone = "ok"; iconName = "circle-check"; text = "Valid to " + formatDate(date); }
+    return el("span", { className: "expiry expiry--" + tone, title: date ? formatDate(date) : "" }, [icon(iconName), (prefix ? prefix + " · " : "") + text]);
+  }
+
+  /** Simple pager: "Page 2 of 9" with previous / next buttons. */
+  function pager(container, page, pageSize, total, onChange) {
+    clear(container);
+    var pages = Math.max(1, Math.ceil(total / pageSize));
+    container.hidden = pages <= 1;
+    if (pages <= 1) return;
+    container.appendChild(el("span", { className: "muted", text: "Page " + page + " of " + pages }));
+    container.appendChild(iconButton("chevron-left", "Previous", "btn btn--secondary btn--small", function () { onChange(page - 1); }, { disabled: page <= 1 }));
+    container.appendChild(iconButton("chevron-right", "Next", "btn btn--secondary btn--small", function () { onChange(page + 1); }, { disabled: page >= pages }));
+  }
+
+  function debounce(fn, ms) {
+    var t = null;
+    return function () {
+      var args = arguments;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(null, args); }, ms || 250);
+    };
+  }
+
   global.ItsUi = {
+    formatDate: formatDate, daysUntil: daysUntil, expiryChip: expiryChip, pager: pager, debounce: debounce,
     el: el, icon: icon, iconButton: iconButton, clear: clear, avatar: avatar, initials: initials,
     formatDateTime: formatDateTime, relativeTime: relativeTime, badge: badge, emptyState: emptyState,
     toast: toast, errorText: errorText, openDialog: openDialog, field: field, checkboxList: checkboxList, stat: stat,

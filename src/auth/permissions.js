@@ -44,6 +44,10 @@ const PERMISSIONS = Object.freeze({
   INVENTORY_MANAGE: "inventory.manage",
   EMPLOYEES_VIEW: "employees.view",
   EMPLOYEES_MANAGE: "employees.manage",
+  // Import the BQ EMP Excel file (migration 003; System Administrator by default).
+  EMPLOYEES_IMPORT: "employees.import",
+  // See employees' ID numbers and mobiles (personal data; System Administrator by default).
+  EMPLOYEES_PERSONAL: "employees.personal",
   TECHNICIANS_MANAGE: "technicians.manage",
   CONSUMPTION_IMPORT: "consumption.import",
   CANCELLATION_MANAGE: "cancellation.manage",

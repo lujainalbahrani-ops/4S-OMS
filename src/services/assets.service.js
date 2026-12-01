@@ -1,0 +1,213 @@
+"use strict";
+
+const db = require("../config/db");
+const AppError = require("../utils/AppError");
+const audit = require("./audit.service");
+
+/**
+ * Assets. BQ FLEET fields are read-only here (they come from the sync); the
+ * app manages only the department / project and the driver, both with history.
+ */
+
+const EXPIRY_SOON_DAYS = 30;
+
+function summaryDto(r) {
+  return {
+    id: r.id,
+    assetNo: r.asset_no,
+    origin: r.origin,
+    maker: r.maker,
+    description: r.description,
+    use: r.use_text,
+    plateNoAr: r.plate_no_ar,
+    modelYear: r.model_year,
+    chassisLast5: r.chassis_last5 || null,
+    inBqFleet: r.source_present,
+    department: r.department_id ? { id: r.department_id, name: r.department_name } : null,
+    driver: r.driver_id ? { id: r.driver_id, badge: r.driver_badge, fullName: r.driver_name } : null,
+    nextExpiry: r.next_expiry ? { type: r.next_expiry_type, date: r.next_expiry } : null,
+  };
+}
+
+const LIST_SELECT = `
+  SELECT a.*, d.name AS department_name,
+         e.id AS driver_id, e.badge AS driver_badge, e.full_name AS driver_name,
+         nx.expiry_date AS next_expiry, nx.document_type AS next_expiry_type
+    FROM assets a
+    LEFT JOIN departments d ON d.id = a.department_id
+    LEFT JOIN driver_assignments da ON da.asset_id = a.id AND da.ended_at IS NULL
+    LEFT JOIN employees e ON e.id = da.employee_id
+    LEFT JOIN LATERAL (SELECT expiry_date, document_type FROM asset_documents x
+                        WHERE x.asset_id = a.id AND x.expiry_date IS NOT NULL ORDER BY x.expiry_date LIMIT 1) nx ON true`;
+
+async function list({ q, departmentId, noDepartment, presence = "present", expiry, page = 1, pageSize = 50 } = {}) {
+  const where = [];
+  const params = [];
+  const add = (sql, value) => {
+    params.push(value);
+    where.push(sql.replaceAll("?", `$${params.length}`));
+  };
+  if (q) add("(a.asset_no ILIKE ? OR a.plate_no_ar ILIKE ? OR a.chassis_full ILIKE ? OR a.maker ILIKE ? OR a.description ILIKE ? OR e.full_name ILIKE ? OR e.badge ILIKE ?)", `%${q}%`);
+  if (departmentId) add("a.department_id = ?", departmentId);
+  if (noDepartment) where.push("a.department_id IS NULL");
+  if (presence === "present") where.push("a.source_present");
+  if (presence === "missing") where.push("NOT a.source_present");
+  if (expiry === "expired") where.push("nx.expiry_date < current_date");
+  if (expiry === "soon") where.push(`nx.expiry_date BETWEEN current_date AND current_date + ${EXPIRY_SOON_DAYS}`);
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+  const total = await db.query(`SELECT count(*)::int AS n FROM (${LIST_SELECT} ${whereSql}) t`, params);
+  params.push(pageSize, (page - 1) * pageSize);
+  const { rows } = await db.query(`${LIST_SELECT} ${whereSql} ORDER BY a.asset_no LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  const stats = await db.query(
+    `SELECT count(*) FILTER (WHERE source_present)::int AS in_bq_fleet,
+            count(*) FILTER (WHERE NOT source_present)::int AS not_in_bq_fleet,
+            count(*) FILTER (WHERE department_id IS NULL AND source_present)::int AS without_department,
+            (SELECT count(DISTINCT asset_id)::int FROM asset_documents WHERE expiry_date < current_date) AS with_expired,
+            (SELECT count(DISTINCT asset_id)::int FROM asset_documents WHERE expiry_date BETWEEN current_date AND current_date + ${EXPIRY_SOON_DAYS}) AS expiring_soon,
+            (SELECT max(completed_at) FROM sync_runs WHERE source = 'bq_fleet' AND status IN ('succeeded', 'partial')) AS last_sync
+       FROM assets`
+  );
+  return { total: total.rows[0].n, page, pageSize, stats: stats.rows[0], items: rows.map(summaryDto) };
+}
+
+async function get(id) {
+  const { rows } = await db.query(`${LIST_SELECT} WHERE a.id = $1`, [id]);
+  const r = rows[0];
+  if (!r) throw AppError.notFound("Asset not found");
+  const [docs, deptHistory, drivers, numberChanges] = await Promise.all([
+    db.query("SELECT document_type, exp_month, exp_year, expiry_date FROM asset_documents WHERE asset_id = $1", [id]),
+    db.query(
+      `SELECT h.valid_from, h.valid_to, h.source, d.name, u.display_name AS by_name FROM asset_department_history h
+         JOIN departments d ON d.id = h.department_id LEFT JOIN users u ON u.id = h.assigned_by_user_id
+        WHERE h.asset_id = $1 ORDER BY h.valid_from DESC`,
+      [id]
+    ),
+    db.query(
+      `SELECT da.assigned_at, da.ended_at, da.end_reason, da.source, e.badge, e.full_name, u.display_name AS by_name, ue.display_name AS ended_by_name
+         FROM driver_assignments da JOIN employees e ON e.id = da.employee_id
+         LEFT JOIN users u ON u.id = da.assigned_by_user_id LEFT JOIN users ue ON ue.id = da.ended_by_user_id
+        WHERE da.asset_id = $1 ORDER BY da.assigned_at DESC`,
+      [id]
+    ),
+    db.query("SELECT old_asset_no, new_asset_no, changed_at, reason FROM asset_number_changes WHERE asset_id = $1 ORDER BY changed_at DESC", [id]),
+  ]);
+  const order = { registration: 1, mvpi: 2, operation_card: 3 };
+  return {
+    ...summaryDto(r),
+    chassisFull: r.chassis_full,
+    color: r.color,
+    serialRegistrationNo: r.serial_registration_no,
+    sourceSn: r.source_sn,
+    ownership: r.ownership,
+    bqLinkStatus: r.bq_link_status,
+    syncedAt: r.source_synced_at,
+    departmentAssignedAt: r.department_assigned_at,
+    documents: docs.rows
+      .sort((x, y) => order[x.document_type] - order[y.document_type])
+      .map((d) => ({ type: d.document_type, month: d.exp_month, year: d.exp_year, expiryDate: d.expiry_date })),
+    departmentHistory: deptHistory.rows.map((h) => ({ name: h.name, from: h.valid_from, to: h.valid_to, source: h.source, by: h.by_name })),
+    driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
+    assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),
+  };
+}
+
+async function lockAsset(c, id) {
+  const { rows } = await c.query("SELECT a.id, a.asset_no, a.department_id, d.name AS department_name FROM assets a LEFT JOIN departments d ON d.id = a.department_id WHERE a.id = $1 FOR UPDATE OF a", [id]);
+  if (!rows[0]) throw AppError.notFound("Asset not found");
+  return rows[0];
+}
+
+async function setDepartment(principal, id, { departmentId }, requestId) {
+  return db.withTransaction(async (c) => {
+    const asset = await lockAsset(c, id);
+    if ((asset.department_id || null) === (departmentId || null)) return null;
+    let dept = null;
+    if (departmentId) {
+      const d = await c.query("SELECT id, name, is_active FROM departments WHERE id = $1", [departmentId]);
+      if (!d.rows[0]) throw AppError.validation([{ field: "departmentId", message: "Department / project not found" }]);
+      if (!d.rows[0].is_active) throw AppError.validation([{ field: "departmentId", message: "This department / project is inactive" }]);
+      dept = d.rows[0];
+    }
+    await c.query("UPDATE asset_department_history SET valid_to = now() WHERE asset_id = $1 AND valid_to IS NULL", [id]);
+    if (dept) {
+      await c.query("INSERT INTO asset_department_history (asset_id, department_id, assigned_by_user_id, source) VALUES ($1, $2, $3, 'manual')", [id, dept.id, principal.userId]);
+    }
+    await c.query(
+      "UPDATE assets SET department_id = $2, department_assigned_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE now() END, department_assigned_by_user_id = $3, updated_at = now() WHERE id = $1",
+      [id, dept ? dept.id : null, dept ? principal.userId : null]
+    );
+    await audit.record(c, { actor: audit.actorOf(principal), action: "asset.department_changed", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { department: asset.department_name || null }, after: { department: dept ? dept.name : null }, requestId });
+    return null;
+  }).then(() => get(id));
+}
+
+/**
+ * Assign a driver. One current driver per asset. If the employee already drives
+ * other assets the caller must decide (CR-11): cancelOthers true ends those
+ * assignments, false keeps them (the employee then drives several assets).
+ */
+async function assignDriver(principal, id, { employeeId, cancelOthers }, requestId) {
+  const result = await db.withTransaction(async (c) => {
+    const asset = await lockAsset(c, id);
+    const emp = await c.query("SELECT id, badge, full_name, is_active FROM employees WHERE id = $1", [employeeId]);
+    if (!emp.rows[0]) throw AppError.validation([{ field: "employeeId", message: "Employee not found" }]);
+    if (!emp.rows[0].is_active) throw AppError.validation([{ field: "employeeId", message: "This employee is inactive (not in the latest BQ EMP file)" }]);
+    const e = emp.rows[0];
+    const current = await c.query(
+      "SELECT da.id, da.employee_id, x.badge, x.full_name FROM driver_assignments da JOIN employees x ON x.id = da.employee_id WHERE da.asset_id = $1 AND da.ended_at IS NULL",
+      [id]
+    );
+    if (current.rows[0] && current.rows[0].employee_id === e.id) return { unchanged: true };
+
+    const others = await c.query(
+      `SELECT da.id, a.asset_no FROM driver_assignments da JOIN assets a ON a.id = da.asset_id
+        WHERE da.employee_id = $1 AND da.ended_at IS NULL AND da.asset_id <> $2 ORDER BY a.asset_no FOR UPDATE OF da`,
+      [e.id, id]
+    );
+    if (others.rows.length && cancelOthers === undefined) {
+      throw new AppError(409, "DRIVER_ON_OTHER_ASSETS", `${e.full_name} is already the driver of ${others.rows.map((o) => o.asset_no).join(", ")}`, {
+        details: { assets: others.rows.map((o) => o.asset_no) },
+      });
+    }
+    if (others.rows.length && cancelOthers) {
+      await c.query(
+        "UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'duplicate_cancelled' WHERE id = ANY($1::uuid[])",
+        [others.rows.map((o) => o.id), principal.userId]
+      );
+    }
+    if (current.rows[0]) {
+      await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'replaced' WHERE id = $1", [current.rows[0].id, principal.userId]);
+    }
+    await c.query("INSERT INTO driver_assignments (asset_id, employee_id, assigned_by_user_id, source) VALUES ($1, $2, $3, 'manual')", [id, e.id, principal.userId]);
+    await audit.record(c, {
+      actor: audit.actorOf(principal),
+      action: "asset.driver_assigned",
+      entityType: "asset",
+      entityId: id,
+      entityLabel: asset.asset_no,
+      before: { driver: current.rows[0] ? `${current.rows[0].badge} ${current.rows[0].full_name}` : null },
+      after: { driver: `${e.badge} ${e.full_name}`, cancelledOnAssets: cancelOthers ? others.rows.map((o) => o.asset_no) : [] },
+      requestId,
+    });
+    return { unchanged: false };
+  });
+  void result;
+  return get(id);
+}
+
+async function unassignDriver(principal, id, requestId) {
+  await db.withTransaction(async (c) => {
+    const asset = await lockAsset(c, id);
+    const cur = await c.query(
+      "SELECT da.id, e.badge, e.full_name FROM driver_assignments da JOIN employees e ON e.id = da.employee_id WHERE da.asset_id = $1 AND da.ended_at IS NULL",
+      [id]
+    );
+    if (!cur.rows[0]) return;
+    await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'unassigned' WHERE id = $1", [cur.rows[0].id, principal.userId]);
+    await audit.record(c, { actor: audit.actorOf(principal), action: "asset.driver_unassigned", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { driver: `${cur.rows[0].badge} ${cur.rows[0].full_name}` }, after: { driver: null }, requestId });
+  });
+  return get(id);
+}
+
+module.exports = { list, get, setDepartment, assignDriver, unassignDriver };

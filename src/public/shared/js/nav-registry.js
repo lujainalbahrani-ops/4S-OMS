@@ -25,7 +25,7 @@
     {
       heading: "Fleet & Inventory",
       items: [
-        { id: "assets", label: "Assets", icon: "truck", permission: "assets.view", sprint: 1, desc: "BQ FLEET assets, departments and drivers." },
+        { id: "assets", label: "Assets", icon: "truck", href: "/admin/assets.html", permission: "assets.view", available: true, desc: "BQ FLEET assets, departments, drivers and document expiry." },
         { id: "devices", label: "Devices", icon: "cpu", permission: "inventory.view", sprint: 2, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
         { id: "sims", label: "SIM Cards", icon: "card-sim", permission: "inventory.view", sprint: 2, desc: "GPS and Dashcam SIM inventory and status." },
       ],
@@ -43,8 +43,9 @@
         { id: "users", label: "Users & Roles", icon: "shield-check", href: "/admin/users.html", permission: "users.manage", available: true, desc: "Who can sign in and what each user type may do." },
         { id: "technicians", label: "Technician List", icon: "hard-hat", href: "/admin/technicians.html", permission: "technicians.manage", available: true, desc: "Names offered in the technician form." },
         { id: "audit", label: "Audit Log", icon: "scroll-text", href: "/admin/audit.html", permission: "audit.view", available: true, desc: "Every change and sign-in, permanently recorded." },
-        { id: "employees", label: "Employees", icon: "id-card", permission: "employees.view", sprint: 1, desc: "BQ EMP employees, synced from Google Sheets." },
-        { id: "integrations", label: "Google Sheets Sync", icon: "database", permission: "integrations.manage", sprint: 1, desc: "BQ FLEET and BQ EMP synchronisation." },
+        { id: "employees", label: "Employees", icon: "id-card", href: "/admin/employees.html", permission: "employees.view", available: true, desc: "BQ EMP employees, imported from the Excel file." },
+        { id: "departments", label: "Departments", icon: "building-2", href: "/admin/departments.html", permission: "settings.manage", available: true, desc: "The Department / Project list used for assets." },
+        { id: "integrations", label: "Google Sheets Sync", icon: "database", href: "/admin/integrations.html", permission: "integrations.manage", available: true, desc: "Connect Google and sync BQ FLEET." },
       ],
     },
   ];

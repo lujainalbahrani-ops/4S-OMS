@@ -1,0 +1,252 @@
+/* Asset profile. Requires assets.view; changing department / driver requires assets.manage. */
+(function (global, document) {
+  "use strict";
+
+  var ui = global.ItsUi;
+  var el = ui.el;
+  var DOC_LABEL = { registration: "Registration", mvpi: "MVPI", operation_card: "Operation card" };
+  var END_REASON = { replaced: "Replaced", duplicate_cancelled: "Moved to another asset", unassigned: "Removed", ai_lookup: "Changed by lookup" };
+  var id = new URLSearchParams(global.location.search).get("id");
+  var canManage = false;
+  var asset = null;
+  var departments = [];
+
+  function card(iconName, title, bodyChildren, headExtra) {
+    return el("section", { className: "card" }, [
+      el("div", { className: "card__head" }, [el("div", { className: "card__title" }, [ui.icon(iconName), title]), headExtra || null]),
+      el("div", { className: "card__body" }, bodyChildren),
+    ]);
+  }
+
+  function spec(label, value, opts) {
+    var o = opts || {};
+    var empty = value === null || value === undefined || value === "";
+    return el("div", { className: "spec" }, [
+      el("dt", { text: label }),
+      el("dd", { className: (empty ? "is-empty " : "") + (o.mono ? "mono" : "") }, [
+        empty ? "Not in BQ FLEET" : o.rtl ? el("span", { className: "plate", dir: "rtl", lang: "ar", text: String(value) }) : String(value),
+      ]),
+    ]);
+  }
+
+  function timeline(items, emptyText) {
+    if (!items.length) return el("p", { className: "timeline__empty", text: emptyText });
+    return el("ol", { className: "timeline" }, items.map(function (t) {
+      return el("li", { className: "timeline__item" + (t.current ? " timeline__item--current" : "") }, [
+        el("div", { className: "timeline__title", text: t.title }),
+        el("div", { className: "timeline__meta", text: t.meta }),
+      ]);
+    }));
+  }
+
+  function period(from, to) {
+    return ui.formatDateTime(from) + " → " + (to ? ui.formatDateTime(to) : "now");
+  }
+
+  function render() {
+    var a = asset;
+    document.title = a.assetNo + " · Installations Tracking";
+    var titleNode = document.querySelector("[data-topbar-title]");
+    if (titleNode) titleNode.textContent = "Asset " + a.assetNo;
+    var box = ui.clear(document.querySelector("[data-profile]"));
+
+    // ---- header
+    var badges = [
+      a.inBqFleet ? ui.badge("In BQ FLEET", "success") : ui.badge("Not in BQ FLEET", "warning"),
+      a.origin === "technician" ? ui.badge("Added by technician", "info") : null,
+      a.ownership === "rental" ? ui.badge("Rental", "neutral") : null,
+      a.syncedAt ? el("span", { className: "badge badge--neutral", text: "Synced " + ui.relativeTime(a.syncedAt) }) : null,
+    ];
+    box.appendChild(el("section", { className: "card profile-head" }, [
+      el("span", { className: "profile-head__icon" }, [ui.icon("truck")]),
+      el("div", { className: "profile-head__main" }, [
+        el("h1", { className: "profile-head__no", text: a.assetNo }),
+        el("div", { className: "profile-head__desc", text: [a.maker, a.description, a.modelYear].filter(Boolean).join(" · ") || "No BQ FLEET details" }),
+        el("div", { className: "profile-head__badges" }, badges),
+      ]),
+      el("div", { className: "profile-head__plate" }, [
+        el("div", { className: "profile-head__plate-label", text: "Plate No." }),
+        el("div", { className: "profile-head__plate-value plate", dir: "rtl", lang: "ar", text: a.plateNoAr || "–" }),
+      ]),
+    ]));
+
+    // ---- left column: BQ FLEET details, documents, history
+    var docs = ["registration", "mvpi", "operation_card"].map(function (type) {
+      var d = a.documents.filter(function (x) { return x.type === type; })[0];
+      return el("div", { className: "doc-card" }, [
+        el("div", { className: "doc-card__name", text: DOC_LABEL[type] }),
+        el("div", { className: "doc-card__date" + (d && d.expiryDate ? "" : " is-empty"), text: d && d.expiryDate ? ui.formatDate(d.expiryDate) : "No expiry date in BQ FLEET" }),
+        d && d.expiryDate ? ui.expiryChip(d.expiryDate) : null,
+      ]);
+    });
+
+    var left = el("div", { className: "profile-col" }, [
+      card("file-spreadsheet", "BQ FLEET details", [
+        el("dl", { className: "spec-grid" }, [
+          spec("Maker", a.maker), spec("Description", a.description), spec("Use", a.use), spec("Model year", a.modelYear),
+          spec("Chassis (full)", a.chassisFull, { mono: true }), spec("Chassis – last 5", a.chassisLast5, { mono: true }),
+          spec("Plate No.", a.plateNoAr, { rtl: true }), spec("Color", a.color),
+          spec("Serial Reg. No.", a.serialRegistrationNo, { mono: true }), spec("BQ FLEET SN", a.sourceSn, { mono: true }),
+        ]),
+      ], el("span", { className: "card__note" }, [ui.icon("lock"), "Read-only, from BQ FLEET"])),
+      card("calendar-clock", "Document expiry", [el("div", { className: "doc-cards" }, docs)]),
+    ]);
+
+    // ---- right column: department, driver, histories
+    var deptBody = [
+      el("div", { className: "assignee" }, a.department
+        ? [el("span", { className: "stat__icon stat__icon--slate" }, [ui.icon("building-2")]), el("div", {}, [el("div", { className: "person__name", text: a.department.name }), el("div", { className: "person__meta", text: a.departmentAssignedAt ? "Since " + ui.formatDateTime(a.departmentAssignedAt) : "" })])]
+        : [el("div", { className: "assignee__empty" }, [ui.icon("building-2"), "No department / project set yet"])]),
+      canManage ? el("div", { className: "assignee__actions" }, [ui.iconButton("pencil", a.department ? "Change" : "Set department", "btn btn--secondary btn--small", changeDepartment, { "data-change-department": "" })]) : null,
+    ];
+    var driverBody = [
+      el("div", { className: "assignee" }, a.driver
+        ? [ui.avatar(a.driver.fullName), el("div", {}, [el("div", { className: "person__name", text: a.driver.fullName }), el("div", { className: "person__meta mono", text: "Badge " + a.driver.badge })])]
+        : [el("div", { className: "assignee__empty" }, [ui.icon("steering-wheel"), "No driver assigned"])]),
+      canManage ? el("div", { className: "assignee__actions" }, [
+        ui.iconButton("user-plus", a.driver ? "Change driver" : "Assign driver", "btn btn--secondary btn--small", assignDriver, { "data-assign-driver": "" }),
+        a.driver ? ui.iconButton("unlink", "Remove driver", "btn btn--ghost btn--small", removeDriver) : null,
+      ]) : null,
+    ];
+
+    var right = el("div", { className: "profile-col" }, [
+      card("building-2", "Department / project", deptBody),
+      card("steering-wheel", "Driver", driverBody),
+      card("history", "Driver history", [timeline(a.driverHistory.map(function (d) {
+        return { current: !d.to, title: d.fullName + " · " + d.badge, meta: period(d.from, d.to) + (d.to && d.endReason ? " · " + END_REASON[d.endReason] : "") + (d.by ? " · by " + d.by : "") };
+      }), "No driver has been assigned yet.")]),
+      card("history", "Department history", [timeline(a.departmentHistory.map(function (h) {
+        return { current: !h.to, title: h.name, meta: period(h.from, h.to) + (h.by ? " · by " + h.by : "") };
+      }), "No department has been set yet.")]),
+    ]);
+
+    box.appendChild(el("div", { className: "profile-grid" }, [left, right]));
+  }
+
+  function changeDepartment() {
+    var select = el("select", { className: "input" }, [el("option", { value: "", text: "— No department —" })].concat(
+      departments.filter(function (d) { return d.isActive || (asset.department && asset.department.id === d.id); }).map(function (d) {
+        return el("option", { value: d.id, text: d.name, selected: asset.department && asset.department.id === d.id });
+      })
+    ));
+    var d = ui.openDialog({
+      title: "Department / project for " + asset.assetNo,
+      icon: "building-2",
+      submitLabel: "Save",
+      onSubmit: async function () {
+        asset = await global.ItsApi.put("/api/admin/assets/" + id + "/department", { departmentId: select.value || null });
+        render();
+        ui.toast("Department saved");
+      },
+    });
+    d.body.appendChild(ui.field("Department / project", select, "The previous one is kept in the department history."));
+    select.focus();
+  }
+
+  function assignDriver() {
+    var chosen = null;
+    var search = el("input", { className: "input", type: "search", placeholder: "Badge or name", "aria-label": "Search employees" });
+    var list = el("div", { className: "picker", role: "list" }, [el("p", { className: "picker__empty", text: "Type at least 2 characters." })]);
+    var d = ui.openDialog({
+      title: "Driver for " + asset.assetNo,
+      icon: "steering-wheel",
+      submitLabel: "Assign",
+      onSubmit: async function () {
+        if (!chosen) throw new Error("Choose an employee from the list.");
+        return submitDriver(chosen, undefined, d);
+      },
+    });
+    d.body.appendChild(ui.field("Employee (BQ EMP)", search, "Only active employees from the latest BQ EMP file are listed."));
+    d.body.appendChild(list);
+    var run = ui.debounce(async function () {
+      var q = search.value.trim();
+      if (q.length < 2) return;
+      try {
+        var people = await global.ItsApi.get("/api/admin/employees/search?q=" + encodeURIComponent(q));
+        ui.clear(list);
+        if (!people.length) return void list.appendChild(el("p", { className: "picker__empty", text: "No active employee matches." }));
+        people.forEach(function (p) {
+          var b = el("button", { type: "button", className: "picker__item", "aria-pressed": "false" }, [
+            ui.avatar(p.fullName, true),
+            el("span", {}, [el("span", { className: "person__name", text: p.fullName }), el("span", { className: "cell-sub mono", text: p.badge + (p.position ? " · " + p.position : "") })]),
+          ]);
+          b.addEventListener("click", function () {
+            chosen = p;
+            list.querySelectorAll(".picker__item").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+          });
+          list.appendChild(b);
+        });
+      } catch (err) {
+        ui.toast(ui.errorText(err), "danger");
+      }
+    }, 250);
+    search.addEventListener("input", run);
+    search.focus();
+  }
+
+  /** Assign; when the employee already drives other assets, ask what to do with those (CR-11). */
+  async function submitDriver(person, cancelOthers, dialog) {
+    var body = { employeeId: person.id };
+    if (cancelOthers !== undefined) body.cancelOthers = cancelOthers;
+    try {
+      asset = await global.ItsApi.put("/api/admin/assets/" + id + "/driver", body);
+      render();
+      ui.toast(person.fullName + " is now the driver");
+      return false;
+    } catch (err) {
+      if (err.code !== "DRIVER_ON_OTHER_ASSETS") throw err;
+      dialog.close();
+      askDuplicate(person, (err.errors && err.errors.assets) || []);
+      return true;
+    }
+  }
+
+  function askDuplicate(person, others) {
+    var cancel = el("input", { type: "radio", name: "dup", value: "cancel", checked: true });
+    var keep = el("input", { type: "radio", name: "dup", value: "keep" });
+    var d = ui.openDialog({
+      title: "Already a driver elsewhere",
+      icon: "triangle-alert",
+      submitLabel: "Continue",
+      onSubmit: async function () {
+        asset = await global.ItsApi.put("/api/admin/assets/" + id + "/driver", { employeeId: person.id, cancelOthers: cancel.checked });
+        render();
+        ui.toast(person.fullName + " is now the driver");
+      },
+    });
+    d.body.appendChild(el("p", {}, [person.fullName + " is currently the driver of ", el("strong", { className: "mono", text: others.join(", ") }), "."]));
+    d.body.appendChild(el("div", { className: "choice" }, [
+      el("label", { className: "choice__option" }, [cancel, el("span", {}, [el("span", { className: "choice__label", text: "Move the driver to " + asset.assetNo }), el("span", { className: "choice__hint", text: "End the assignment on " + others.join(", ") + "." })])]),
+      el("label", { className: "choice__option" }, [keep, el("span", {}, [el("span", { className: "choice__label", text: "Keep both" }), el("span", { className: "choice__hint", text: "The employee drives several assets (shown as a duplicate driver)." })])]),
+    ]));
+  }
+
+  async function removeDriver() {
+    var name = asset.driver.fullName;
+    var d = ui.openDialog({
+      title: "Remove driver?",
+      icon: "unlink",
+      submitLabel: "Remove driver",
+      onSubmit: async function () {
+        asset = await global.ItsApi.del("/api/admin/assets/" + id + "/driver");
+        render();
+        ui.toast("Driver removed");
+      },
+    });
+    d.body.appendChild(el("p", { text: name + " will no longer be the driver of " + asset.assetNo + ". The assignment stays in the driver history." }));
+  }
+
+  global.addEventListener("its:ready", async function () {
+    canManage = global.ItsSession.can("assets.manage");
+    if (!id) return void (global.location.href = "/admin/assets.html");
+    try {
+      var results = await Promise.all([global.ItsApi.get("/api/admin/assets/" + encodeURIComponent(id)), global.ItsApi.get("/api/admin/departments")]);
+      asset = results[0];
+      departments = results[1];
+      render();
+    } catch (err) {
+      var box = ui.clear(document.querySelector("[data-profile]"));
+      box.appendChild(el("div", { className: "card card__body" }, [el("div", { className: "empty" }, [ui.icon("circle-alert"), el("span", { text: err.status === 404 ? "This asset was not found." : ui.errorText(err) })])]));
+    }
+  });
+})(window, document);

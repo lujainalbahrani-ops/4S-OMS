@@ -26,6 +26,11 @@
       body = JSON.stringify(opts.json);
     } else if (opts.formData) {
       body = opts.formData; // browser sets the multipart boundary
+    } else if (opts.file) {
+      // Raw file upload (Excel imports): the bytes as the body, the name in a header.
+      headers["Content-Type"] = "application/octet-stream";
+      headers["X-File-Name"] = encodeURIComponent(opts.file.name || "upload");
+      body = opts.file;
     }
 
     var response;
@@ -72,6 +77,12 @@
     },
     patch: function (path, json, opts) {
       return request("PATCH", path, Object.assign({}, opts, { json: json }));
+    },
+    put: function (path, json, opts) {
+      return request("PUT", path, Object.assign({}, opts, { json: json }));
+    },
+    uploadFile: function (path, file, opts) {
+      return request("POST", path, Object.assign({}, opts, { file: file }));
     },
     del: function (path, opts) {
       return request("DELETE", path, opts);

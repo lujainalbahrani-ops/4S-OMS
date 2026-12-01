@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Assets · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="assets" data-permission="assets.view">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 1</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>Assets</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header">
+            <div>
+              <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-truck"></use></svg>Fleet &amp; Inventory</div>
+              <h1>Assets</h1>
+              <p>Every asset from BQ FLEET. BQ FLEET details are read-only here; the department / project and the driver are managed in this system, with full history.</p>
+            </div>
+          </div>
+          <div class="stats" data-stats></div>
+          <section class="card">
+            <div class="toolbar">
+              <div class="input-wrap toolbar__search"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Asset No., plate, chassis, driver" data-search aria-label="Search assets" /></div>
+              <select class="input toolbar__select" data-department aria-label="Department / project"><option value="">All departments</option><option value="none">No department yet</option></select>
+              <div class="segmented" role="group" aria-label="Document expiry">
+                <button type="button" class="segmented__btn" aria-pressed="true" data-expiry="">Any expiry</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-expiry="soon">Within 30 days</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-expiry="expired">Expired</button>
+              </div>
+              <div class="segmented" role="group" aria-label="BQ FLEET presence">
+                <button type="button" class="segmented__btn" aria-pressed="true" data-presence="present">In BQ FLEET</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-presence="missing">Not in BQ FLEET</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-presence="all">All</button>
+              </div>
+              <span class="muted toolbar__count" data-count></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Asset No.</th><th>Vehicle</th><th>Plate No.</th><th>Department / project</th><th>Driver</th><th>Next expiry</th></tr></thead>
+                <tbody data-body><tr><td colspan="6" class="table__empty">Loading…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="pager" data-pager></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/assets.js"></script>
+  </body>
+</html>

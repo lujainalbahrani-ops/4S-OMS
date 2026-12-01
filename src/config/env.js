@@ -173,6 +173,17 @@ function buildConfig(source = process.env) {
     technician: {
       submissionEnabled: toBool(source.TECHNICIAN_SUBMISSION_ENABLED, false),
     },
+    // BQ FLEET Google Sheet, read with the business owner's Google account (docs/GOOGLE_SHEETS_SETUP.md).
+    google: {
+      clientId: source.GOOGLE_CLIENT_ID || "",
+      clientSecret: source.GOOGLE_CLIENT_SECRET || "",
+      redirectUri: source.GOOGLE_REDIRECT_URI || "http://127.0.0.1:3100/api/admin/integrations/google/callback",
+      configured: Boolean(source.GOOGLE_CLIENT_ID && source.GOOGLE_CLIENT_SECRET && !PLACEHOLDER_PATTERN.test(source.GOOGLE_CLIENT_ID)),
+      spreadsheetId: source.BQ_FLEET_SPREADSHEET_ID || "",
+      sheetName: source.BQ_FLEET_SHEET_NAME || "BQFLEET FULL",
+    },
+    // 32-byte key (64 hex characters) that encrypts stored integration tokens.
+    integrationSecretKey: /^[0-9a-f]{64}$/i.test(source.INTEGRATION_SECRET_KEY || "") ? source.INTEGRATION_SECRET_KEY : "",
     uploads: {
       root: uploadsRoot,
       maxFileBytes: toInt(source.UPLOAD_MAX_FILE_MB, 10, { min: 1, max: 100, name: "UPLOAD_MAX_FILE_MB" }) * 1024 * 1024,

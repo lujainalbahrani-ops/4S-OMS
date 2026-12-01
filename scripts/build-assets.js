@@ -33,7 +33,8 @@ const ICONS = [
   "search", "chevron-down", "chevron-left", "chevron-right", "x", "check", "triangle-alert", "info",
   "moon", "sun", "copy", "menu", "arrow-right", "satellite-dish", "map-pin", "building-2", "id-card",
   "bell", "settings", "circle-check", "circle-x", "clock", "calendar", "sparkles", "power", "eye",
-  "radio", "route", "layers",
+  "radio", "route", "layers", "upload", "link", "unlink", "calendar-clock", "steering-wheel", "arrow-left",
+  "file-check", "cloud-download", "circle-alert", "circle-dashed", "tag", "hash",
 ];
 
 function buildFonts() {
