@@ -143,6 +143,7 @@ $env:PW_CHANNEL="msedge"; npm run test:e2e
 
 | Symptom | Cause / fix |
 |---|---|
+| `npm.ps1 cannot be loaded because running scripts is disabled on this system` | Windows PowerShell's execution policy blocks the `npm` script. Type `npm.cmd` instead of `npm` (e.g. `npm.cmd run dev`); no setting needs to change. |
 | `DATABASE_URL host "…" is not local` | Working as intended. Only `localhost`, `127.0.0.1` or `::1` are allowed in development. |
 | `…looks like a DMS database` | Working as intended. Use `its_dev` / `its_test`. |
 | `must end in "_test" when running tests` | Fix `TEST_DATABASE_URL` in `.env.test`. |
