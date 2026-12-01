@@ -75,22 +75,44 @@
     });
   }
 
-  function renderUserMenu(principal) {
-    var target = document.querySelector("[data-user]");
-    if (!target) return;
-    target.textContent = "";
-    var signOut = el("button", { className: "btn btn--ghost btn--small", type: "button", text: "Sign out", "data-sign-out": "" });
-    signOut.addEventListener("click", async function () {
-      signOut.disabled = true;
+  function signOutButton(className) {
+    var button = el("button", { className: className, type: "button", text: "Sign out", "data-sign-out": "" });
+    button.addEventListener("click", async function () {
+      button.disabled = true;
       try {
         await global.ItsApi.post("/api/auth/logout", {});
       } finally {
         global.location.href = "/admin/login.html";
       }
     });
-    target.appendChild(el("span", { className: "topbar__name", text: principal.displayName, title: principal.email }));
-    target.appendChild(el("a", { className: "btn btn--ghost btn--small", href: "/admin/login.html?change=1&next=" + encodeURIComponent(global.location.pathname), text: "Change password" }));
-    target.appendChild(signOut);
+    return button;
+  }
+
+  /* User menu: in the top bar on wide screens; inside the slide-out menu on
+     phones, where the top bar has no room for it (CSS shows one or the other). */
+  function renderUserMenu(principal) {
+    var changeHref = "/admin/login.html?change=1&next=" + encodeURIComponent(global.location.pathname);
+    var target = document.querySelector("[data-user]");
+    if (target) {
+      target.textContent = "";
+      target.appendChild(el("span", { className: "topbar__name", text: principal.displayName, title: principal.email }));
+      target.appendChild(el("a", { className: "btn btn--ghost btn--small", href: changeHref, text: "Change password" }));
+      target.appendChild(signOutButton("btn btn--ghost btn--small"));
+    }
+    var sidebar = document.querySelector(".sidebar");
+    var footer = document.querySelector(".sidebar__footer");
+    if (sidebar && !document.querySelector("[data-sidebar-user]")) {
+      var block = el("div", { className: "sidebar__user", "data-sidebar-user": "" }, [
+        el("div", { className: "sidebar__user-name", text: principal.displayName }),
+        el("div", { className: "sidebar__user-email", text: principal.email }),
+        el("div", { className: "sidebar__user-actions" }, [
+          el("a", { className: "btn btn--small sidebar__user-btn", href: changeHref, text: "Change password" }),
+          signOutButton("btn btn--small sidebar__user-btn"),
+        ]),
+      ]);
+      if (footer) sidebar.insertBefore(block, footer);
+      else sidebar.appendChild(block);
+    }
   }
 
   async function init() {

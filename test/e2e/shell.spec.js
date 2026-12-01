@@ -52,8 +52,9 @@ test("after sign-in the shell shows status, the user and only permitted modules"
   await expect(page.getByRole("heading", { level: 1, name: "Installations Tracking System" })).toBeVisible();
   await expect(page.locator('[data-status="api"]')).toHaveText("Connected");
   await expect(page.locator('[data-status="database"]')).toHaveText("Connected");
-  await expect(page.locator("[data-sign-out]")).toBeVisible();
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
+  // Wide screens: sign-out in the top bar. Phones: inside the slide-out menu.
+  await expect(page.locator("[data-sign-out]:visible")).toHaveCount(1);
   await expect(page.locator("a.nav__item", { hasText: "Users & Roles" })).toBeVisible();
   await expect(page.locator(".nav__item", { hasText: "Approvals" })).toHaveAttribute("aria-disabled", "true");
   expect(problems).toEqual([]);
@@ -92,9 +93,10 @@ test("mobile layout uses an off-canvas menu", async ({ page, isMobile }) => {
   await expect(shell).toHaveAttribute("data-nav-open", "false");
 });
 
-test("signing out returns to the sign-in page", async ({ page }) => {
+test("signing out returns to the sign-in page", async ({ page, isMobile }) => {
   await signIn(page);
-  await page.locator("[data-sign-out]").click();
+  if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.locator("[data-sign-out]:visible").click();
   await expect(page).toHaveURL(/\/admin\/login\.html/);
   await page.goto("/admin/users.html");
   await expect(page).toHaveURL(/\/admin\/login\.html\?next=/);

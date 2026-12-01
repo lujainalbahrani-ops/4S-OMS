@@ -207,8 +207,21 @@ textarea.input { resize: vertical; }
 .topbar__user { display: flex; align-items: center; gap: var(--space-2); }
 .topbar__name { font-weight: var(--weight-medium); color: var(--color-text); }
 
+/* Phone version of the user menu, inside the slide-out menu (see shell.js). */
+.sidebar__user { display: none; }
+.sidebar__user-name { color: var(--sidebar-text-active); font-weight: var(--weight-semibold); font-size: var(--text-sm); }
+.sidebar__user-email { color: var(--sidebar-text); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.sidebar__user-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); flex-wrap: wrap; }
+.sidebar__user-btn { background: var(--sidebar-item-active); color: var(--sidebar-text-active); }
+.sidebar__user-btn:hover { background: rgba(255, 255, 255, 0.2); }
+
 @media (max-width: 900px) {
-  .topbar__user { display: flex; }
-  .topbar__name { display: none; }
+  .topbar__user,
+  .topbar__env { display: none; }
+  .sidebar__user {
+    display: block;
+    padding: var(--space-4) var(--space-5);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
   .page-header--actions { flex-direction: column; }
 }
