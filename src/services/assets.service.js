@@ -32,7 +32,7 @@ function summaryDto(r) {
 const LIST_SELECT = `
   SELECT a.*, d.name AS department_name,
          e.id AS driver_id, e.badge AS driver_badge, e.full_name AS driver_name,
-         nx.expiry_date AS next_expiry, nx.document_type AS next_expiry_type
+         to_char(nx.expiry_date, 'YYYY-MM-DD') AS next_expiry, nx.document_type AS next_expiry_type
     FROM assets a
     LEFT JOIN departments d ON d.id = a.department_id
     LEFT JOIN driver_assignments da ON da.asset_id = a.id AND da.ended_at IS NULL
@@ -76,7 +76,7 @@ async function get(id) {
   const r = rows[0];
   if (!r) throw AppError.notFound("Asset not found");
   const [docs, deptHistory, drivers, numberChanges] = await Promise.all([
-    db.query("SELECT document_type, exp_month, exp_year, expiry_date FROM asset_documents WHERE asset_id = $1", [id]),
+    db.query("SELECT document_type, exp_month, exp_year, to_char(expiry_date, 'YYYY-MM-DD') AS expiry_date, expiry_hijri, date_source FROM asset_documents WHERE asset_id = $1", [id]),
     db.query(
       `SELECT h.valid_from, h.valid_to, h.source, d.name, u.display_name AS by_name FROM asset_department_history h
          JOIN departments d ON d.id = h.department_id LEFT JOIN users u ON u.id = h.assigned_by_user_id
@@ -105,7 +105,7 @@ async function get(id) {
     departmentAssignedAt: r.department_assigned_at,
     documents: docs.rows
       .sort((x, y) => order[x.document_type] - order[y.document_type])
-      .map((d) => ({ type: d.document_type, month: d.exp_month, year: d.exp_year, expiryDate: d.expiry_date })),
+      .map((d) => ({ type: d.document_type, month: d.exp_month, year: d.exp_year, expiryDate: d.expiry_date, expiryHijri: d.expiry_hijri, dateSource: d.date_source })),
     departmentHistory: deptHistory.rows.map((h) => ({ name: h.name, from: h.valid_from, to: h.valid_to, source: h.source, by: h.by_name })),
     driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
     assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),

@@ -4,6 +4,7 @@ const db = require("../config/db");
 const { getConfig } = require("../config/env");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const { hijriToGregorian } = require("../utils/hijri");
 const googleAuth = require("./googleAuth.service");
 
 /**
@@ -33,7 +34,11 @@ function clean(v, max = 200) {
   return s ? s.slice(0, max) : null;
 }
 
-/** DD/MM/YYYY (or D/M/YYYY, or YYYY-MM-DD) -> "YYYY-MM-DD"; null if not a real date. */
+/**
+ * DD/MM/YYYY (or D/M/YYYY, YYYY/MM/DD, YYYY-MM-DD) -> "YYYY-MM-DD".
+ * Dates with a Hijri year (before 1900) are recognised but not returned: BQ FLEET
+ * holds the Hijri date next to the Gregorian one, and only the Gregorian is kept.
+ */
 function parseDate(v) {
   const s = clean(v, 40);
   if (!s) return { value: null, bad: false };
@@ -42,11 +47,51 @@ function parseDate(v) {
   let y;
   let match = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
   if (match) [, d, m, y] = match;
-  else if ((match = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = match;
+  else if ((match = s.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/))) [, y, m, d] = match;
   else return { value: null, bad: true };
+  if (Number(y) < 1900) {
+    const converted = hijriToGregorian(Number(y), Number(m), Number(d));
+    return converted
+      ? { value: null, bad: false, hijri: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`, hijriConverted: converted }
+      : { value: null, bad: true };
+  }
   const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
   if (dt.getUTCFullYear() !== Number(y) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return { value: null, bad: true };
+  if (Number(y) > 2100) return { value: null, bad: true };
   return { value: dt.toISOString().slice(0, 10), bad: false };
+}
+
+/**
+ * Find the expiry date of one "M · Y · EXP. Date" group. BQ FLEET is not
+ * consistent per row (decision 2 Dec 2026, from the live sheet): the Gregorian
+ * date may sit in the EXP, M or Y cell, next to Hijri dates, Hijri month / year
+ * numbers, formula errors (#VALUE!, #N/A) or Arabic text. The Gregorian date is
+ * authoritative; month and year are taken from it.
+ */
+function resolveGroup(row, g) {
+  const out = { date: null, source: null, hijriText: null, hijriDate: null, formulaErrors: 0, unreadable: 0 };
+  for (const idx of [g.date, g.month, g.year]) {
+    const s = clean(row[idx], 40);
+    if (!s) continue;
+    if (s.startsWith("#")) {
+      out.formulaErrors += 1;
+      continue;
+    }
+    if (/^\d{1,4}$/.test(s) || /[؀-ۿ]/.test(s)) continue; // month / year numbers, Arabic notes
+    const p = parseDate(s);
+    if (p.hijri && !out.hijriText) {
+      out.hijriText = p.hijri;
+      out.hijriDate = p.hijriConverted;
+    } else if (p.value && !out.date) {
+      out.date = p.value;
+      out.source = "gregorian";
+    } else if (p.bad) out.unreadable += 1;
+  }
+  if (!out.date && out.hijriDate) {
+    out.date = out.hijriDate;
+    out.source = "hijri_converted";
+  }
+  return out;
 }
 
 function findHeader(rows) {
@@ -104,11 +149,19 @@ function parseFleet(values) {
   const seen = new Map();
   let rejected = 0;
   let badDates = 0;
+  let formulaErrors = 0;
+  let hijriConverted = 0;
+  let snOnlyRows = 0;
 
   rows.slice(headerIndex + 1).forEach((row, i) => {
     const rowNo = headerIndex + 2 + i;
     if (!row || row.every((c) => !clean(c))) return;
     const assetNo = clean(row[cols.assetNo], 40);
+    // Rows that hold only an SN (numbered but unused lines) are skipped quietly.
+    if (!assetNo && row.every((c, j) => j === cols.sn || !clean(c))) {
+      snOnlyRows += 1;
+      return;
+    }
     if (!assetNo) {
       rejected += 1;
       return void note({ row: rowNo, issue: "Asset No. is empty" });
@@ -130,14 +183,16 @@ function parseFleet(values) {
     for (const type of DOC_TYPES) {
       const g = groups[type];
       if (!g) continue;
-      const date = parseDate(row[g.date]);
-      if (date.bad) {
+      const r = resolveGroup(row, g);
+      formulaErrors += r.formulaErrors;
+      if (r.source === "hijri_converted") hijriConverted += 1;
+      if (!r.date && r.unreadable) {
         badDates += 1;
-        note({ row: rowNo, assetNo, issue: `${type.replace("_", " ")} expiry date is not a date` });
+        note({ row: rowNo, assetNo, issue: `${type.replace("_", " ")} expiry date could not be read` });
       }
-      const month = clean(row[g.month], 20);
-      const yr = clean(row[g.year], 10);
-      if (date.value || month || yr) documents.push({ type, month, year: yr, date: date.value });
+      if (r.date) {
+        documents.push({ type, month: String(Number(r.date.slice(5, 7))), year: r.date.slice(0, 4), date: r.date, hijri: r.hijriText, source: r.source });
+      }
     }
     assets.push({
       assetNo,
@@ -153,7 +208,7 @@ function parseFleet(values) {
       documents,
     });
   });
-  return { assets, problems, rejected, badDates, columnsFound: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v >= 0])), documentGroups: Object.keys(groups) };
+  return { assets, problems, rejected, badDates, formulaErrors, hijriConverted, snOnlyRows, columnsFound: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v >= 0])), documentGroups: Object.keys(groups) };
 }
 
 async function fetchSheet() {
@@ -178,7 +233,7 @@ async function applyAssets(c, runId, assets) {
     `CREATE TEMP TABLE fleet_in (asset_no text PRIMARY KEY, source_sn integer, maker text, description text, use_text text,
        chassis_full text, model_year smallint, plate_no_ar text, color text, serial_registration_no text) ON COMMIT DROP`
   );
-  await c.query("CREATE TEMP TABLE fleet_docs (asset_no text, document_type text, exp_month text, exp_year text, expiry_date date) ON COMMIT DROP");
+  await c.query("CREATE TEMP TABLE fleet_docs (asset_no text, document_type text, exp_month text, exp_year text, expiry_date date, expiry_hijri text, date_source text) ON COMMIT DROP");
   const CHUNK = 500;
   for (let i = 0; i < assets.length; i += CHUNK) {
     const part = assets.slice(i, i + CHUNK);
@@ -195,8 +250,8 @@ async function applyAssets(c, runId, assets) {
     for (const a of part) {
       for (const d of a.documents) {
         const b = docParams.length;
-        docValues.push(`($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}::date)`);
-        docParams.push(a.assetNo, d.type, d.month, d.year, d.date);
+        docValues.push(`($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}::date, $${b + 6}, $${b + 7})`);
+        docParams.push(a.assetNo, d.type, d.month, d.year, d.date, d.hijri || null, d.source || null);
       }
     }
     if (docValues.length) await c.query(`INSERT INTO fleet_docs VALUES ${docValues.join(",")}`, docParams);
@@ -227,8 +282,8 @@ async function applyAssets(c, runId, assets) {
   // Expiry dates: BQ FLEET is the source, so replace them for every asset in the read.
   await c.query("DELETE FROM asset_documents d USING assets a, fleet_in f WHERE d.asset_id = a.id AND a.asset_no = f.asset_no");
   await c.query(
-    `INSERT INTO asset_documents (asset_id, document_type, exp_month, exp_year, expiry_date, source_synced_at)
-     SELECT a.id, d.document_type, d.exp_month, d.exp_year, d.expiry_date, now() FROM fleet_docs d JOIN assets a ON a.asset_no = d.asset_no`
+    `INSERT INTO asset_documents (asset_id, document_type, exp_month, exp_year, expiry_date, expiry_hijri, date_source, source_synced_at)
+     SELECT a.id, d.document_type, d.exp_month, d.exp_year, d.expiry_date, d.expiry_hijri, d.date_source, now() FROM fleet_docs d JOIN assets a ON a.asset_no = d.asset_no`
   );
   return { inserted: inserted.rowCount, updated: updated.rowCount, missingFlagged: missing.rowCount };
 }
@@ -260,7 +315,16 @@ async function runSync(principal, requestId) {
                 missing_flagged = $7, problems = $8 WHERE id = $1`,
         [runId, status, parsed.assets.length + parsed.rejected, counts.inserted, counts.updated, unchanged, counts.missingFlagged, JSON.stringify(parsed.problems)]
       );
-      const summary = { rowsRead: parsed.assets.length + parsed.rejected, ...counts, unchanged, rejected: parsed.rejected, badDates: parsed.badDates };
+      const summary = {
+        rowsRead: parsed.assets.length + parsed.rejected,
+        ...counts,
+        unchanged,
+        rejected: parsed.rejected,
+        badDates: parsed.badDates,
+        formulaErrorsInSheet: parsed.formulaErrors,
+        hijriDatesConverted: parsed.hijriConverted,
+        emptyNumberedRows: parsed.snOnlyRows,
+      };
       await audit.record(c, { actor: audit.actorOf(principal), action: "bq_fleet.synced", entityType: "sync_run", entityId: runId, entityLabel: "BQ FLEET", after: summary, requestId });
       return { runId, status, ...summary, problems: parsed.problems.slice(0, 50) };
     });

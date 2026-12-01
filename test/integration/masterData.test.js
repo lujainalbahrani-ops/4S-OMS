@@ -181,7 +181,47 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.deepEqual(parsed.assets[0].documents.map((d) => d.type), ["registration", "mvpi", "operation_card"]);
     });
 
+    test("a Hijri-only date is converted with Umm al-Qura; when both exist the Gregorian date wins", () => {
+      const onlyHijri = fleetRow(7, "900-00-007");
+      onlyHijri.splice(11, 3, "9", "1441", "20/09/1441"); // registration written in Hijri only
+      const both = fleetRow(8, "900-00-008");
+      both.splice(17, 3, "20/09/1441", "01/11/2026", "11");
+      const parsed = parseFleet([FLEET_HEADER, onlyHijri, both]);
+      const reg = parsed.assets[0].documents.find((d) => d.type === "registration");
+      assert.deepEqual([reg.date, reg.source, reg.hijri], ["2020-05-13", "hijri_converted", "20/09/1441"]);
+      const op = parsed.assets[1].documents.find((d) => d.type === "operation_card");
+      assert.deepEqual([op.date, op.source, op.hijri], ["2026-11-01", "gregorian", "20/09/1441"]);
+      assert.equal(parsed.hijriConverted, 1);
+      assert.equal(parseDate("31/13/1441").bad, true);
+    });
+
+    test("real BQ FLEET layouts: the Gregorian date is found wherever it sits; formula errors and SN-only rows are ignored", () => {
+      const row = fleetRow(5, "900-00-005");
+      // Registration: normal (M, Y, date). MVPI: date first, then Hijri month / year.
+      row.splice(14, 3, "20/12/2026", "6", "1448");
+      // Operation card: Hijri date, Gregorian date, month number.
+      row.splice(17, 3, "10/05/1448", "01/11/2026", "11");
+      const errors = fleetRow(6, "900-00-006");
+      errors.splice(14, 6, "", "", "#VALUE!", "", "#VALUE!", "#N/A");
+      const parsed = parseFleet([BANNER, FLEET_HEADER, row, errors, ["777"], ["778", ""]]);
+      assert.equal(parsed.rejected, 0);
+      assert.equal(parsed.snOnlyRows, 2);
+      assert.equal(parsed.assets.length, 2);
+      assert.deepEqual(parsed.assets[0].documents.map((d) => [d.type, d.date, d.month, d.year]), [
+        ["registration", "2027-03-15", "3", "2027"],
+        ["mvpi", "2026-12-20", "12", "2026"],
+        ["operation_card", "2026-11-01", "11", "2026"],
+      ]);
+      assert.deepEqual(parsed.assets[1].documents.map((d) => d.type), ["registration"]);
+      assert.equal(parsed.formulaErrors, 3);
+      assert.equal(parsed.hijriConverted, 0);
+      assert.equal(parsed.assets[0].documents[2].hijri, "10/05/1448");
+      assert.equal(parsed.problems.length, 0);
+    });
+
     test("dates are DD/MM/YYYY and impossible dates are refused", () => {
+      assert.equal(parseDate("2027/01/05").value, "2027-01-05");
+      assert.equal(parseDate("10/05/1448").hijri, "10/05/1448");
       assert.equal(parseDate("05/01/2027").value, "2027-01-05");
       assert.equal(parseDate("31/02/2027").bad, true);
       assert.equal(parseDate("").value, null);

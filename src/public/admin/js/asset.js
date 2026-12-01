@@ -77,6 +77,9 @@
         el("div", { className: "doc-card__name", text: DOC_LABEL[type] }),
         el("div", { className: "doc-card__date" + (d && d.expiryDate ? "" : " is-empty"), text: d && d.expiryDate ? ui.formatDate(d.expiryDate) : "No expiry date in BQ FLEET" }),
         d && d.expiryDate ? ui.expiryChip(d.expiryDate) : null,
+        d && d.expiryHijri
+          ? el("div", { className: "muted small", text: (d.dateSource === "hijri_converted" ? "Converted from Hijri " : "Hijri ") + d.expiryHijri + (d.dateSource === "hijri_converted" ? " (Umm al-Qura)" : " (as in BQ FLEET)") })
+          : null,
       ]);
     });
 
