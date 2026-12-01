@@ -5,7 +5,7 @@
 
 ## 1. Summary
 
-The technical foundation is in place and **fully verified locally**. PostgreSQL 16.16 was installed on 1 Dec 2026 (listening on `localhost` only); the local database connection, the migration runner and every database test now run and pass (§5). The only remaining gap is version control: Git is still blocked on this workstation (§6).
+The technical foundation is in place and **fully verified locally**. PostgreSQL 16.16 was installed on 1 Dec 2026 (listening on `localhost` only); the local database connection, the migration runner and every database test now run and pass (§5). Version control is in place too: the project is a Git repository (using GitHub Desktop's bundled Git, which runs under Smart App Control) and is published to the **private** GitHub repository `lujainalbahrani-ops/4S-OMS` (1 Dec 2026). **Sprint 0 is complete.**
 
 No production server, production database, DMS repository or company infrastructure was accessed, discovered or modified. Nothing was published, pushed or deployed.
 
@@ -120,7 +120,8 @@ Local setup done 1 Dec 2026: role `its_app` (random local-only password, stored 
 ## 6. Known limitations
 
 - ~~PostgreSQL-dependent behaviour is unverified on this machine.~~ Resolved 1 Dec 2026 (§5).
-- No Git history: git.exe is blocked by Application Control on this workstation, so no repository was initialised and nothing was committed.
+- ~~No Git history.~~ Resolved 1 Dec 2026: `git init` inside the project folder (separate from the user-profile repository), first commit `7fca040`, pushed from GitHub Desktop to the private repository `lujainalbahrani-ops/4S-OMS`. The standalone `C:\Program Files\Git` is still blocked by Smart App Control; GitHub Desktop's bundled Git works. A `.gitattributes` keeps LF line endings so migration checksums never change on checkout.
+- **Upload only through GitHub Desktop (or Git), never by dragging files onto github.com**: the website ignores `.gitignore`. A web upload on 1 Dec 2026 exposed `.env` / `.env.test`; the repository was deleted and recreated empty, and the database password and session secret were rotated.
 - Local Node is 26; the server baseline is 20 (end-of-life). CI covers 20 and 24.
 - Playwright's bundled Chromium cannot be downloaded here; local browser tests use Edge (`PW_CHANNEL=msedge`). CI uses Chromium.
 - Permission defaults are provisional (SPRINT_0_REVIEW.md C-03).
@@ -129,7 +130,7 @@ Local setup done 1 Dec 2026: role `its_app` (random local-only password, stored 
 ## 7. Remaining prerequisites (your action)
 
 1. ~~Install PostgreSQL 16 locally and create `its_app`, `its_dev`, `its_test`.~~ **Done 1 Dec 2026**, verified (§5).
-2. **Git**: get Git allowed by IT (or use an approved machine), then `git init` **inside this project folder**, so it does not end up in the repository at your user-profile level (R-03, R-04). Only push to a remote when you decide to.
+2. ~~Git.~~ **Done 1 Dec 2026** — repository inside the project folder, published privately to GitHub (`lujainalbahrani-ops/4S-OMS`).
 3. Optionally move `Installations_Tracking_Attachments/` outside the project folder (it contains employee personal data; it is git-ignored either way).
 4. Confirm or answer the review items in SPRINT_0_REVIEW.md, at minimum before Sprint 1: **C-03** (Operator permissions), **D-03** (busboy), **C-06/C-07** (UUID keys, `installations.device_type`), **C-11** (legacy "Public" SIM type), and the Google Sheet details (R-09).
 
