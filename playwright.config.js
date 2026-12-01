@@ -22,9 +22,12 @@ module.exports = defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "retain-on-failure",
   },
+  // The admin application is used on computers only (confirmed 1 Dec 2026); only the
+  // technician app is used on phones. Admin tests run on desktop; technician tests
+  // (technician*.spec.js, Sprint 3) run on a phone.
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], channel } },
-    { name: "mobile", use: { ...devices["Pixel 7"], channel } },
+    { name: "desktop", testIgnore: /technician.*\.spec\.js$/, use: { ...devices["Desktop Chrome"], channel } },
+    { name: "mobile", testMatch: /technician.*\.spec\.js$/, use: { ...devices["Pixel 7"], channel } },
   ],
   webServer: {
     command: "node server.js",

@@ -82,17 +82,6 @@ test("Users & Roles, Technician List and Audit Log work end to end", async ({ pa
   expect(problems).toEqual([]);
 });
 
-test("mobile layout uses an off-canvas menu", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "mobile-only behaviour");
-  await signIn(page);
-  const shell = page.locator(".shell");
-  await expect(shell).toHaveAttribute("data-nav-open", "false");
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await expect(shell).toHaveAttribute("data-nav-open", "true");
-  await page.keyboard.press("Escape");
-  await expect(shell).toHaveAttribute("data-nav-open", "false");
-});
-
 test("signing out returns to the sign-in page", async ({ page, isMobile }) => {
   await signIn(page);
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
