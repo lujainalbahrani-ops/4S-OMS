@@ -1,8 +1,8 @@
-# Data Model v0.3 — draft for review
+# Data Model v0.3
 
-**Status:** draft, 1 Dec 2026 — **your answers of 1 Dec 2026 to the 8 questions are applied (§8)**; waiting for final approval of the whole model · **Replaces:** Database Schema v0.2 (21 tables) · **Database:** PostgreSQL 16
+**Status:** **approved by the business owner on 1 Dec 2026** (answers to the 8 questions applied, §8). Changes from now on go through a change request and a new version · **Replaces:** Database Schema v0.2 (21 tables) · **Database:** PostgreSQL 16
 
-Schema v0.2 was written before the decisions of 27 Nov – 1 Dec 2026 and change requests CR-1 to CR-16. This draft brings the data model up to date so that every sprint builds tables that will not need to be reworked later. **No table in this document exists yet**: the database currently holds only `sessions` and `schema_migrations` (Sprint 0). Each table is created by a numbered migration in the sprint shown in §9, after you approve this draft.
+Schema v0.2 was written before the decisions of 27 Nov – 1 Dec 2026 and change requests CR-1 to CR-16. This version brings the data model up to date so that every sprint builds tables that will not need to be reworked later. **No table in this document exists yet**: the database currently holds only `sessions` and `schema_migrations` (Sprint 0). Each table is created by a numbered migration in the sprint shown in §9.
 
 How to review: read §1 (what changed) and §8 (your decisions and their effect). The diagrams in §3 show how tables connect; §4–§7 list every table and its important columns.
 
