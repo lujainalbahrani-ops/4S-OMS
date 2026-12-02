@@ -80,7 +80,7 @@ async function loadState(client, assetId) {
     [assetId]
   )).rows;
   const ws = (await client.query("SELECT 1 FROM equipment_records WHERE asset_id = $1 AND equipment_type = 'weight_sensor' AND removed_at IS NULL", [assetId])).rows.length > 0;
-  const pwas = (await client.query("SELECT model FROM pwas_units WHERE asset_no = upper($1) AND removed_at IS NULL", [asset.asset_no])).rows[0] || null;
+  const pwas = (await client.query("SELECT model FROM pwas_units WHERE asset_no = upper(replace($1, ' ', '')) AND removed_at IS NULL", [asset.asset_no])).rows[0] || null;
   const pending = (await client.query("SELECT reference, category, operation FROM transactions WHERE asset_id = $1 AND status = 'pending' ORDER BY submitted_at", [assetId])).rows;
   const dto = (x) => x && {
     installationId: x.id, deviceId: x.device_id, simId: x.sim_card_id, aiId: x.ai_camera_id,
@@ -358,4 +358,4 @@ async function submit(link, fields, files, requestId) {
   });
 }
 
-module.exports = { session, searchAssets, assetState, stock, submit, OPS_BY_CATEGORY };
+module.exports = { session, searchAssets, assetState, stock, submit, loadState, OPS_BY_CATEGORY };

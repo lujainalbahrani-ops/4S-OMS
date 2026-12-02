@@ -3,6 +3,7 @@
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const fms = require("./fms.service");
 
 /**
  * Assets. BQ FLEET fields are read-only here (they come from the sync); the
@@ -45,7 +46,7 @@ const LIST_SELECT = `
          EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = 'gps' AND i.removed_at IS NULL) AS gps_installed,
          EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = 'dashcam' AND i.removed_at IS NULL) AS dashcam_installed,
          EXISTS (SELECT 1 FROM equipment_records w WHERE w.asset_id = a.id AND w.equipment_type = 'weight_sensor' AND w.removed_at IS NULL) AS weight_sensor,
-         EXISTS (SELECT 1 FROM pwas_units p WHERE p.asset_no = upper(a.asset_no) AND p.removed_at IS NULL) AS pwas_installed
+         EXISTS (SELECT 1 FROM pwas_units p WHERE p.asset_no = upper(replace(a.asset_no, ' ', '')) AND p.removed_at IS NULL) AS pwas_installed
     FROM assets a
     LEFT JOIN departments d ON d.id = a.department_id
     LEFT JOIN driver_assignments da ON da.asset_id = a.id AND da.ended_at IS NULL
@@ -134,7 +135,7 @@ async function get(id) {
       [id]
     ),
     db.query("SELECT installed_at, removed_at, source FROM equipment_records WHERE asset_id = $1 AND equipment_type = 'weight_sensor' ORDER BY installed_at DESC", [id]),
-    db.query("SELECT model, installed_at, removed_at, to_char(removal_date, 'YYYY-MM-DD') AS removal_date FROM pwas_units WHERE asset_no = upper($1) ORDER BY removed_at IS NULL DESC, installed_at DESC", [r.asset_no]),
+    db.query("SELECT model, installed_at, removed_at, to_char(removal_date, 'YYYY-MM-DD') AS removal_date FROM pwas_units WHERE asset_no = upper(replace($1, ' ', '')) ORDER BY removed_at IS NULL DESC, installed_at DESC", [r.asset_no]),
   ]);
   const installDto = (x) => ({
     id: x.id,
@@ -205,6 +206,13 @@ async function setDepartment(principal, id, { departmentId }, requestId) {
       [id, dept ? dept.id : null, dept ? principal.userId : null]
     );
     await audit.record(c, { actor: audit.actorOf(principal), action: "asset.department_changed", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { department: asset.department_name || null }, after: { department: dept ? dept.name : null }, requestId });
+    // FMS Updates: department / project changes must also be entered in the FMS (Sprint 4).
+    const actor = audit.actorOf(principal);
+    await fms.createTask(c, {
+      type: "dept", assetId: id, what: `${asset.department_name || "No department"} → ${dept ? dept.name : "No department"}`,
+      before: [["Department / project", asset.department_name || "None"]], after: [["Department / project", dept ? dept.name : "None"]],
+      actor: { userId: principal.userId, label: `Changed by ${actor.label}` },
+    });
     return null;
   }).then(() => get(id));
 }
@@ -247,6 +255,16 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
       await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'replaced' WHERE id = $1", [current.rows[0].id, principal.userId]);
     }
     await c.query("INSERT INTO driver_assignments (asset_id, employee_id, assigned_by_user_id, source) VALUES ($1, $2, $3, 'manual')", [id, e.id, principal.userId]);
+    // FMS Updates: the driver change, and the assets the driver was moved away from.
+    const by = { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` };
+    const prev = current.rows[0] ? `${current.rows[0].full_name} (${current.rows[0].badge})` : "No driver";
+    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → ${e.full_name} (${e.badge})`, before: [["Driver", prev]], after: [["Driver", `${e.full_name} (${e.badge})`]], actor: by });
+    if (others.rows.length && cancelOthers) {
+      const otherIds = (await c.query("SELECT id, asset_no FROM assets WHERE asset_no = ANY($1::text[])", [others.rows.map((o) => o.asset_no)])).rows;
+      for (const o of otherIds) {
+        await fms.createTask(c, { type: "driver", assetId: o.id, what: `${e.full_name} (${e.badge}) → No driver (moved to ${asset.asset_no})`, before: [["Driver", `${e.full_name} (${e.badge})`]], after: [["Driver", "No driver"]], actor: by });
+      }
+    }
     await audit.record(c, {
       actor: audit.actorOf(principal),
       action: "asset.driver_assigned",
@@ -273,6 +291,8 @@ async function unassignDriver(principal, id, requestId) {
     if (!cur.rows[0]) return;
     await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'unassigned' WHERE id = $1", [cur.rows[0].id, principal.userId]);
     await audit.record(c, { actor: audit.actorOf(principal), action: "asset.driver_unassigned", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { driver: `${cur.rows[0].badge} ${cur.rows[0].full_name}` }, after: { driver: null }, requestId });
+    const prev = `${cur.rows[0].full_name} (${cur.rows[0].badge})`;
+    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → No driver`, before: [["Driver", prev]], after: [["Driver", "No driver"]], actor: { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` } });
   });
   return get(id);
 }

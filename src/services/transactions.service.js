@@ -26,8 +26,11 @@ const SELECT = `
          nd.imei AS new_imei, nd.serial_number AS new_serial, nd.configuration_status AS new_cfg,
          ns.iccid AS new_iccid, ns.msisdn AS new_msisdn,
          na.serial_number AS new_ai_serial,
-         (SELECT count(*)::int FROM attachments x WHERE x.transaction_id = t.id) AS photo_count
+         (SELECT count(*)::int FROM attachments x WHERE x.transaction_id = t.id) AS photo_count,
+         du.display_name AS decided_by_name,
+         (SELECT f.reference FROM fms_tasks f WHERE f.transaction_id = t.id ORDER BY f.created_at LIMIT 1) AS fms_reference
     FROM transactions t
+    LEFT JOIN users du ON du.id = t.decided_by_user_id
     LEFT JOIN assets a ON a.id = t.asset_id
     LEFT JOIN devices nd ON nd.id = t.new_device_id
     LEFT JOIN sim_cards ns ON ns.id = t.new_sim_card_id
@@ -43,7 +46,8 @@ function summary(r) {
     operation: r.operation,
     operationLabel: opLabel(r.category, r.operation),
     assetNo: r.asset_no || r.new_asset_no,
-    newAsset: Boolean(r.new_asset_no),
+    // Added by the technician: still in the columns while pending, in the snapshot once approved.
+    newAsset: Boolean(r.new_asset_no || (r.before_state && r.before_state.newAsset)),
     technician: r.technician_name,
     submittedAt: r.submitted_at,
     performedAt: r.performed_at,
@@ -132,8 +136,11 @@ async function get(id) {
     ...summary(r),
     asset: r.asset_id ? { id: r.asset_id, assetNo: r.asset_no, description: [r.maker, r.description].filter(Boolean).join(" · ") || null } : null,
     newAssetInfo: r.new_asset_no
-      ? { reason: r.new_asset_reason === "rental_asset" ? "Rental asset" : "New asset", assetNo: r.new_asset_no, type: r.new_asset_type, chassisLast5: r.new_asset_chassis5, plate: r.new_asset_plate }
-      : null,
+      ? { reason: r.new_asset_reason === "rental_asset" ? "Rental asset" : "New asset", assetNo: r.new_asset_no, type: r.new_asset_type, chassisLast5: r.new_asset_chassis5, plate: r.new_asset_plate, created: false }
+      : r.before_state && r.before_state.newAsset
+        ? { ...r.before_state.newAsset, reason: r.before_state.newAsset.reason === "rental_asset" ? "Rental asset" : "New asset", created: true }
+        : null,
+    decidedBy: r.decided_by_name || null,
     ownership: r.ownership,
     notes: r.notes,
     before,
@@ -142,6 +149,7 @@ async function get(id) {
     photos: photos.rows.map((p) => ({ id: p.id, mimeType: p.mime_type, sizeBytes: p.size_bytes })),
     decidedAt: r.decided_at,
     decisionReason: r.decision_reason,
+    fmsReference: r.fms_reference || null,
   };
 }
 
@@ -151,4 +159,4 @@ async function photo(transactionId, photoId) {
   return rows[0];
 }
 
-module.exports = { list, get, photo };
+module.exports = { list, get, photo, compare, SELECT, CAT_LABEL, opLabel };

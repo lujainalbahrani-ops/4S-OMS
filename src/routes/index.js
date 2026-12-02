@@ -8,7 +8,7 @@ const { createAccessRouters } = require("./access.routes");
 const { createMasterDataRouters } = require("./masterData.routes");
 const { createInventoryRouters } = require("./inventory.routes");
 const { createTechnicianRouter, createTechnicianLinkRouter } = require("./technician.routes");
-const { createTransactionsRouter } = require("./transactions.routes");
+const { createTransactionsRouter, createFmsRouter } = require("./transactions.routes");
 const { createRequireAuth, technicianSubmissionScope } = require("../middleware/auth");
 const { createSessionMiddleware } = require("../config/session");
 const { sameOriginMutations } = require("../middleware/security");
@@ -63,6 +63,7 @@ function createApiRouter(config, deps = {}) {
   admin.use("/installations", inventory.installations);
   admin.use("/technician-link", createTechnicianLinkRouter());
   admin.use("/transactions", createTransactionsRouter(config));
+  admin.use("/fms", createFmsRouter());
   api.use("/admin", sessionMiddleware, admin);
 
   // Technician surface: never has a session. Off unless TECHNICIAN_SUBMISSION_ENABLED is set,

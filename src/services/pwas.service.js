@@ -55,7 +55,7 @@ async function list({ status = "installed", q, model, page = 1, pageSize = 50 } 
     where.push(`(p.asset_no ILIKE $${a} OR p.model ILIKE $${b} OR d.name ILIKE $${b} OR a.description ILIKE $${b} OR a.maker ILIKE $${b})`);
   }
   const from = `FROM pwas_units p
-    LEFT JOIN assets a ON upper(a.asset_no) = p.asset_no
+    LEFT JOIN assets a ON upper(replace(a.asset_no, ' ', '')) = p.asset_no
     LEFT JOIN departments d ON d.id = a.department_id
     LEFT JOIN users ru ON ru.id = p.removed_by_user_id
     LEFT JOIN import_batches b ON b.id = p.import_batch_id`;

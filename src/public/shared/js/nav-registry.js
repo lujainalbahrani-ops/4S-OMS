@@ -17,8 +17,8 @@
     {
       heading: "Operations",
       items: [
-        { id: "approvals", label: "Approvals", icon: "clipboard-check", href: "/admin/approvals.html", permission: "operations.approve", available: true, desc: "Review technician submissions (approving and rejecting arrive in Sprint 4)." },
-        { id: "fms", label: "FMS Updates", icon: "refresh-cw", permission: "fms.confirm", sprint: 4, desc: "Changes to enter in the FMS, confirmed with your name." },
+        { id: "approvals", label: "Approvals", icon: "clipboard-check", href: "/admin/approvals.html", permission: "operations.approve", available: true, desc: "Review technician submissions and apply them." },
+        { id: "fms", label: "FMS Updates", icon: "refresh-cw", href: "/admin/fms.html", permission: "fms.confirm", available: true, desc: "Changes to enter in the FMS, confirmed with your name." },
         { id: "operations", label: "Operations", icon: "history", permission: "operations.view", sprint: 4, desc: "Every operation, with technician reports." },
       ],
     },

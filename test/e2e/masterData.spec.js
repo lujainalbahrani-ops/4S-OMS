@@ -124,6 +124,11 @@ test("Sprint 3: technician link with QR code, Approvals page and the technician 
   await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Waiting for review/ })).toHaveAttribute("aria-selected", "true");
 
+  await page.locator("a.nav__item", { hasText: "FMS Updates" }).click();
+  await expect(page).toHaveURL(/\/admin\/fms\.html$/);
+  await expect(page.getByRole("heading", { name: "FMS Updates", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute("aria-pressed", "true");
+
   // The technician form opened without the link asks for it and shows nothing else.
   await page.goto("/t/");
   await expect(page.getByRole("heading", { name: "Open the technician link" })).toBeVisible();

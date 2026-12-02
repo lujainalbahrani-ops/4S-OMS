@@ -11,10 +11,18 @@
   var CAT_TONE = { gps: "neutral", dashcam: "brand", weight_sensor: "warning", pwas: "success" };
   var STATUS = { pending: ["Waiting for review", "warning"], approved: ["Approved", "success"], rejected: ["Rejected", "danger"] };
 
-  function kv(rows) {
+  function kv(rows, t) {
     return el("dl", { className: "kv-list" }, rows.reduce(function (acc, r) {
       acc.push(el("dt", { text: r[0] }));
-      acc.push(el("dd", { className: /IMEI|ICCID|Serial|AI camera/.test(r[0]) ? "mono" : null, text: r[1] }));
+      if (r[0] === "Asset" && t) {
+        // The asset number, linked to the asset profile when the asset exists (not for a new asset).
+        acc.push(el("dd", {}, [
+          t.asset ? el("a", { className: "link mono", href: "/admin/asset.html?id=" + encodeURIComponent(t.asset.id), text: r[1] }) : el("span", { className: "mono", text: r[1] }),
+          t.newAsset ? el("span", { className: "muted", text: " (new asset)" }) : null,
+        ]));
+      } else {
+        acc.push(el("dd", { className: /IMEI|ICCID|Serial|AI camera/.test(r[0]) ? "mono" : null, text: r[1] }));
+      }
       return acc;
     }, []));
   }
@@ -63,9 +71,10 @@
       ui.badge(st[0], st[1]),
     ]));
     var body = el("div", { className: "card__body" });
-    var facts = [["Technician", t.technician], ["Performed", ui.formatDateTime(t.performedAt)], ["Submitted", ui.formatDateTime(t.submittedAt)], ["Ownership", t.ownership === "rental" ? "Rental asset" : "Company asset"]];
-    if (t.asset && t.asset.description) facts.splice(1, 0, ["Asset", t.asset.description]);
-    body.appendChild(kv(facts));
+    // Asset = the asset number (links to the profile); its model is shown on its own row.
+    var facts = [["Technician", t.technician], ["Asset", t.assetNo], ["Performed", ui.formatDateTime(t.performedAt)], ["Submitted", ui.formatDateTime(t.submittedAt)], ["Ownership", t.ownership === "rental" ? "Rental asset" : "Company asset"]];
+    if (t.asset && t.asset.description) facts.splice(2, 0, ["Asset model", t.asset.description]);
+    body.appendChild(kv(facts, t));
     if (t.newAssetInfo) {
       var n = t.newAssetInfo;
       body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("info"), el("p", {}, [
@@ -88,9 +97,62 @@
     body.appendChild(el("div", { className: "dialog__section", text: "Technician notes" }));
     body.appendChild(el("p", { className: t.notes ? "" : "muted", text: t.notes || "No notes." }));
     if (t.status === "pending") {
-      body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("lock"), el("p", { text: "The selected inventory is reserved. Approve and Reject arrive in Sprint 4; validity will be re-checked at the moment of approval." })]));
+      body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("lock"), el("p", { text: "The selected inventory is reserved. Validity is re-checked at the moment of approval." })]));
+    } else {
+      var decided = (t.status === "approved" ? "Approved" : "Rejected") + " by " + (t.decidedBy || "—") + " on " + ui.formatDateTime(t.decidedAt);
+      var parts = [el("strong", { text: decided })];
+      if (t.decisionReason) parts.push(" — “" + t.decisionReason + "”");
+      if (t.fmsReference) parts.push(" · FMS Updates task " + t.fmsReference);
+      body.appendChild(el("div", { className: "inline-alert inline-alert--spaced " + (t.status === "approved" ? "inline-alert--success" : "inline-alert--danger") }, [ui.icon(t.status === "approved" ? "circle-check" : "circle-x"), el("p", {}, parts)]));
     }
     box.appendChild(body);
+    if (t.status === "pending") {
+      var actions = el("div", { className: "dialog__actions review__actions" });
+      if (global.ItsSession.can("operations.approve")) {
+        actions.appendChild(el("button", { type: "button", className: "btn btn--danger-outline", "data-reject": "", text: "Reject…", onclick: function () { openReject(t); } }));
+        actions.appendChild(el("button", { type: "button", className: "btn btn--primary", "data-approve": "", text: "Approve & apply changes", onclick: function () { openApprove(t); } }));
+      } else {
+        actions.appendChild(el("span", { className: "muted", text: "Viewing only — approving needs the approval permission." }));
+      }
+      box.appendChild(actions);
+    }
+  }
+
+  function afterDecision(t, message) {
+    ui.toast(message);
+    state.selected = null;
+    reload();
+  }
+
+  function openApprove(t) {
+    var d = ui.openDialog({
+      title: "Approve " + t.reference + "?",
+      icon: "circle-check",
+      submitLabel: "Approve & apply changes",
+      onSubmit: async function () {
+        var r = await global.ItsApi.post("/api/admin/transactions/" + t.id + "/approve", {});
+        afterDecision(r, t.reference + " approved — changes applied" + (r.fmsReference ? "; FMS Updates task " + r.fmsReference + " created" : ""));
+      },
+    });
+    d.body.appendChild(el("p", { text: t.operationLabel + " · " + t.categoryLabel + " · Asset " + t.assetNo + (t.newAssetInfo ? " (the asset is created now)" : "") }));
+    d.body.appendChild(el("p", { className: "field__hint", text: "In one step the asset, devices and SIMs are updated as shown under After approval, the reserved items are released and the change is recorded in the audit log. If the asset changed since the technician submitted, approval is refused." }));
+  }
+
+  function openReject(t) {
+    var reason = el("textarea", { className: "input", rows: "3", maxlength: "300", placeholder: "e.g. Photo of the SIM label is missing", "data-field": "reason" });
+    var d = ui.openDialog({
+      title: "Reject " + t.reference,
+      icon: "circle-x",
+      submitLabel: "Reject",
+      onSubmit: async function () {
+        if (reason.value.trim().length < 3) throw new Error("Give the reason for rejecting (at least 3 characters).");
+        await global.ItsApi.post("/api/admin/transactions/" + t.id + "/reject", { reason: reason.value.trim() });
+        afterDecision(t, t.reference + " rejected — reserved items released");
+      },
+    });
+    d.body.appendChild(el("p", { className: "field__hint", text: "A reason is required. The reserved inventory is released and the technician's submission is kept in history." }));
+    d.body.appendChild(ui.field("Reason", reason));
+    setTimeout(function () { reason.focus(); }, 50);
   }
 
   async function load() {
