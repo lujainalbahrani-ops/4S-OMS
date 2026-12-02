@@ -109,6 +109,28 @@ test("Devices: GPS / Dashcam / AI camera tabs with filters, and PWAS with Curren
   expect(problems).toEqual([]);
 });
 
+test("Sprint 3: technician link with QR code, Approvals page and the technician form without a link", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.goto("/admin/technicians.html");
+  const create = page.locator("[data-link-create], [data-link-replace]").first();
+  page.once("dialog", (d) => d.accept());
+  await create.click();
+  await expect(page.locator("[data-link-value]")).toHaveValue(/\/t\/#k=[A-Za-z0-9_-]{20,}$/);
+  await expect(page.locator("[data-link-qr] svg")).toBeVisible();
+
+  await page.locator("a.nav__item", { hasText: "Approvals" }).click();
+  await expect(page).toHaveURL(/\/admin\/approvals\.html$/);
+  await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Waiting for review/ })).toHaveAttribute("aria-selected", "true");
+
+  // The technician form opened without the link asks for it and shows nothing else.
+  await page.goto("/t/");
+  await expect(page.getByRole("heading", { name: "Open the technician link" })).toBeVisible();
+  await expect(page.locator("[data-form]")).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
 test("a department / project can be added", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);

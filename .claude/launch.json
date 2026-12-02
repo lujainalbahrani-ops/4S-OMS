@@ -12,7 +12,7 @@
       "name": "its-test-preview",
       "runtimeExecutable": "node",
       "runtimeArgs": ["server.js"],
-      "env": { "NODE_ENV": "test", "PORT": "3160", "LOG_LEVEL": "warn" },
+      "env": { "NODE_ENV": "test", "PORT": "3160", "LOG_LEVEL": "warn", "TECHNICIAN_SUBMISSION_ENABLED": "true", "UPLOADS_ROOT": "./storage/preview-uploads" },
       "port": 3160,
       "url": "http://127.0.0.1:3160"
     },

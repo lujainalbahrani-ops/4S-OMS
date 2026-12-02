@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#1f2328" />
+    <title>New operation · Bin Quraya</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/t/manifest.webmanifest" />
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/t/t.css" />
+  </head>
+  <body class="tech">
+    <header class="tech-head">
+      <span class="tech-head__logo" aria-hidden="true">BQ</span>
+      <div>
+        <h1 class="tech-head__title">New operation</h1>
+        <p class="tech-head__sub">No sign-in needed · submissions go to approval</p>
+      </div>
+    </header>
+
+    <main class="tech-main">
+      <!-- Shown instead of the form when the link is missing, revoked or the form is switched off. -->
+      <section class="tech-blocked" data-blocked hidden>
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-lock"></use></svg>
+        <h2 data-blocked-title>Open the technician link</h2>
+        <p data-blocked-text>Open the technician link your administrator shared with you. Then add this page to your home screen.</p>
+      </section>
+
+      <form class="tech-form" data-form novalidate hidden>
+        <div class="tfield">
+          <label class="tlabel" for="t-tech">Technician <em>*</em></label>
+          <select class="tinput" id="t-tech" data-tech><option value="">Select your name</option></select>
+        </div>
+
+        <div class="tfield">
+          <span class="tlabel">Asset ownership <em>*</em></span>
+          <div class="tseg" role="group" aria-label="Asset ownership" data-ownership>
+            <button type="button" aria-pressed="true" data-value="company">Company asset</button>
+            <button type="button" aria-pressed="false" data-value="rental">Rental asset</button>
+          </div>
+        </div>
+
+        <div class="tfield">
+          <label class="tlabel" for="t-asset">Asset No. <em>*</em></label>
+          <div class="tpicker" data-asset-picker>
+            <input class="tinput" id="t-asset" type="search" autocomplete="off" placeholder="Type to search asset number or type…" data-asset-q />
+            <div class="tresults" data-asset-results hidden></div>
+          </div>
+          <div data-asset-chosen></div>
+          <div data-add-asset></div>
+        </div>
+
+        <div class="tfield">
+          <span class="tlabel">Device category <em>*</em></span>
+          <div class="tseg tseg--4" role="group" aria-label="Device category" data-category>
+            <button type="button" aria-pressed="true" data-value="gps">GPS</button>
+            <button type="button" aria-pressed="false" data-value="dashcam">Dashcam</button>
+            <button type="button" aria-pressed="false" data-value="weight_sensor">Weight sensor</button>
+            <button type="button" aria-pressed="false" data-value="pwas">PWAS</button>
+          </div>
+        </div>
+
+        <div class="tfield">
+          <span class="tlabel">Operation <em>*</em></span>
+          <div class="tops" role="group" aria-label="Operation" data-ops></div>
+        </div>
+
+        <div data-dyn></div>
+
+        <div data-common>
+          <div class="tfield">
+            <label class="tlabel" for="t-date">Date performed <em>*</em></label>
+            <input class="tinput" id="t-date" type="datetime-local" data-date />
+          </div>
+          <div class="tfield">
+            <span class="tlabel">Photos <em>*</em> <span class="tmuted" data-photo-count></span></span>
+            <div class="tphotos" data-photos></div>
+            <input type="file" accept="image/*" multiple hidden data-photo-input />
+          </div>
+          <div class="tfield">
+            <label class="tlabel" for="t-notes">Notes</label>
+            <textarea class="tinput" id="t-notes" rows="3" maxlength="1000" placeholder="Optional notes…" data-notes></textarea>
+          </div>
+        </div>
+
+        <div class="terror" role="alert" data-error hidden></div>
+        <div class="tsubmit"><button type="submit" class="tbtn tbtn--primary" data-submit>Submit for approval</button></div>
+      </form>
+
+      <section class="treceipt" data-receipt hidden>
+        <div class="treceipt__tick" aria-hidden="true">✓</div>
+        <h2>Submitted for approval</h2>
+        <p class="tmuted">Keep this reference for your records.</p>
+        <div class="treceipt__ref" data-ref></div>
+        <p class="tmuted" data-summary></p>
+        <button type="button" class="tbtn" data-again>Submit another operation</button>
+      </section>
+    </main>
+    <script src="/t/t.js"></script>
+  </body>
+</html>

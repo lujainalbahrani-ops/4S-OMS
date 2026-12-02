@@ -1,0 +1,10 @@
+{
+  "name": "Bin Quraya – Technician operations",
+  "short_name": "BQ Operations",
+  "start_url": "/t/",
+  "scope": "/t/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#1f2328",
+  "icons": [{ "src": "/shared/img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

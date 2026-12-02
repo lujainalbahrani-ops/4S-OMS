@@ -78,18 +78,30 @@ function requirePermission(...required) {
 }
 
 /**
- * Technician submission scope (no login). Fail-closed: disabled until the
- * production access-control mechanism (QR/link token, site network, ...) is
- * approved and TECHNICIAN_SUBMISSION_ENABLED is set. Only submission
- * endpoints may ever be mounted behind this guard.
+ * Technician submission scope (no login). Fail-closed twice:
+ *  1. TECHNICIAN_SUBMISSION_ENABLED must be set (kill switch, off by default);
+ *  2. every request must carry the key of the active shared technician link
+ *     (decision R-02, 2 Dec 2026) in the X-Technician-Key header.
+ * Only the technician form's endpoints may ever be mounted behind this guard.
+ * deps.verifyKey(key) -> { id } | null (tests may replace it).
  */
-function technicianSubmissionScope(config) {
-  return function technicianGuard(req, res, next) {
+function technicianSubmissionScope(config, deps = {}) {
+  const verifyKey = deps.verifyKey || ((key) => require("../services/technicianAccess.service").verify(key));
+  return async function technicianGuard(req, res, next) {
     if (!config.technician.submissionEnabled) {
       return next(AppError.serviceUnavailable("Technician submission is not enabled", "TECHNICIAN_SUBMISSION_DISABLED"));
     }
-    req.accessScope = ACCESS_SCOPES.TECHNICIAN_SUBMISSION;
-    return next();
+    try {
+      const link = await verifyKey(req.get("x-technician-key"));
+      if (!link) {
+        return next(new AppError(401, "TECHNICIAN_LINK_INVALID", "This technician link is no longer valid. Ask your administrator for the current link."));
+      }
+      req.accessScope = ACCESS_SCOPES.TECHNICIAN_SUBMISSION;
+      req.technicianLink = link;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
   };
 }
 

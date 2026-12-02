@@ -7,6 +7,8 @@ const { createAuthRouter } = require("./auth.routes");
 const { createAccessRouters } = require("./access.routes");
 const { createMasterDataRouters } = require("./masterData.routes");
 const { createInventoryRouters } = require("./inventory.routes");
+const { createTechnicianRouter, createTechnicianLinkRouter } = require("./technician.routes");
+const { createTransactionsRouter } = require("./transactions.routes");
 const { createRequireAuth, technicianSubmissionScope } = require("../middleware/auth");
 const { createSessionMiddleware } = require("../config/session");
 const { sameOriginMutations } = require("../middleware/security");
@@ -59,11 +61,15 @@ function createApiRouter(config, deps = {}) {
   admin.use("/pwas", inventory.pwas);
   admin.use("/devices", inventory.devices);
   admin.use("/installations", inventory.installations);
+  admin.use("/technician-link", createTechnicianLinkRouter());
+  admin.use("/transactions", createTransactionsRouter(config));
   api.use("/admin", sessionMiddleware, admin);
 
-  // Technician surface: never has a session; disabled until access control is approved.
+  // Technician surface: never has a session. Off unless TECHNICIAN_SUBMISSION_ENABLED is set,
+  // and every request needs the shared technician link's key (decision R-02, 2 Dec 2026).
   const technician = express.Router();
-  technician.use(limiters.technician, technicianSubmissionScope(config));
+  technician.use(limiters.technician, technicianSubmissionScope(config, deps.technicianScope));
+  technician.use(createTechnicianRouter(config));
   api.use("/technician", technician);
 
   return api;

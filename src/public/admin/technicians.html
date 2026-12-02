@@ -42,6 +42,13 @@
             </div>
             <button class="btn btn--primary" type="button" data-add><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-plus"></use></svg><span data-add-label>Add technician</span></button>
           </div>
+          <section class="card tech-link" data-tech-link>
+            <div class="card__head">
+              <div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-link"></use></svg>Technician link</div>
+              <div class="tech-link__actions" data-link-actions></div>
+            </div>
+            <div class="card__body" data-link-body><p class="muted">Loading…</p></div>
+          </section>
           <div class="stats" data-stats></div>
           <section class="card">
             <div class="toolbar">
@@ -68,5 +75,7 @@
     <script src="/shared/js/nav-registry.js"></script>
     <script src="/shared/js/shell.js"></script>
     <script src="/admin/js/technicians.js"></script>
+    <script src="/shared/js/qr.js"></script>
+    <script src="/admin/js/technician-link.js"></script>
   </body>
 </html>
