@@ -13,7 +13,7 @@ The Operations report (CR-15) was built in Sprint 4 part 2.
 
 **Department / project filter** at the top. The asset figures follow it; stock and Public SIMs are company-wide.
 
-- **Installed:** assets with GPS, installed GPS, Dashcams (with % of GPS assets), AI cameras, weight sensors, PWAS. Approved installations only.
+- **Installed:** Installed GPS (one per asset, so also the number of assets in the Assets module; opens Assets), Installed Dashcams, Installed AI cameras, Installed weight sensors, Installed PWAS, each with its % of GPS assets. Approved installations only. ("Assets with GPS" removed on 3 Dec 2026: same figure as Installed GPS.)
 - **Pending work:**
   - **Operations waiting for approval** (including those returned by Operators);
   - **FMS updates waiting** (with the oldest);

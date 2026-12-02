@@ -36,12 +36,12 @@
     var dept = state.departmentId ? document.querySelector("[data-dept]").selectedOptions[0].textContent : "all departments / projects";
     var i = d.installed;
     ui.clear(document.querySelector("[data-installed]")).append(
-      tile("Assets with GPS", fmt(i.assets), dept, { href: "/admin/assets.html", permission: "assets.view", id: "assets" }),
-      tile("Installed GPS", fmt(i.gps), "one per asset", { href: "/admin/devices.html", permission: "inventory.view" }),
-      tile("Installed Dashcams", fmt(i.dashcam), i.gps ? Math.round((i.dashcam / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view" }),
-      tile("AI cameras", fmt(i.aiCameras), "installed with Dashcams"),
-      tile("Weight sensors", fmt(i.weightSensors), "installed / not installed per asset"),
-      tile("PWAS", fmt(i.pwas), "currently installed", { href: "/admin/devices.html", permission: "inventory.view" })
+      // One GPS per asset, so "Installed GPS" is also the number of assets in the Assets module.
+      tile("Installed GPS", fmt(i.gps), dept, { href: "/admin/assets.html", permission: "assets.view", id: "gps" }),
+      tile("Installed Dashcams", fmt(i.dashcam), i.gps ? Math.round((i.dashcam / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "dashcam" }),
+      tile("Installed AI cameras", fmt(i.aiCameras), "with Dashcams", { id: "ai" }),
+      tile("Installed weight sensors", fmt(i.weightSensors), i.gps ? Math.round((i.weightSensors / i.gps) * 100) + "% of GPS assets" : "", { id: "weight" }),
+      tile("Installed PWAS", fmt(i.pwas), i.gps ? Math.round((i.pwas / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "pwas" })
     );
     var p = d.pending;
     ui.clear(document.querySelector("[data-pending]")).append(

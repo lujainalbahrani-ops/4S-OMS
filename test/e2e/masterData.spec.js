@@ -176,7 +176,8 @@ test("Sprint 6: Dashboard with the department filter, Duplicate Drivers tabs and
   await page.locator("a.nav__item", { hasText: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/admin\/dashboard\.html$/);
   await expect(page.getByRole("heading", { name: "Fleet installation overview" })).toBeVisible();
-  await expect(page.locator('[data-tile="assets"]')).toBeVisible();
+  await expect(page.locator("[data-installed] .dash-tile")).toHaveCount(5);
+  await expect(page.locator('[data-tile="gps"]')).toContainText("Installed GPS");
   await expect(page.locator("[data-stock] .stock-row")).toHaveCount(5);
   await page.locator("[data-dept]").selectOption({ index: 1 });
   await expect(page.locator("[data-depts]")).toContainText("Choose “All departments / projects”");
