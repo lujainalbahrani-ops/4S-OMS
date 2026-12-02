@@ -12,7 +12,7 @@ function collectProblems(page) {
   page.on("console", (msg) => {
     if (msg.type() !== "error") return;
     if (/Failed to load resource: the server responded with a status of (401|503)/.test(msg.text())) return;
-    problems.push(`console: ${msg.text()}`);
+    problems.push(`console: ${msg.text()} (${msg.location().url})`);
   });
   return problems;
 }
@@ -109,7 +109,7 @@ test("Devices: GPS / Dashcam / AI camera tabs with filters, and PWAS with Curren
   expect(problems).toEqual([]);
 });
 
-test("Sprint 3: technician link with QR code, Approvals page and the technician form without a link", async ({ page }) => {
+test("Sprints 3-4: technician link with QR code, Approvals tabs, Operations, FMS Updates and the technician form without a link", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);
   await page.goto("/admin/technicians.html");
@@ -123,6 +123,20 @@ test("Sprint 3: technician link with QR code, Approvals page and the technician 
   await expect(page).toHaveURL(/\/admin\/approvals\.html$/);
   await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Waiting for review/ })).toHaveAttribute("aria-selected", "true");
+
+  // Sprint 4 part 2: the Returned by Operator and Awaiting BQ FLEET tabs.
+  await page.getByRole("tab", { name: /Returned by Operator/ }).click();
+  await expect(page.locator('[data-panel="returned"]')).toBeVisible();
+  await expect(page.locator('[data-panel="review"]')).toBeHidden();
+  await page.getByRole("tab", { name: /Awaiting BQ FLEET/ }).click();
+  await expect(page.locator('[data-panel="bq"]')).toContainText("New assets added by technicians");
+
+  await page.locator("a.nav__item", { hasText: "Operations" }).last().click();
+  await expect(page).toHaveURL(/\/admin\/operations\.html$/);
+  await expect(page.getByRole("heading", { name: "Operations", exact: true })).toBeVisible();
+  await expect(page.locator("[data-kpis] .stat")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "This month" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-export]")).toHaveAttribute("href", /\/api\/admin\/operations\/export\?from=\d{4}-\d{2}-01/);
 
   await page.locator("a.nav__item", { hasText: "FMS Updates" }).click();
   await expect(page).toHaveURL(/\/admin\/fms\.html$/);

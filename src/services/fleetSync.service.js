@@ -7,6 +7,7 @@ const audit = require("./audit.service");
 const { hijriToGregorian } = require("../utils/hijri");
 const { toEnglishPlate } = require("../utils/plate");
 const googleAuth = require("./googleAuth.service");
+const bqLink = require("./bqLink.service");
 
 /**
  * BQ FLEET sync: reads the "BQFLEET FULL" tab of the BQ FLEET Google Sheet
@@ -278,8 +279,8 @@ async function applyAssets(c, runId, assets) {
   const updated = await c.query(
     `UPDATE assets a SET ${fields.split(", ").map((x) => `${x} = f.${x}`).join(", ")},
             source_present = true, updated_at = now(),
-            bq_link_status = CASE WHEN a.origin <> 'bq_fleet' THEN 'linked' ELSE a.bq_link_status END,
-            linked_at = CASE WHEN a.origin <> 'bq_fleet' AND a.linked_at IS NULL THEN now() ELSE a.linked_at END
+            bq_link_status = CASE WHEN a.origin = 'installation_sheet' THEN 'linked' ELSE a.bq_link_status END,
+            linked_at = CASE WHEN a.origin = 'installation_sheet' AND a.linked_at IS NULL THEN now() ELSE a.linked_at END
        FROM fleet_in f
       WHERE a.asset_no = f.asset_no
         AND ((${fields.split(", ").map((x) => `a.${x}`).join(", ")}, a.source_present)
@@ -320,6 +321,8 @@ async function runSync(principal, requestId) {
       if (!lock.rows[0].ok) throw AppError.conflict("A BQ FLEET sync is already running");
       const counts = await applyAssets(c, runId, parsed.assets);
       const unchanged = parsed.assets.length - counts.inserted - counts.updated;
+      // Technician-added New assets: link by Asset No. or chassis last 5 (CR-3), FMS task per link (CR-4).
+      const links = await bqLink.matchAfterSync(c, runId, principal);
       const status = parsed.rejected ? "partial" : "succeeded";
       await c.query(
         `UPDATE sync_runs SET status = $2, completed_at = now(), rows_read = $3, inserted = $4, updated = $5, unchanged = $6,
@@ -336,6 +339,8 @@ async function runSync(principal, requestId) {
         hijriDatesConverted: parsed.hijriConverted,
         platesNotConverted: parsed.platesNotConverted,
         emptyNumberedRows: parsed.snOnlyRows,
+        newAssetsLinked: links.linkedByNumber + links.linkedByChassis,
+        newAssetsNeedDecision: links.needsDecision,
       };
       await audit.record(c, { actor: audit.actorOf(principal), action: "bq_fleet.synced", entityType: "sync_run", entityId: runId, entityLabel: "BQ FLEET", after: summary, requestId });
       return { runId, status, ...summary, problems: parsed.problems.slice(0, 50) };

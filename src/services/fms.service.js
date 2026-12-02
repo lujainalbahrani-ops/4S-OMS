@@ -47,19 +47,30 @@ function dto(r) {
     confirmedAt: r.confirmed_at,
     confirmedBy: r.confirmed_by,
     confirmNote: r.confirm_note,
+    cancelledAt: r.cancelled_at,
+    cancelledBy: r.cancelled_by,
+    // While returned: who sent it back and why (CR-5).
+    returned: r.ret_at ? { by: r.ret_by, at: r.ret_at, reason: r.ret_reason } : null,
+    // Approved GPS / Dashcam operations may be returned to the approver while waiting.
+    returnable: r.status === "waiting" && Boolean(r.transaction_id) && /^(gps|dc)_/.test(r.task_type),
   };
 }
 
 const FROM = `FROM fms_tasks f JOIN assets a ON a.id = f.asset_id
-  LEFT JOIN transactions t ON t.id = f.transaction_id LEFT JOIN users u ON u.id = f.confirmed_by_user_id`;
+  LEFT JOIN transactions t ON t.id = f.transaction_id LEFT JOIN users u ON u.id = f.confirmed_by_user_id
+  LEFT JOIN users uc ON uc.id = f.cancelled_by_user_id
+  LEFT JOIN LATERAL (SELECT r.returned_at AS ret_at, r.reason AS ret_reason, ur.display_name AS ret_by FROM operation_returns r
+                       LEFT JOIN users ur ON ur.id = r.returned_by_user_id
+                      WHERE r.fms_task_id = f.id AND r.decision IS NULL LIMIT 1) ret ON true`;
+const COLS = "f.*, a.asset_no, t.reference AS tx_reference, u.display_name AS confirmed_by, uc.display_name AS cancelled_by, ret.*";
 
 async function list({ status = "waiting", q, page = 1, pageSize = 50 } = {}) {
   const where = [];
   const params = [];
-  if (status === "waiting" || status === "confirmed") {
-    params.push(status);
-    where.push(`f.status = $${params.length}`);
-  } else where.push("f.status <> 'cancelled'");
+  // Waiting includes the ones returned to the approver (they are not in the FMS yet); All shows everything.
+  if (status === "waiting") where.push("f.status IN ('waiting', 'returned')");
+  else if (status === "confirmed") where.push("f.status = 'confirmed'");
+  else where.push("true");
   if (q) {
     params.push(`%${q}%`);
     where.push(`(a.asset_no ILIKE $${params.length} OR f.what ILIKE $${params.length} OR f.triggered_by_label ILIKE $${params.length} OR u.display_name ILIKE $${params.length} OR f.reference ILIKE $${params.length} OR t.reference ILIKE $${params.length})`);
@@ -68,13 +79,14 @@ async function list({ status = "waiting", q, page = 1, pageSize = 50 } = {}) {
   const total = await db.query(`SELECT count(*)::int AS n ${FROM} ${whereSql}`, params);
   params.push(pageSize, (page - 1) * pageSize);
   const { rows } = await db.query(
-    `SELECT f.*, a.asset_no, t.reference AS tx_reference, u.display_name AS confirmed_by ${FROM} ${whereSql}
-      ORDER BY ${status === "waiting" ? "f.created_at ASC" : "coalesce(f.confirmed_at, f.created_at) DESC"} LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT ${COLS} ${FROM} ${whereSql}
+      ORDER BY ${status === "waiting" ? "f.created_at ASC" : "coalesce(f.confirmed_at, f.cancelled_at, f.created_at) DESC"} LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
   const stats = (await db.query(
     `SELECT count(*) FILTER (WHERE status = 'waiting')::int AS waiting,
             min(created_at) FILTER (WHERE status = 'waiting') AS oldest_waiting,
+            count(*) FILTER (WHERE status = 'returned')::int AS returned,
             count(*) FILTER (WHERE status = 'confirmed' AND confirmed_at >= date_trunc('month', now()))::int AS confirmed_this_month
        FROM fms_tasks`
   )).rows[0];
@@ -83,9 +95,9 @@ async function list({ status = "waiting", q, page = 1, pageSize = 50 } = {}) {
 
 async function get(id) {
   const { rows } = await db.query(
-    `SELECT f.*, a.asset_no, t.reference AS tx_reference, t.technician_name, t.performed_at, t.notes,
-            (SELECT count(*)::int FROM attachments x WHERE x.transaction_id = f.transaction_id) AS photo_count,
-            u.display_name AS confirmed_by ${FROM} WHERE f.id = $1`,
+    `SELECT ${COLS}, t.technician_name, t.performed_at, t.notes,
+            (SELECT count(*)::int FROM attachments x WHERE x.transaction_id = f.transaction_id) AS photo_count
+       ${FROM} WHERE f.id = $1`,
     [id]
   );
   const r = rows[0];
@@ -107,7 +119,9 @@ async function confirm(principal, id, { note }, requestId) {
   return db.withTransaction(async (c) => {
     const cur = (await c.query("SELECT f.id, f.status, f.reference, f.task_type, a.asset_no FROM fms_tasks f JOIN assets a ON a.id = f.asset_id WHERE f.id = $1 FOR UPDATE OF f", [id])).rows[0];
     if (!cur) throw AppError.notFound("FMS task not found");
-    if (cur.status !== "waiting") throw AppError.conflict("This FMS update has already been confirmed");
+    if (cur.status !== "waiting") {
+      throw AppError.conflict({ confirmed: "This FMS update has already been confirmed", returned: "This operation was returned to the approver — wait for the decision", cancelled: "This operation was reversed — nothing to update in the FMS" }[cur.status]);
+    }
     await c.query("UPDATE fms_tasks SET status = 'confirmed', confirmed_at = now(), confirmed_by_user_id = $2, confirm_note = $3 WHERE id = $1", [id, principal.userId, n]);
     await audit.record(c, {
       actor: audit.actorOf(principal), action: "fms.confirmed", entityType: "fms_task", entityId: id,

@@ -28,7 +28,9 @@ const SELECT = `
          na.serial_number AS new_ai_serial,
          (SELECT count(*)::int FROM attachments x WHERE x.transaction_id = t.id) AS photo_count,
          du.display_name AS decided_by_name,
-         (SELECT f.reference FROM fms_tasks f WHERE f.transaction_id = t.id ORDER BY f.created_at LIMIT 1) AS fms_reference
+         (SELECT f.reference FROM fms_tasks f WHERE f.transaction_id = t.id AND f.status <> 'cancelled' ORDER BY f.created_at DESC LIMIT 1) AS fms_reference,
+         EXISTS (SELECT 1 FROM operation_returns r WHERE r.transaction_id = t.id AND r.decision IS NULL) AS is_returned,
+         EXISTS (SELECT 1 FROM operation_returns r WHERE r.transaction_id = t.id AND r.decision = 'reversed') AS was_reversed
     FROM transactions t
     LEFT JOIN users du ON du.id = t.decided_by_user_id
     LEFT JOIN assets a ON a.id = t.asset_id
@@ -52,6 +54,9 @@ function summary(r) {
     submittedAt: r.submitted_at,
     performedAt: r.performed_at,
     photos: r.photo_count,
+    // Returned by an Operator and waiting for the approver's decision / reversed at least once (CR-5).
+    returned: Boolean(r.is_returned),
+    reversed: Boolean(r.was_reversed),
   };
 }
 
@@ -70,6 +75,8 @@ async function list({ status = "pending", q, page = 1, pageSize = 50 } = {}) {
   const counts = await db.query("SELECT status, count(*)::int AS n FROM transactions GROUP BY status");
   const byStatus = { pending: 0, approved: 0, rejected: 0 };
   counts.rows.forEach((c) => { byStatus[c.status] = c.n; });
+  byStatus.returned = (await db.query("SELECT count(*)::int AS n FROM operation_returns WHERE decision IS NULL")).rows[0].n;
+  byStatus.awaitingBq = (await db.query("SELECT count(*)::int AS n FROM assets WHERE origin = 'technician' AND bq_link_status IN ('awaiting', 'needs_decision')")).rows[0].n;
   return { total: total.rows[0].n, page, pageSize, counts: byStatus, items: rows.map(summary) };
 }
 
@@ -127,6 +134,13 @@ async function get(id) {
   const r = rows[0];
   if (!r) throw AppError.notFound("Operation not found");
   const photos = await db.query("SELECT id, mime_type, size_bytes FROM attachments WHERE transaction_id = $1 ORDER BY created_at, id", [id]);
+  const returns = await db.query(
+    `SELECT r.reason, r.returned_at, r.decision, r.decided_at, r.decision_note, ur.display_name AS returned_by, ud.display_name AS decided_by, ua.display_name AS approved_by, r.approved_at
+       FROM operation_returns r LEFT JOIN users ur ON ur.id = r.returned_by_user_id LEFT JOIN users ud ON ud.id = r.decided_by_user_id
+       LEFT JOIN users ua ON ua.id = r.approved_by_user_id
+      WHERE r.transaction_id = $1 ORDER BY r.returned_at DESC`,
+    [id]
+  );
   const dispositions = [];
   if (r.old_device_goes_to) dispositions.push([r.operation === "rem" ? "Removed device" : "Old device", GOES_TO[r.old_device_goes_to]]);
   if (r.old_sim_becomes) dispositions.push([r.operation === "rem" ? "Removed SIM" : "Old SIM", SIM_TO[r.old_sim_becomes]]);
@@ -150,6 +164,10 @@ async function get(id) {
     decidedAt: r.decided_at,
     decisionReason: r.decision_reason,
     fmsReference: r.fms_reference || null,
+    returns: returns.rows.map((x) => ({
+      reason: x.reason, returnedBy: x.returned_by, returnedAt: x.returned_at, approvedBy: x.approved_by, approvedAt: x.approved_at,
+      decision: x.decision, decidedBy: x.decided_by, decidedAt: x.decided_at, note: x.decision_note,
+    })),
   };
 }
 

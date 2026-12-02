@@ -34,9 +34,11 @@
       return;
     }
     data.items.forEach(function (t) {
-      var status = t.status === "confirmed"
-        ? el("td", {}, [ui.badge("FMS updated", "success"), el("span", { className: "cell-sub", text: "by " + (t.confirmedBy || "—") + " · " + ui.formatDateTime(t.confirmedAt) }), t.confirmNote ? el("span", { className: "cell-sub", text: t.confirmNote }) : null])
-        : el("td", {}, [ui.badge("Waiting", "warning"), el("span", { className: "cell-sub", text: days(t.createdAt) })]);
+      var status;
+      if (t.status === "confirmed") status = el("td", {}, [ui.badge("FMS updated", "success"), el("span", { className: "cell-sub", text: "by " + (t.confirmedBy || "—") + " · " + ui.formatDateTime(t.confirmedAt) }), t.confirmNote ? el("span", { className: "cell-sub", text: t.confirmNote }) : null]);
+      else if (t.status === "cancelled") status = el("td", {}, [ui.badge("Cancelled", "neutral"), el("span", { className: "cell-sub", text: "operation reversed by " + (t.cancelledBy || "—") })]);
+      else if (t.status === "returned") status = el("td", {}, [ui.badge("Returned to approver", "info"), el("span", { className: "cell-sub", text: "by " + (t.returned ? t.returned.by + " · " + ui.formatDateTime(t.returned.at) : "—") })]);
+      else status = el("td", {}, [ui.badge("Waiting", "warning"), el("span", { className: "cell-sub", text: days(t.createdAt) })]);
       var btn = el("button", { type: "button", className: "btn btn--secondary btn--small", "data-fms": t.reference, text: "Show details" });
       btn.addEventListener("click", function () { openTask(t.id); });
       body.appendChild(el("tr", { "data-fms-row": t.reference }, [
@@ -101,6 +103,21 @@
       d.body.appendChild(el("div", { className: "inline-alert inline-alert--success inline-alert--spaced" }, [ui.icon("circle-check"), el("p", {}, [el("strong", { text: "FMS updated by " + (t.confirmedBy || "—") }), " on " + ui.formatDateTime(t.confirmedAt) + (t.confirmNote ? " · " + t.confirmNote : "")])]));
       return;
     }
+    if (t.status === "cancelled") {
+      d.body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("info"), el("p", {}, [el("strong", { text: "The approver (" + (t.cancelledBy || "—") + ") reversed this operation" }), " on " + ui.formatDateTime(t.cancelledAt) + ". Nothing to update in the FMS."])]));
+      return;
+    }
+    if (t.status === "returned") {
+      d.body.appendChild(el("div", { className: "inline-alert inline-alert--warning inline-alert--spaced" }, [ui.icon("undo-2"), el("p", {}, [el("strong", { text: "Returned to the approver by " + (t.returned ? t.returned.by : "—") }), (t.returned ? " on " + ui.formatDateTime(t.returned.at) + ": “" + t.returned.reason + "”" : "") + ". Waiting for the approver’s decision."])]));
+      return;
+    }
+    // Return to Approval (CR-5): approved GPS / Dashcam operations, while waiting; needs operations.return.
+    if (t.returnable && global.ItsSession.can("operations.return")) {
+      var back = el("button", { type: "button", className: "btn btn--danger-outline dialog__actions-start", "data-fms-return": "", text: "↩ Return to Approval" });
+      back.addEventListener("click", function () { d.close(); openReturn(t); });
+      var actions = d.dialog.querySelector(".dialog__actions");
+      actions.insertBefore(back, actions.firstChild);
+    }
     var me = global.ItsSession.principal ? global.ItsSession.principal.displayName : "you";
     d.body.appendChild(el("div", { className: "fms-confirm" }, [
       el("div", { className: "fms-confirm__title", text: "Confirm the FMS has been updated" }),
@@ -108,6 +125,25 @@
       el("label", { className: "fms-confirm__check" }, [check, el("span", { text: "I have entered this change in the FMS." })]),
       el("p", { className: "field__hint", text: "This will be logged as updated by " + me + " on " + ui.formatDateTime(new Date().toISOString()) + "." }),
     ]));
+  }
+
+  function openReturn(t) {
+    var reason = el("textarea", { className: "input", rows: "3", maxlength: "300", placeholder: "e.g. Wrong SIM recorded — the label on the truck shows …9530", "data-field": "reason" });
+    var d = ui.openDialog({
+      title: "Return to Approval",
+      icon: "undo-2",
+      submitLabel: "↩ Return to approver",
+      onSubmit: async function () {
+        if (reason.value.trim().length < 3) throw new Error("Say what is wrong (at least 3 characters).");
+        await global.ItsApi.post("/api/admin/fms/" + t.id + "/return", { reason: reason.value.trim() });
+        ui.toast(t.transactionReference + " returned to the approver");
+        reload();
+      },
+    });
+    d.body.appendChild(el("p", { className: "muted", text: t.typeLabel + " · Asset " + t.assetNo + " · " + (t.transactionReference || "") }));
+    d.body.appendChild(ui.field("What is wrong?", reason));
+    d.body.appendChild(el("p", { className: "field__hint", text: "Nothing changes on the asset now. The approver decides whether to reverse the operation." }));
+    setTimeout(function () { reason.focus(); }, 50);
   }
 
   async function load() {

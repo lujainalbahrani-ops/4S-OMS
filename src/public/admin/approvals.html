@@ -21,7 +21,7 @@
           <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
         </div>
         <nav class="nav" data-nav></nav>
-        <div class="sidebar__footer">Local development · Sprint 3</div>
+        <div class="sidebar__footer">Local development · Sprint 4</div>
       </aside>
       <div class="scrim" data-nav-scrim></div>
       <div class="main">
@@ -43,8 +43,12 @@
             <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-status="pending"><span>Waiting for review</span><span class="tabs__count" data-count-pending></span></button>
             <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-status="approved"><span>Approved</span><span class="tabs__count" data-count-approved></span></button>
             <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-status="rejected"><span>Rejected</span><span class="tabs__count" data-count-rejected></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-status="returned"><span>Returned by Operator</span><span class="tabs__count" data-count-returned></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-status="bq"><span>Awaiting BQ FLEET</span><span class="tabs__count" data-count-bq></span></button>
           </div>
-          <div class="review">
+          <div class="review-tabs-panel" data-panel="returned" hidden></div>
+          <div class="review-tabs-panel" data-panel="bq" hidden></div>
+          <div class="review" data-panel="review">
             <section class="card review__queue">
               <div class="toolbar">
                 <div class="input-wrap toolbar__search"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Reference, asset or technician" data-search aria-label="Search operations" /></div>

@@ -35,6 +35,7 @@ const ICONS = [
   "bell", "settings", "circle-check", "circle-x", "clock", "calendar", "sparkles", "power", "eye",
   "radio", "route", "layers", "upload", "link", "unlink", "calendar-clock", "steering-wheel", "arrow-left",
   "file-check", "cloud-download", "circle-alert", "circle-dashed", "tag", "hash",
+  "undo-2", "chart-column", "download",
 ];
 
 function buildFonts() {

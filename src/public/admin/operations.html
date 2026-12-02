@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Operations · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="operations" data-permission="operations.view">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 4</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>Operations</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header page-header--actions">
+            <div>
+              <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-history"></use></svg>Operations</div>
+              <h1>Operations</h1>
+              <p>Every submitted operation and its approval decision. Filter, review the figures, then export the report.</p>
+            </div>
+            <a class="btn btn--primary" href="/api/admin/operations/export" data-export><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-download"></use></svg>Export report (Excel)</a>
+          </div>
+          <section class="card">
+            <div class="ops-filters">
+              <label class="field"><span class="field__label">Technician</span><select class="input" data-f="technician"><option value="">All technicians</option></select></label>
+              <label class="field"><span class="field__label">Department / Project</span><select class="input" data-f="departmentId"><option value="">All departments / projects</option></select></label>
+              <label class="field"><span class="field__label">Device</span><select class="input" data-f="category"><option value="">All devices</option><option value="gps">GPS</option><option value="dashcam">Dashcam</option><option value="weight_sensor">Weight sensor</option><option value="pwas">PWAS</option></select></label>
+              <label class="field"><span class="field__label">Operation type</span><select class="input" data-f="operation"><option value="">All operation types</option><option value="new">Installations</option><option value="dev">Device replacement</option><option value="sim">SIM replacement</option><option value="rem">Removals</option><option value="cfg">Configuration</option><option value="mnt">Maintenance</option><option value="ai">AI camera replacement</option></select></label>
+              <label class="field"><span class="field__label">From</span><input class="input" type="date" data-f="from" /></label>
+              <label class="field"><span class="field__label">To</span><input class="input" type="date" data-f="to" /></label>
+              <div class="ops-filters__presets segmented" role="group" aria-label="Period">
+                <button type="button" class="segmented__btn" aria-pressed="false" data-preset="today">Today</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-preset="week">This week</button>
+                <button type="button" class="segmented__btn" aria-pressed="true" data-preset="month">This month</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-preset="last">Last month</button>
+              </div>
+              <button type="button" class="btn btn--secondary btn--small ops-filters__clear" data-clear>Clear filters</button>
+            </div>
+            <p class="ops-error" data-error hidden></p>
+          </section>
+          <div class="stats ops-stats" data-kpis></div>
+          <div class="ops-grid">
+            <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-chart-column"></use></svg>Operations per day</div><span class="muted" data-day-note></span></div><div class="card__body" data-day-chart></div></section>
+            <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-hard-hat"></use></svg>Operations per technician</div><span class="legend"><span><i class="legend__dot legend__dot--approved"></i>Approved</span><span><i class="legend__dot legend__dot--pending"></i>Pending</span><span><i class="legend__dot legend__dot--rejected"></i>Rejected</span></span></div><div class="card__body" data-tech-chart></div></section>
+          </div>
+          <section class="card ops-stats">
+            <div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-users"></use></svg>Technician summary</div><span class="muted" data-period></span></div>
+            <p class="field__hint ops-hint">Click any number to list exactly those operations below.</p>
+            <div class="table-wrap"><table class="table table--compact"><thead data-sum-head></thead><tbody data-sum-body></tbody></table></div>
+          </section>
+          <section class="card ops-stats" data-list-card>
+            <div class="toolbar">
+              <div class="input-wrap toolbar__search"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Transaction ID or Asset No." data-search aria-label="Search operations" /></div>
+              <div class="segmented" role="group" aria-label="Status">
+                <button type="button" class="segmented__btn" aria-pressed="true" data-st="">All statuses</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-st="pending">Pending</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-st="approved">Approved</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-st="rejected">Rejected</button>
+              </div>
+              <span data-drill></span>
+              <span class="muted toolbar__count" data-count></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table table--compact">
+                <thead><tr><th>Transaction</th><th>Asset No.</th><th>Department / Project</th><th>Device</th><th>Operation</th><th>Technician</th><th>Performed</th><th>Reviewer</th><th>Status</th></tr></thead>
+                <tbody data-body><tr><td colspan="9" class="table__empty">Loading…</td></tr></tbody>
+              </table>
+            </div>
+            <p class="field__hint ops-hint" data-more hidden></p>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/operations.js"></script>
+  </body>
+</html>

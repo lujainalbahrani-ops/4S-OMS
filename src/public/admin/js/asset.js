@@ -153,6 +153,31 @@
     return card("cpu", "Installed equipment", body);
   }
 
+  // ---- Operations history: technician operations on this asset, newest first (technician's name shown).
+  var OP_STATUS = { pending: ["Waiting for review", "warning"], approved: ["Approved", "success"], rejected: ["Rejected", "danger"] };
+  function operationsCard(a) {
+    var ops = a.operations || [];
+    var canOpen = global.ItsSession.can("operations.approve");
+    var body = !ops.length
+      ? [el("p", { className: "timeline__empty", text: "No technician operations yet." })]
+      : [el("ol", { className: "timeline" }, ops.map(function (o) {
+        var st = OP_STATUS[o.status];
+        var meta = "Performed " + ui.formatDateTime(o.performedAt) + " · " + o.technician;
+        if (o.status !== "pending" && o.decidedBy) meta += " · " + (o.status === "approved" ? "approved" : "rejected") + " by " + o.decidedBy;
+        if (o.status === "rejected" && o.decisionReason) meta += " — “" + o.decisionReason + "”";
+        return el("li", { className: "timeline__item" + (o.status === "pending" ? " timeline__item--current" : ""), "data-asset-op": o.reference }, [
+          el("div", { className: "timeline__title" }, [
+            o.categoryLabel + " · " + o.operationLabel + " ",
+            ui.badge(st[0], st[1]),
+            o.returned ? ui.badge("Returned", "info") : null,
+            o.reversed && o.status === "pending" ? ui.badge("Reversed", "info") : null,
+          ]),
+          el("div", { className: "timeline__meta" }, [meta, canOpen ? " · " : null, canOpen ? el("a", { className: "link", href: "/admin/approvals.html?tx=" + encodeURIComponent(o.id), text: "Open" }) : null]),
+        ]);
+      }))];
+    return card("clipboard-check", "Operations history", body);
+  }
+
   function render() {
     var a = asset;
     document.title = a.assetNo + " · Installations Tracking";
@@ -211,6 +236,7 @@
       card("history", "Department history", [timeline(a.departmentHistory.map(function (h) {
         return { current: !h.to, title: h.name, meta: period(h.from, h.to) + (h.by ? " · by " + h.by : "") };
       }), "No department has been set yet.")]),
+      operationsCard(a),
     ]);
 
     box.appendChild(el("div", { className: "profile-grid" }, [left, right]));

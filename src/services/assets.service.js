@@ -4,6 +4,7 @@ const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
 const fms = require("./fms.service");
+const tx = require("./transactions.service");
 
 /**
  * Assets. BQ FLEET fields are read-only here (they come from the sync); the
@@ -124,7 +125,7 @@ async function get(id) {
     ),
     db.query("SELECT old_asset_no, new_asset_no, changed_at, reason FROM asset_number_changes WHERE asset_id = $1 ORDER BY changed_at DESC", [id]),
   ]);
-  const [installs, weight, pwas] = await Promise.all([
+  const [installs, weight, pwas, ops] = await Promise.all([
     db.query(
       `SELECT i.id, i.device_type, to_char(i.installed_on, 'YYYY-MM-DD') AS installed_on, i.technician_name, i.source, i.removed_at, to_char(i.removed_on, 'YYYY-MM-DD') AS removed_on, i.removal_reason,
               v.imei, v.serial_number, v.configuration_status, ai.serial_number AS ai_serial,
@@ -136,6 +137,15 @@ async function get(id) {
     ),
     db.query("SELECT installed_at, removed_at, source FROM equipment_records WHERE asset_id = $1 AND equipment_type = 'weight_sensor' ORDER BY installed_at DESC", [id]),
     db.query("SELECT model, installed_at, removed_at, to_char(removal_date, 'YYYY-MM-DD') AS removal_date FROM pwas_units WHERE asset_no = upper(replace($1, ' ', '')) ORDER BY removed_at IS NULL DESC, installed_at DESC", [r.asset_no]),
+    // Operations history (technician's name shown, decision 29 Nov 2026), newest first.
+    db.query(
+      `SELECT t.id, t.reference, t.status, t.category, t.operation, t.technician_name, t.performed_at, t.decided_at, t.decision_reason, u.display_name AS decided_by,
+              EXISTS (SELECT 1 FROM operation_returns x WHERE x.transaction_id = t.id AND x.decision IS NULL) AS is_returned,
+              EXISTS (SELECT 1 FROM operation_returns x WHERE x.transaction_id = t.id AND x.decision = 'reversed') AS was_reversed
+         FROM transactions t LEFT JOIN users u ON u.id = t.decided_by_user_id
+        WHERE t.asset_id = $1 ORDER BY t.performed_at DESC, t.submitted_at DESC LIMIT 200`,
+      [id]
+    ),
   ]);
   const installDto = (x) => ({
     id: x.id,
@@ -177,6 +187,21 @@ async function get(id) {
     driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
     assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),
     equipment,
+    operations: ops.rows.map((o) => ({
+      id: o.id,
+      reference: o.reference,
+      status: o.status,
+      category: o.category,
+      categoryLabel: tx.CAT_LABEL[o.category],
+      operationLabel: tx.opLabel(o.category, o.operation),
+      technician: o.technician_name,
+      performedAt: o.performed_at,
+      decidedAt: o.decided_at,
+      decidedBy: o.decided_by,
+      decisionReason: o.decision_reason,
+      returned: o.is_returned,
+      reversed: o.was_reversed,
+    })),
   };
 }
 

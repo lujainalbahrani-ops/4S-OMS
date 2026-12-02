@@ -62,23 +62,40 @@ async function approve(principal, id, requestId) {
     const op = t.operation;
     const name = s.assetNo;
 
-    const closeInst = (instId, reason) => c.query(
-      `UPDATE installations SET removed_at = now(), removed_on = $2, removed_by_user_id = $3, removal_source = 'operation', removal_reason = $4,
-              removed_by_transaction_id = $5, updated_at = now() WHERE id = $1`,
-      [instId, performedDay, principal.userId, `${reason} (${t.reference})`.slice(0, 300), t.id]
-    );
-    const addInst = (deviceType, deviceId, simId, aiId) => c.query(
-      `INSERT INTO installations (asset_id, device_type, device_id, sim_card_id, ai_camera_id, installed_on, technician_name, source, installed_by_transaction_id, created_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'operation', $8, $9)`,
-      [assetId, deviceType, deviceId, simId, aiId || null, performedDay, t.technician_name, t.id, principal.userId]
-    );
-    const setDevice = (deviceId, status) => c.query(
-      "UPDATE devices SET inventory_status = $2, status_changed_at = now(), updated_at = now() WHERE id = $1",
-      [deviceId, status]
-    );
+    // Everything approval changes is recorded, so the approval can be reversed (CR-5).
+    const applied = { devices: [], sims: [], configured: [], opened: [], closed: [] };
+    const closeInst = async (instId, reason) => {
+      await c.query(
+        `UPDATE installations SET removed_at = now(), removed_on = $2, removed_by_user_id = $3, removal_source = 'operation', removal_reason = $4,
+                removed_by_transaction_id = $5, updated_at = now() WHERE id = $1`,
+        [instId, performedDay, principal.userId, `${reason} (${t.reference})`.slice(0, 300), t.id]
+      );
+      applied.closed.push(instId);
+    };
+    const addInst = async (deviceType, deviceId, simId, aiId) => {
+      const { rows } = await c.query(
+        `INSERT INTO installations (asset_id, device_type, device_id, sim_card_id, ai_camera_id, installed_on, technician_name, source, installed_by_transaction_id, created_by_user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'operation', $8, $9) RETURNING id`,
+        [assetId, deviceType, deviceId, simId, aiId || null, performedDay, t.technician_name, t.id, principal.userId]
+      );
+      applied.opened.push(rows[0].id);
+    };
+    const setDevice = async (deviceId, status) => {
+      const { rows } = await c.query(
+        `UPDATE devices d SET inventory_status = $2, status_changed_at = now(), updated_at = now()
+           FROM (SELECT id, inventory_status FROM devices WHERE id = $1 FOR UPDATE) o WHERE d.id = o.id RETURNING o.inventory_status AS was`,
+        [deviceId, status]
+      );
+      if (rows[0]) applied.devices.push({ id: deviceId, from: rows[0].was, to: status });
+    };
     const simTo = async (simId, becomes) => {
       if (!simId || !SIM_SET[becomes]) return; // Public stays Public
-      await c.query("UPDATE sim_cards SET status = $2, status_changed_at = CASE WHEN status <> $2 THEN now() ELSE status_changed_at END, updated_at = now() WHERE id = $1 AND profile = 'm2mlight'", [simId, SIM_SET[becomes]]);
+      const { rows } = await c.query(
+        `UPDATE sim_cards s SET status = $2, status_changed_at = CASE WHEN o.status <> $2 THEN now() ELSE s.status_changed_at END, updated_at = now()
+           FROM (SELECT id, status FROM sim_cards WHERE id = $1 FOR UPDATE) o WHERE s.id = o.id AND s.profile = 'm2mlight' RETURNING o.status AS was`,
+        [simId, SIM_SET[becomes]]
+      );
+      if (rows[0]) applied.sims.push({ id: simId, from: rows[0].was, to: SIM_SET[becomes] });
     };
 
     // ---- re-check and apply
@@ -131,7 +148,9 @@ async function approve(principal, id, requestId) {
           if (cur.aiId) await setDevice(cur.aiId, t.old_ai_goes_to || "available");
           await simTo(cur.simId, t.old_sim_becomes);
         } else if (op === "cfg") {
+          const was = (await c.query("SELECT configuration_status FROM devices WHERE id = $1", [cur.deviceId])).rows[0].configuration_status;
           await c.query("UPDATE devices SET configuration_status = 'configured', updated_at = now() WHERE id = $1", [cur.deviceId]);
+          applied.configured.push({ id: cur.deviceId, from: was });
         } else if (op === "ai") {
           if (!cur.aiId) throw changed(`The Dashcam on ${name} has no AI camera now.`);
           await closeInst(cur.installationId, "AI camera replaced");
@@ -144,7 +163,7 @@ async function approve(principal, id, requestId) {
     }
 
     await c.query("UPDATE inventory_reservations SET released_at = now(), release_reason = 'approved' WHERE transaction_id = $1 AND released_at IS NULL", [t.id]);
-    await c.query("UPDATE transactions SET status = 'approved', decided_at = now(), decided_by_user_id = $2 WHERE id = $1", [t.id, principal.userId]);
+    await c.query("UPDATE transactions SET status = 'approved', decided_at = now(), decided_by_user_id = $2, applied_changes = $3 WHERE id = $1", [t.id, principal.userId, JSON.stringify(applied)]);
 
     // ---- FMS Updates task (GPS / Dashcam installation, replacement, removal)
     const fmsType = { "gps:new": "gps_new", "gps:dev": "gps_rep", "gps:rem": "gps_rem", "dashcam:new": "dc_new", "dashcam:dev": "dc_rep", "dashcam:rem": "dc_rem" }[`${cat}:${op}`];
