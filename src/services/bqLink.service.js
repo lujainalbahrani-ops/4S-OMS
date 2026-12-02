@@ -3,6 +3,7 @@
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const notifications = require("./notifications.service");
 const fms = require("./fms.service");
 
 /**
@@ -63,6 +64,10 @@ async function recordLink(c, { asset, typedNo, method, actor, syncRunId }) {
   await audit.record(c, {
     actor, action: "asset.bq_linked", entityType: "asset", entityId: asset.id, entityLabel: asset.asset_no,
     before: { assetNo: typedNo }, after: { assetNo: asset.asset_no, method, fmsTask: task.reference },
+  });
+  await notifications.create(c, {
+    type: "asset.bq_linked", permission: "fms.confirm", link: "/admin/fms.html", entityType: "asset", entityId: asset.id,
+    title: `${typedNo} found in BQ FLEET and linked${changed ? ` — Asset No. changed to ${asset.asset_no}` : ""}`, body: `FMS update ${task.reference} created.`,
   });
   return { changed, fmsReference: task.reference };
 }
@@ -141,6 +146,10 @@ async function matchAfterSync(c, runId, principal) {
         await c.query("INSERT INTO asset_link_candidates (asset_id, candidate_asset_id, sync_run_id) VALUES ($1, $2, $3)", [w.id, k.id, runId]);
       }
       await c.query("UPDATE assets SET bq_link_status = 'needs_decision', updated_at = now() WHERE id = $1", [w.id]);
+      await notifications.create(c, {
+        type: "asset.bq_decision", permission: "operations.approve", link: "/admin/approvals.html?tab=bq", entityType: "asset", entityId: w.id,
+        title: `${w.asset_no} matches ${cands.length} BQ FLEET records by chassis last 5 — choose the right one`,
+      });
       result.needsDecision += 1;
     } else {
       await c.query("UPDATE assets SET bq_link_status = 'awaiting' WHERE id = $1 AND bq_link_status <> 'awaiting'", [w.id]);

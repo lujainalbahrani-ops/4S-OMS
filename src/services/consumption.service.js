@@ -5,6 +5,7 @@ const readXlsxFile = require("read-excel-file/node").default;
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const notifications = require("./notifications.service");
 const { digitCell, shown, normalizeMsisdn } = require("./simImport.service");
 
 /**
@@ -316,6 +317,13 @@ async function apply(principal, { buffer, fileName, usageTill, replace }, reques
     }
     await renumber(c, p.start);
     const week = (await c.query("SELECT week_no FROM sim_consumption_imports WHERE id = $1", [importId])).rows[0].week_no;
+    if (s.over100 || s.over80) {
+      await notifications.create(c, {
+        type: "consumption.warnings", permission: "inventory.view", link: "/admin/consumption.html", entityType: "consumption_import", entityId: importId,
+        title: `SIM consumption ${s.billingMonth.label}, week ${week}: ${s.over100} SIM${s.over100 === 1 ? "" : "s"} at 100 % or more, ${s.over80} at 80 % or more`,
+        body: `Usage till ${new Date(`${till}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.${s.unmatched ? ` ${s.unmatched} ICCID${s.unmatched === 1 ? " is" : "s are"} not in the inventory.` : ""}`,
+      });
+    }
     await audit.record(c, {
       actor: audit.actorOf(principal), action: "consumption.imported", entityType: "consumption_import", entityId: importId, entityLabel: name,
       after: { usageTill: till, week, matched: s.matched, unmatched: s.unmatched, duplicates: s.duplicates, invalid: s.invalid, review: s.review, replaced: Boolean(ex.date) }, requestId,

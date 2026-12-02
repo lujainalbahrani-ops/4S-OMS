@@ -155,7 +155,10 @@
     render(data);
     ui.pager(document.querySelector("[data-pager]"), data.page, data.pageSize, data.total, function (n) { state.page = n; reload(); });
   }
-  function reload() { load().catch(function (err) { ui.toast(ui.errorText(err), "danger"); }); }
+  function reload() {
+    load().catch(function (err) { ui.toast(ui.errorText(err), "danger"); });
+    if (global.ItsRefreshNavCounts) global.ItsRefreshNavCounts();
+  }
 
   global.addEventListener("its:ready", function () {
     document.querySelectorAll("[data-status]").forEach(function (b) {

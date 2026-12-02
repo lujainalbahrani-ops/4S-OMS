@@ -170,6 +170,31 @@ test("Sprint 5: SIM Consumption (analysis and imports) and Cancellation Batches 
   await expect(page.locator("[data-new]")).toContainText("waiting");
   expect(problems).toEqual([]);
 });
+test("Sprint 6: Dashboard with the department filter, Duplicate Drivers tabs and the notification bell", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.locator("a.nav__item", { hasText: "Dashboard" }).click();
+  await expect(page).toHaveURL(/\/admin\/dashboard\.html$/);
+  await expect(page.getByRole("heading", { name: "Fleet installation overview" })).toBeVisible();
+  await expect(page.locator('[data-tile="assets"]')).toBeVisible();
+  await expect(page.locator("[data-stock] .stock-row")).toHaveCount(5);
+  await page.locator("[data-dept]").selectOption({ index: 1 });
+  await expect(page.locator("[data-depts]")).toContainText("Choose “All departments / projects”");
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.locator("[data-bell]").click();
+  await expect(page.locator("#bell-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.locator("a.nav__item", { hasText: "Duplicate Drivers" }).click();
+  await expect(page).toHaveURL(/\/admin\/drivers\.html$/);
+  await expect(page.getByRole("heading", { name: "Duplicate Drivers", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /No Driver/ }).click();
+  await expect(page.locator('[data-panel="nodriver"]')).toBeVisible();
+  await expect(page.locator('[data-panel="duplicates"]')).toBeHidden();
+  expect(problems).toEqual([]);
+});
 test("a department / project can be added", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);

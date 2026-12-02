@@ -308,7 +308,8 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
   return get(id);
 }
 
-async function unassignDriver(principal, id, requestId) {
+/** End the current driver assignment. endReason "duplicate_cancelled" when done from Duplicate Drivers (CR-11). */
+async function unassignDriver(principal, id, requestId, { endReason = "unassigned", note = "" } = {}) {
   await db.withTransaction(async (c) => {
     const asset = await lockAsset(c, id);
     const cur = await c.query(
@@ -316,10 +317,10 @@ async function unassignDriver(principal, id, requestId) {
       [id]
     );
     if (!cur.rows[0]) return;
-    await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'unassigned' WHERE id = $1", [cur.rows[0].id, principal.userId]);
+    await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = $3 WHERE id = $1", [cur.rows[0].id, principal.userId, endReason]);
     await audit.record(c, { actor: audit.actorOf(principal), action: "asset.driver_unassigned", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { driver: `${cur.rows[0].badge} ${cur.rows[0].full_name}` }, after: { driver: null }, requestId });
     const prev = `${cur.rows[0].full_name} (${cur.rows[0].badge})`;
-    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → No driver`, before: [["Driver", prev]], after: [["Driver", "No driver"]], actor: { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` } });
+    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → No driver${note}`, before: [["Driver", prev]], after: [["Driver", "No driver"]], actor: { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` } });
   });
   return get(id);
 }

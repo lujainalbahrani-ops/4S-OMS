@@ -3,6 +3,7 @@
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const notifications = require("./notifications.service");
 const fms = require("./fms.service");
 const tx = require("./transactions.service");
 
@@ -52,6 +53,10 @@ async function returnTask(principal, fmsTaskId, { reason }, requestId) {
     await audit.record(c, {
       actor: audit.actorOf(principal), action: "operation.returned", entityType: "transaction", entityId: t.id, entityLabel: t.reference,
       reason: why, after: { fmsTask: f.reference, asset: f.asset_no, returnId: rows[0].id }, requestId,
+    });
+    await notifications.create(c, {
+      type: "operation.returned", permission: "operations.approve", link: "/admin/approvals.html?tab=returned", entityType: "transaction", entityId: t.id,
+      title: `Returned to approval: ${t.reference} · ${f.asset_no}`, body: `${audit.actorOf(principal).label}: “${why}”`,
     });
   });
   return fms.get(fmsTaskId);

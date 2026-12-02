@@ -41,7 +41,7 @@
       visible.forEach(function (item) {
         var link;
         if (item.available) {
-          link = el("a", { className: "nav__item", href: item.href }, [ui.icon(item.icon), el("span", { className: "nav__label", text: item.label })]);
+          link = el("a", { className: "nav__item", href: item.href, "data-nav-id": item.id }, [ui.icon(item.icon), el("span", { className: "nav__label", text: item.label })]);
           if (item.id === currentId) link.setAttribute("aria-current", "page");
         } else {
           link = el("span", { className: "nav__item", "aria-disabled": "true", title: "Planned for Sprint " + item.sprint }, [
@@ -175,6 +175,70 @@
     }
   }
 
+  // ---- Notification bell (top bar) and sidebar counts (Sprint 6).
+  function renderBell() {
+    var host = document.querySelector("[data-user]");
+    if (!host || document.querySelector("[data-bell]")) return;
+    var count = el("span", { className: "bell__count", hidden: true });
+    var button = el("button", { type: "button", className: "btn btn--ghost btn--icon bell__button", "aria-label": "Notifications", "aria-haspopup": "true", "aria-expanded": "false", "aria-controls": "bell-panel", "data-bell": "" }, [ui.icon("bell"), count]);
+    var list = el("div", { className: "bell__list" });
+    var markAll = el("button", { type: "button", className: "btn btn--ghost btn--small", text: "Mark all as read" });
+    var panel = el("div", { className: "bell__panel", id: "bell-panel", hidden: true }, [el("div", { className: "bell__head" }, [el("strong", { text: "Notifications" }), markAll]), list]);
+    host.parentNode.insertBefore(el("div", { className: "bell" }, [button, panel]), host);
+
+    function show(data) {
+      count.hidden = !data.unread;
+      count.textContent = data.unread > 99 ? "99+" : String(data.unread);
+      button.setAttribute("aria-label", data.unread ? "Notifications, " + data.unread + " unread" : "Notifications");
+      markAll.hidden = !data.unread;
+      ui.clear(list);
+      if (!data.items.length) list.appendChild(el("p", { className: "bell__empty", text: "No notifications." }));
+      data.items.forEach(function (n) {
+        var item = el(n.link ? "a" : "div", { className: "bell__item" + (n.read ? "" : " bell__item--unread"), href: n.link || null, "data-notification": n.type }, [
+          el("span", { className: "bell__title", text: n.title }),
+          n.body ? el("span", { className: "bell__body", text: n.body }) : null,
+          el("span", { className: "bell__time", text: ui.relativeTime(n.createdAt) }),
+        ]);
+        item.addEventListener("click", function (e) {
+          if (n.read) return;
+          e.preventDefault();
+          global.ItsApi.post("/api/admin/notifications/read", { id: n.id }).catch(function () {}).then(function () {
+            if (n.link) global.location.href = n.link;
+            else load();
+          });
+        });
+        list.appendChild(item);
+      });
+    }
+    function load() { global.ItsApi.get("/api/admin/notifications").then(show).catch(function () {}); }
+    function setOpen(open) {
+      panel.hidden = !open;
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) load();
+    }
+    button.addEventListener("click", function (e) { e.stopPropagation(); setOpen(panel.hidden); });
+    markAll.addEventListener("click", function (e) {
+      e.stopPropagation();
+      global.ItsApi.post("/api/admin/notifications/read", {}).then(show).catch(function () {});
+    });
+    document.addEventListener("click", function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== button) setOpen(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
+    load();
+    setInterval(load, 120000);
+  }
+
+  function loadNavCounts() {
+    global.ItsApi.get("/api/admin/dashboard/counts").then(function (counts) {
+      Object.keys(counts).forEach(function (id) {
+        var link = document.querySelector('[data-nav-id="' + id + '"]');
+        if (!link) return;
+        var old = link.querySelector(".nav__count");
+        if (old) old.remove();
+        if (counts[id]) link.appendChild(el("span", { className: "nav__count", text: counts[id] > 999 ? "999+" : String(counts[id]) }));
+      });
+    }).catch(function () {});
+  }
+
   async function init() {
     var shell = document.querySelector(".shell");
     var nav = document.querySelector("[data-nav]");
@@ -201,6 +265,9 @@
     renderNav(nav, page, principal);
     renderBreadcrumb(page);
     renderUserMenu(principal);
+    renderBell();
+    loadNavCounts();
+    global.ItsRefreshNavCounts = loadNavCounts;
 
     var needed = document.body.getAttribute("data-permission");
     if (needed && principal.permissions.indexOf(needed) === -1) {

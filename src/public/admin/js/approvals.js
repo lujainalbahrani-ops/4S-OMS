@@ -393,7 +393,10 @@
     if (!state.selected && data.items.length) select(data.items[0].id);
     if (!data.items.length) ui.clear(document.querySelector("[data-detail]")).appendChild(el("div", { className: "card__body" }, [el("p", { className: "muted", text: "Nothing to show." })]));
   }
-  function reload() { load().catch(function (err) { ui.toast(ui.errorText(err), "danger"); }); }
+  function reload() {
+    load().catch(function (err) { ui.toast(ui.errorText(err), "danger"); });
+    if (global.ItsRefreshNavCounts) global.ItsRefreshNavCounts();
+  }
 
   function selectTab(status) {
     document.querySelectorAll("[data-status]").forEach(function (x) { x.setAttribute("aria-selected", String(x.getAttribute("data-status") === status)); });

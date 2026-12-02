@@ -11,7 +11,7 @@
       heading: "Overview",
       items: [
         { id: "home", label: "Home", icon: "house", href: "/admin/", available: true },
-        { id: "dashboard", label: "Dashboard", icon: "layout-dashboard", permission: "dashboard.view", sprint: 6, desc: "Fleet-wide figures, warnings and charts per department." },
+        { id: "dashboard", label: "Dashboard", icon: "layout-dashboard", href: "/admin/dashboard.html", permission: "dashboard.view", available: true, desc: "Fleet-wide figures, warnings and charts per department." },
       ],
     },
     {
@@ -19,6 +19,7 @@
       items: [
         { id: "approvals", label: "Approvals", icon: "clipboard-check", href: "/admin/approvals.html", permission: "operations.approve", available: true, desc: "Review technician submissions and apply them." },
         { id: "fms", label: "FMS Updates", icon: "refresh-cw", href: "/admin/fms.html", permission: "fms.confirm", available: true, desc: "Changes to enter in the FMS, confirmed with your name." },
+        { id: "drivers", label: "Duplicate Drivers", icon: "users", href: "/admin/drivers.html", permission: "assets.view", available: true, desc: "Drivers on more than one asset, and GPS assets with no driver." },
         { id: "operations", label: "Operations", icon: "history", href: "/admin/operations.html", permission: "operations.view", available: true, desc: "Every operation, with technician reports." },
       ],
     },
@@ -28,6 +29,7 @@
         { id: "assets", label: "Assets", icon: "truck", href: "/admin/assets.html", permission: "assets.view", available: true, desc: "BQ FLEET assets, departments, drivers and document expiry." },
         { id: "devices", label: "Devices", icon: "cpu", href: "/admin/devices.html", permission: "inventory.view", available: true, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
         { id: "sims", label: "SIM Cards", icon: "card-sim", href: "/admin/sims.html", permission: "inventory.view", available: true, desc: "GPS and Dashcam SIM inventory and status." },
+        { id: "offline", label: "Offline GPS", icon: "satellite-dish", permission: "inventory.view", sprint: 6, desc: "Offline GPS devices and how they were fixed." },
       ],
     },
     {

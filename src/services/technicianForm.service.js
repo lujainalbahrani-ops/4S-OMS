@@ -3,6 +3,7 @@
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const notifications = require("./notifications.service");
 
 /**
  * The technician form (Sprint 3; mockup "Technician App", CR-1 / CR-2).
@@ -350,6 +351,11 @@ async function submit(link, fields, files, requestId) {
     await audit.record(c, {
       actor: { userId: null, label: `Technician ${v.tech.display_name}` }, action: "transaction.submitted", entityType: "transaction", entityId: txId,
       entityLabel: reference, after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, reserved: v.reserve.length }, requestId,
+    });
+    await notifications.create(c, {
+      type: "operation.submitted", permission: "operations.approve", link: `/admin/approvals.html?tx=${txId}`, entityType: "transaction", entityId: txId,
+      title: `New operation to review: ${OP_LABEL[v.op]} · ${CAT_LABEL[v.cat]} · ${assetLabel}`,
+      body: `${reference} submitted by ${v.tech.display_name}.`,
     });
     return {
       reference,
