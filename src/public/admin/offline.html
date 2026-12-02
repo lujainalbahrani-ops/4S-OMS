@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Offline GPS · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="offline" data-permission="inventory.view">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 6</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>Offline GPS</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header page-header--actions">
+            <div>
+              <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-satellite-dish"></use></svg>Fleet &amp; Inventory</div>
+              <h1>Offline GPS devices</h1>
+              <p>Import the offline report, then record how each unit was fixed. Fixed units move to Completed. A log of offline progress, not linked to technician operations.</p>
+            </div>
+            <div class="page-header__buttons">
+              <a class="btn btn--secondary" href="/admin/templates/offline-gps-import-template.xlsx" download="OFFLINE GPS IMPORT TEMPLATE.xlsx" data-template hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-download"></use></svg>Template</a>
+              <a class="btn btn--secondary" href="/api/admin/offline/export" data-export><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-download"></use></svg>Export</a>
+              <button type="button" class="btn btn--primary" data-import hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg>Import offline list</button>
+            </div>
+          </div>
+          <div class="stats" data-stats></div>
+          <div class="tabs" role="tablist" aria-label="View">
+            <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-tab="offline"><span>Offline</span><span class="tabs__count" data-count-offline></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="completed"><span>Completed</span><span class="tabs__count" data-count-completed></span></button>
+          </div>
+          <section class="card">
+            <div class="toolbar">
+              <div class="input-wrap toolbar__search toolbar__search--wide"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Asset, IMEI, ICCID or SIM No" data-search aria-label="Search offline devices" /></div>
+              <select class="input" data-dept aria-label="Department / project"><option value="">All departments / projects</option></select>
+              <select class="input" data-simtype aria-label="SIM type"><option value="">All SIM types</option><option value="public">Public</option><option value="m2mlight">M2MLight</option></select>
+              <span class="muted toolbar__count" data-count></span>
+            </div>
+            <div class="table-wrap"><table class="table table--compact"><thead data-head></thead><tbody data-body><tr><td class="table__empty">Loading…</td></tr></tbody></table></div>
+            <p class="field__hint ops-hint" data-last-import></p>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/shared/js/import-dialog.js"></script>
+    <script src="/admin/js/offline.js"></script>
+  </body>
+</html>

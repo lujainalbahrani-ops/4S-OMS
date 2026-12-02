@@ -95,8 +95,8 @@ describe("Sprint 6 - dashboard, notifications and duplicate drivers", { skip: !h
     assert.deepEqual([after1.unread, after1.items[0].read], [0, true]);
     await admin.post("/api/admin/notifications/read").send({ id: "nope" }).expect(404);
     const counts = (await admin.get("/api/admin/dashboard/counts").expect(200)).body.data;
-    assert.deepEqual(counts, { approvals: 1, fms: 0, drivers: 1 });
-    assert.deepEqual((await operator.get("/api/admin/dashboard/counts").expect(200)).body.data, { fms: 0, drivers: 1 });
+    assert.deepEqual(counts, { approvals: 1, fms: 0, drivers: 1, offline: 0 });
+    assert.deepEqual((await operator.get("/api/admin/dashboard/counts").expect(200)).body.data, { fms: 0, drivers: 1, offline: 0 });
   });
 
   test("dashboard: installed figures follow the department filter; stock and Public SIMs do not", async () => {

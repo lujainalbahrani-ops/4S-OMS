@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>AI Lookup · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="lookup" data-permission="lookup.run">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 6</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>AI Lookup</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header">
+            <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg>Tools</div>
+            <h1>AI Lookup</h1>
+            <p>Import a simple Excel file, compare it with the system and confirm the differences. Only assets that are in both the file and the Assets module are compared. Every confirmed change creates an FMS update.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Lookup">
+            <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-kind="department"><span>Department Lookup</span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-kind="driver"><span>Driver Lookup</span></button>
+          </div>
+          <section class="card">
+            <div class="toolbar">
+              <button type="button" class="btn btn--primary" data-import><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg><span data-import-label>Import file</span></button>
+              <a class="btn btn--secondary" data-template><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-download"></use></svg>Template</a>
+              <label class="field__label" for="lookup-run">Showing</label>
+              <select class="input" id="lookup-run" data-run></select>
+              <span class="muted toolbar__count" data-run-note></span>
+            </div>
+            <div class="card__body" data-run-body><p class="muted">Loading…</p></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/lookup.js"></script>
+  </body>
+</html>

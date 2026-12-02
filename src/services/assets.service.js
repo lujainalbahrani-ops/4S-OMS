@@ -213,7 +213,10 @@ async function lockAsset(c, id) {
   return rows[0];
 }
 
-async function setDepartment(principal, id, { departmentId }, requestId) {
+/** opts.source: "manual" (asset profile) or "ai_lookup" (AI Lookup, CR-13). */
+async function setDepartment(principal, id, { departmentId }, requestId, opts = {}) {
+  const source = opts.source === "ai_lookup" ? "ai_lookup" : "manual";
+  const how = source === "ai_lookup" ? " (AI Lookup)" : "";
   return db.withTransaction(async (c) => {
     const asset = await lockAsset(c, id);
     if ((asset.department_id || null) === (departmentId || null)) return null;
@@ -226,19 +229,19 @@ async function setDepartment(principal, id, { departmentId }, requestId) {
     }
     await c.query("UPDATE asset_department_history SET valid_to = now() WHERE asset_id = $1 AND valid_to IS NULL", [id]);
     if (dept) {
-      await c.query("INSERT INTO asset_department_history (asset_id, department_id, assigned_by_user_id, source) VALUES ($1, $2, $3, 'manual')", [id, dept.id, principal.userId]);
+      await c.query("INSERT INTO asset_department_history (asset_id, department_id, assigned_by_user_id, source) VALUES ($1, $2, $3, $4)", [id, dept.id, principal.userId, source]);
     }
     await c.query(
       "UPDATE assets SET department_id = $2, department_assigned_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE now() END, department_assigned_by_user_id = $3, updated_at = now() WHERE id = $1",
       [id, dept ? dept.id : null, dept ? principal.userId : null]
     );
-    await audit.record(c, { actor: audit.actorOf(principal), action: "asset.department_changed", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { department: asset.department_name || null }, after: { department: dept ? dept.name : null }, requestId });
+    await audit.record(c, { actor: audit.actorOf(principal), action: "asset.department_changed", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { department: asset.department_name || null }, after: { department: dept ? dept.name : null, source }, requestId });
     // FMS Updates: department / project changes must also be entered in the FMS (Sprint 4).
     const actor = audit.actorOf(principal);
     await fms.createTask(c, {
       type: "dept", assetId: id, what: `${asset.department_name || "No department"} → ${dept ? dept.name : "No department"}`,
       before: [["Department / project", asset.department_name || "None"]], after: [["Department / project", dept ? dept.name : "None"]],
-      actor: { userId: principal.userId, label: `Changed by ${actor.label}` },
+      actor: { userId: principal.userId, label: `Changed by ${actor.label}${how}` },
     });
     return null;
   }).then(() => get(id));
@@ -249,7 +252,10 @@ async function setDepartment(principal, id, { departmentId }, requestId) {
  * other assets the caller must decide (CR-11): cancelOthers true ends those
  * assignments, false keeps them (the employee then drives several assets).
  */
-async function assignDriver(principal, id, { employeeId, cancelOthers }, requestId) {
+/** opts.source: "manual" (asset profile) or "ai_lookup" (AI Lookup, CR-13). */
+async function assignDriver(principal, id, { employeeId, cancelOthers }, requestId, opts = {}) {
+  const source = opts.source === "ai_lookup" ? "ai_lookup" : "manual";
+  const how = source === "ai_lookup" ? " (AI Lookup)" : "";
   const result = await db.withTransaction(async (c) => {
     const asset = await lockAsset(c, id);
     const emp = await c.query("SELECT id, badge, full_name, is_active FROM employees WHERE id = $1", [employeeId]);
@@ -281,9 +287,9 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
     if (current.rows[0]) {
       await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = 'replaced' WHERE id = $1", [current.rows[0].id, principal.userId]);
     }
-    await c.query("INSERT INTO driver_assignments (asset_id, employee_id, assigned_by_user_id, source) VALUES ($1, $2, $3, 'manual')", [id, e.id, principal.userId]);
+    await c.query("INSERT INTO driver_assignments (asset_id, employee_id, assigned_by_user_id, source) VALUES ($1, $2, $3, $4)", [id, e.id, principal.userId, source]);
     // FMS Updates: the driver change, and the assets the driver was moved away from.
-    const by = { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` };
+    const by = { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}${how}` };
     const prev = current.rows[0] ? `${current.rows[0].full_name} (${current.rows[0].badge})` : "No driver";
     await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → ${e.full_name} (${e.badge})`, before: [["Driver", prev]], after: [["Driver", `${e.full_name} (${e.badge})`]], actor: by });
     if (others.rows.length && cancelOthers) {
@@ -299,7 +305,7 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
       entityId: id,
       entityLabel: asset.asset_no,
       before: { driver: current.rows[0] ? `${current.rows[0].badge} ${current.rows[0].full_name}` : null },
-      after: { driver: `${e.badge} ${e.full_name}`, cancelledOnAssets: cancelOthers ? others.rows.map((o) => o.asset_no) : [] },
+      after: { driver: `${e.badge} ${e.full_name}`, cancelledOnAssets: cancelOthers ? others.rows.map((o) => o.asset_no) : [], source },
       requestId,
     });
     return { unchanged: false };

@@ -5,7 +5,7 @@ Sprint 6 = **Dashboard, reports, Offline GPS, Lookup** (Data Model v0.3 §9).
 | Part | Status |
 |---|---|
 | **1. Dashboard (CR-12), notification bell, Duplicate Drivers · No Driver (CR-11)** (migration `015_notifications.sql`) | ✅ Built and tested 3 Dec 2026 (local) |
-| 2. Offline GPS devices (CR-14) and the Department / Driver Lookup (CR-13) | Next |
+| **2. Offline GPS devices (CR-14) and AI Lookup (CR-13)** (migrations `016_offline_lookup.sql`, `017_lookup_role.sql`) | ✅ Built and tested 3 Dec 2026 (local) |
 
 The Operations report (CR-15) was built in Sprint 4 part 2.
 
@@ -74,3 +74,58 @@ The Operations report (CR-15) was built in Sprint 4 part 2.
 | `npm test` | ✅ **155 passed, 0 failed**, 1 skipped by design. 3 new tests: notifications (approvers only, per-user read, sidebar counts); dashboard (department filter, company-wide stock, ranking after approval); Duplicate Drivers (cancel with FMS update, refused when no longer duplicate, No Driver with last driver and filters) |
 | `npm run test:e2e` (Edge) | ✅ **13 passed** (Dashboard, bell, Duplicate Drivers added) |
 | Browser (fictional data) | Dashboard tiles, charts, stock, Public SIMs, ranking; bell with consumption notifications; Duplicate Drivers → Inspect → Cancel assignment → resolved |
+
+# Part 2
+
+## Offline GPS devices (CR-14, decisions 1 Dec 2026)
+
+Fleet & Inventory → **Offline GPS** (with a count). It is a log of offline progress, not linked to technician operations.
+- **Viewing and Export:** `inventory.view`.
+- **Import and Update status:** `inventory.manage` (System Administrator until the user types are defined).
+
+**Import the offline list:**
+- **Template:** OFFLINE GPS IMPORT TEMPLATE, with the agreed columns: Asset No. · Project / Department · GPS IMEI · SIM ICCID · SIM No · SIM Type (Public / M2MLight) · Configuration Status (Configured / Pending) · Last Communication Date (DD/MM/YYYY, a time after the date accepted).
+- **Offline since:** the Last Communication Date. It drives the ageing: more than 7 days amber, more than 14 days red.
+- **Re-import:** a device already offline is **refreshed** ("still offline"), not rejected. A device in Completed that comes back is marked **Offline again**.
+- **Comparison with the system:** **Unknown asset**, or **Differs from system** with the GPS / SIM recorded in the system. Flagged rows are still imported.
+- **Department names:** the known other spellings are accepted (e.g. "MGS Riyadh" → MGS Project).
+- **Rejected rows:** no Asset No., an asset listed twice, a bad IMEI / ICCID / SIM No, an unknown SIM Type or configuration, a bad or future date.
+- **Probably back online:** after the import, devices offline but **missing from the new report** are offered with tick boxes; Public-SIM devices are left unticked. The ticked ones close as Back online · *Not in latest report*.
+
+**Update status** (per device):
+- **Back Online:**
+  - date;
+  - fixing operation: GPS replaced · SIM replaced · Configuration done · Maintenance. A Public-SIM device allows only *SIM replaced*;
+  - required **proof picture**, stored privately and shown as a thumbnail in Completed.
+- **GPS removed:** date and optional notes, no picture.
+
+**Cards:** Offline devices · more than 7 days · more than 14 days · with Public SIMs · with M2MLight SIMs · Completed (back online / GPS removed).
+
+**Tabs:** **Offline** and **Completed**, with search, department and SIM-type filters, and **Export** of the current tab (Excel).
+
+**Dashboard:**
+- An **Offline GPS devices** tile.
+- A chart **Offline GPS devices by department / project**: bars split more than 14 / 8–14 / 7 days or less. It follows the department filter, and a bar opens the section filtered.
+
+## AI Lookup (CR-13, decisions 30 Nov 2026)
+
+Tools → **AI Lookup**, with tabs **Department Lookup** and **Driver Lookup**.
+- **Permission:** new permission `lookup.run`, System Administrator by default. Operators don't see it and only see the resulting FMS updates; it can be granted later in Users & Roles.
+- **Files:** Asset No. · Department, or Asset No. · Driver Badge (templates on the page).
+- **What is compared:** only assets in **both** the file and the Assets module. The rest are counted ("only in the file", "already matching"), and empty Driver Badge rows are skipped.
+- **Problems** (listed, not applied): department not in the list or inactive, badge not in the employee list or inactive, asset listed twice in the file.
+- **Differences** (Asset No. · in the system · in the file) are confirmed **one by one** or with **Confirm all**:
+  - Each one changes the asset exactly like the asset profile does: history with the source *AI Lookup*, audit log, and an FMS Updates task "Changed by … (AI Lookup)".
+  - **Driver already on another asset:**
+    - **Confirming one** asks "This driver is assigned to asset …. Do you want to cancel the existing assignment?", with **Cancel … assignment** or **Keep both**.
+    - **Confirm all** keeps both and says "This change created duplicate drivers, please review the Duplicate Drivers tab".
+- **History:** every import is kept (file, user, date, counts). Unconfirmed differences stay listed for that import.
+
+## Tests, part 2 (3 Dec 2026)
+
+| Check | Result |
+|---|---|
+| `npm run lint` | ✅ clean |
+| `npm test` | ✅ **158 passed, 0 failed**, 1 skipped by design. 3 new tests: offline report (comparison, Public SIM rule, proof picture, GPS removed, re-import Offline again, probably back online, export, dashboard figures); Department Lookup (problems, confirm one / all, history source, FMS updates); Driver Lookup (skipped empty badge, unknown badge, cancel / keep both question, Confirm all duplicates message) |
+| `npm run test:e2e` (Edge) | ✅ **14 passed** (Offline GPS and AI Lookup added) |
+| Browser (fictional data) | Offline GPS cards, flags (Differs from system, Unknown asset, department alias), Update status dialog; AI Lookup with a department file (difference, problem, counts) |

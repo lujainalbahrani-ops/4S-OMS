@@ -17,7 +17,68 @@ const OUT_DIR = path.join(__dirname, "..", "src", "public", "admin", "templates"
 const MTIME = new Date("2026-12-02T00:00:00Z");
 
 const TEMPLATES = {
-  "sim-import-template.xlsx": [
+  "offline-gps-import-template.xlsx": [
+    {
+      name: "Offline GPS",
+      columns: [
+        { header: "Asset No.", width: 14, kind: "text" },
+        { header: "Project / Department", width: 24 },
+        { header: "GPS IMEI", width: 20, kind: "text" },
+        { header: "SIM ICCID", width: 24, kind: "text" },
+        { header: "SIM No", width: 18, kind: "text" },
+        { header: "SIM Type", width: 12, list: ["Public", "M2MLight"] },
+        { header: "Configuration Status", width: 20, list: ["Configured", "Pending"] },
+        { header: "Last Communication Date", width: 24, kind: "date" },
+      ],
+    },
+    {
+      name: "How to fill",
+      notes: [
+        "Offline GPS report: one row per offline GPS device. Keep the header row as it is; the columns may be in any order.",
+        "Asset No. is required. Each asset once per file.",
+        "GPS IMEI: 15 digits; SIM ICCID: 18 to 20 digits; SIM No: the SIM number. They are formatted as Text so no digits are lost.",
+        "SIM Type: Public or M2MLight. Configuration Status: Configured or Pending.",
+        "Last Communication Date (DD/MM/YYYY, a time after the date is accepted) is the Offline since date; it drives the 7 / 14-day ageing.",
+        "A device already offline is refreshed, not rejected. A device that was closed and comes back is marked Offline again.",
+        "Each row is compared with the system: an unknown asset or a different GPS / SIM is flagged, and the row is still imported.",
+        "Devices offline but missing from the new report are offered as probably back online.",
+      ],
+    },
+  ],
+  "department-lookup-template.xlsx": [
+    {
+      name: "Department Lookup",
+      columns: [
+        { header: "Asset No.", width: 16, kind: "text" },
+        { header: "Department", width: 30 },
+      ],
+    },
+    {
+      name: "How to fill",
+      notes: [
+        "Department Lookup: one row per asset with its department / project as it should be.",
+        "Only assets that are in both the file and the Assets module are compared. Each difference is shown for you to confirm.",
+        "The department must be in the Department / Project list (other spellings known to the system are accepted).",
+      ],
+    },
+  ],
+  "driver-lookup-template.xlsx": [
+    {
+      name: "Driver Lookup",
+      columns: [
+        { header: "Asset No.", width: 16, kind: "text" },
+        { header: "Driver Badge", width: 16, kind: "text" },
+      ],
+    },
+    {
+      name: "How to fill",
+      notes: [
+        "Driver Lookup: one row per asset with the badge of its driver as it should be.",
+        "Only assets that are in both the file and the Assets module are compared. Rows with an empty badge are skipped.",
+        "The badge must be in the employee list (BQ EMP) and the employee active.",
+      ],
+    },
+  ],  "sim-import-template.xlsx": [
     {
       name: "ALL SIMS",
       columns: [

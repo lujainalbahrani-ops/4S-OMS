@@ -55,6 +55,8 @@ const PERMISSIONS = Object.freeze({
   FMS_CONFIRM: "fms.confirm",
   // Send an approved operation back to the approver (CR-5); only the approver can reverse it.
   OPERATIONS_RETURN: "operations.return",
+  // AI Lookup (CR-13): System Administrator by default (decision 30 Nov 2026); can be granted later.
+  LOOKUP_RUN: "lookup.run",
   REPORTS_VIEW: "reports.view",
   AUDIT_VIEW: "audit.view",
   INTEGRATIONS_MANAGE: "integrations.manage",

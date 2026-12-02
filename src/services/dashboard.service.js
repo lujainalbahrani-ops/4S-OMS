@@ -3,6 +3,7 @@
 const db = require("../config/db");
 const consumption = require("./consumption.service");
 const cancellation = require("./cancellation.service");
+const offline = require("./offline.service");
 
 /**
  * Dashboard (CR-12, confirmed 30 Nov 2026). One summary for an optional
@@ -86,6 +87,10 @@ async function summary({ departmentId = null, period = "month" } = {}) {
     };
   }
 
+  // ---- offline GPS devices per department / project (CR-14 O8), split by age
+  const offlineByDept = await offline.perDepartment(dep);
+  const offlineTotals = offlineByDept.reduce((t, x) => ({ total: t.total + x.total, over14: t.over14 + x.over14, d8to14: t.d8to14 + x.d8to14, upto7: t.upto7 + x.upto7 }), { total: 0, over14: 0, d8to14: 0, upto7: 0 });
+
   // ---- asset types (BQ FLEET model, or the type a technician typed) and departments
   const typeRows = (await db.query(
     `SELECT coalesce(nullif(btrim(a.description), ''), nullif(btrim(a.added_asset_type), ''), 'Not in BQ FLEET') AS type,
@@ -140,7 +145,8 @@ async function summary({ departmentId = null, period = "month" } = {}) {
     period: p,
     installed: { assets: installed.assets, gps: installed.gps, dashcam: installed.dashcam, aiCameras: installed.ai_cameras, weightSensors: installed.weight_sensors, pwas: installed.pwas },
     pending: { approvals: pending.approvals, returned: pending.returned, fmsWaiting: pending.fms_waiting, fmsOldest: pending.fms_oldest, duplicateDrivers: pending.duplicate_drivers },
-    attention: { configuration: { gps: config.gps, dashcam: config.dashcam, installedOnly: Boolean(dep) }, withoutDriver: noDriver.n, usage },
+    attention: { configuration: { gps: config.gps, dashcam: config.dashcam, installedOnly: Boolean(dep) }, withoutDriver: noDriver.n, usage, offline: offlineTotals },
+    offlineByDept,
     types,
     departments,
     stock: { threshold, items: stock },
@@ -170,6 +176,7 @@ async function navCounts(principal) {
   if (can("assets.view")) {
     out.drivers = (await db.query("SELECT count(*)::int AS n FROM (SELECT employee_id FROM driver_assignments WHERE ended_at IS NULL GROUP BY employee_id HAVING count(*) > 1) x")).rows[0].n;
   }
+  if (can("inventory.view")) out.offline = await offline.openCount();
   return out;
 }
 

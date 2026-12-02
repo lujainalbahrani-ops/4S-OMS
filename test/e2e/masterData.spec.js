@@ -196,6 +196,29 @@ test("Sprint 6: Dashboard with the department filter, Duplicate Drivers tabs and
   await expect(page.locator('[data-panel="duplicates"]')).toBeHidden();
   expect(problems).toEqual([]);
 });
+test("Sprint 6 part 2: Offline GPS (tabs, import dialog) and AI Lookup (Department / Driver tabs)", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.locator("a.nav__item", { hasText: "Offline GPS" }).click();
+  await expect(page).toHaveURL(/\/admin\/offline\.html$/);
+  await expect(page.getByRole("heading", { name: "Offline GPS devices" })).toBeVisible();
+  await expect(page.locator("[data-stats] .stat")).toHaveCount(6);
+  await page.getByRole("tab", { name: /Completed/ }).click();
+  await expect(page.locator("[data-head]")).toContainText("Fixing operation");
+  await page.getByRole("button", { name: "Import offline list" }).click();
+  await expect(page.getByRole("heading", { name: "Import the offline list" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect((await page.request.get("/admin/templates/offline-gps-import-template.xlsx")).ok()).toBe(true);
+
+  await page.locator("a.nav__item", { hasText: "AI Lookup" }).click();
+  await expect(page).toHaveURL(/\/admin\/lookup\.html$/);
+  await expect(page.getByRole("heading", { name: "AI Lookup" })).toBeVisible();
+  await expect(page.locator("[data-import]")).toContainText("Import department file");
+  await page.getByRole("tab", { name: "Driver Lookup" }).click();
+  await expect(page.locator("[data-import]")).toContainText("Import driver file");
+  await expect(page.locator("[data-template]")).toHaveAttribute("href", "/admin/templates/driver-lookup-template.xlsx");
+  expect(problems).toEqual([]);
+});
 test("a department / project can be added", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);

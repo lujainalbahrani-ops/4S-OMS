@@ -1,0 +1,184 @@
+"use strict";
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { hasTestDatabase, NO_DB_REASON, makeConfig } = require("../helpers/testEnv");
+const { test, describe, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const request = require("supertest");
+const { setupIsolatedDb } = require("../helpers/isolatedDb");
+const { buildXlsx } = require("../helpers/xlsx");
+const { createApp } = require("../../src/app");
+const { createSessionMiddleware } = require("../../src/config/session");
+const { ROLES } = require("../../src/auth/permissions");
+const { imeiCheckOk } = require("../../src/services/deviceImport.service");
+
+/** Sprint 6 part 2: Offline GPS devices (CR-14) and AI Lookup (CR-13). Fictional data only. */
+const PW = "Test-pass-" + Math.random().toString(36).slice(2, 12) + "!";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const OFF_HEAD = ["Asset No.", "Project / Department", "GPS IMEI", "SIM ICCID", "SIM No", "SIM Type", "Configuration Status", "Last Communication Date"];
+const imei = (n) => {
+  const b = "35300000" + String(n).padStart(6, "0");
+  for (let d = 0; d <= 9; d++) if (imeiCheckOk(b + d)) return b + d;
+  throw new Error("no check digit");
+};
+// Days counted from today in Riyadh, as the app does.
+const ddmmyyyy = (daysAgo) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const d = new Date(Date.parse(`${today}T00:00:00Z`) - daysAgo * 86400000);
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
+};
+
+describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase && NO_DB_REASON }, () => {
+  let env;
+  let app;
+  let admin;
+  let operator;
+  let uploads;
+  const ids = {};
+  const q = async (sql, p) => (await env.pool.query(sql, p)).rows;
+  const one = async (sql, p) => (await q(sql, p))[0];
+  const upload = (agent, url, file, name) => agent.post(url).set("Content-Type", "application/octet-stream").set("X-File-Name", encodeURIComponent(name)).send(file);
+
+  async function signIn(email) {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ email, password: PW }).expect(200);
+    return agent;
+  }
+
+  before(async () => {
+    env = await setupIsolatedDb();
+    uploads = fs.mkdtempSync(path.join(os.tmpdir(), "its-off-"));
+    const config = makeConfig({ LOGIN_RATE_LIMIT_MAX: "1000", UPLOADS_ROOT: uploads });
+    app = createApp(config, { sessionMiddleware: createSessionMiddleware(config) });
+    await env.createUser({ email: "admin@test.local", displayName: "Test Admin", password: PW, roles: [ROLES.SYSTEM_ADMINISTRATOR] });
+    await env.createUser({ email: "operator@test.local", displayName: "Test Operator", password: PW, roles: [ROLES.OPERATOR] });
+    admin = await signIn("admin@test.local");
+    operator = await signIn("operator@test.local");
+    const depts = await q("SELECT id, name FROM departments ORDER BY sort_order");
+    ids.depA = depts[0];
+    ids.depB = depts[1];
+    ids.jafurah = depts.find((d) => d.name === "Jafurah Project");
+    for (const [k, no] of [["a1", "905-01-001"], ["a2", "905-01-002"], ["a3", "905-01-003"], ["a4", "905-01-004"]]) {
+      ids[k] = (await one("INSERT INTO assets (asset_no, department_id) VALUES ($1, $2) RETURNING id", [no, ids.depA.id])).id;
+    }
+    // a1–a3 have a GPS (Assets module); a4 has none.
+    for (const [k, n] of [["a1", 1], ["a2", 2], ["a3", 3]]) {
+      const d = (await one("INSERT INTO devices (device_type, imei, configuration_status, inventory_status) VALUES ('gps', $1, 'configured', 'installed') RETURNING id", [imei(n)])).id;
+      const s = (await one("INSERT INTO sim_cards (iccid, sim_category, profile, status) VALUES ($1, 'gps', 'm2mlight', 'available') RETURNING id", ["89966011000000000" + n])).id;
+      await q("INSERT INTO installations (asset_id, device_type, device_id, sim_card_id, source) VALUES ($1, 'gps', $2, $3, 'import')", [ids[k], d, s]);
+    }
+    const emp = async (b, n) => (await one("INSERT INTO employees (badge, full_name, is_active, source_present) VALUES ($1, $2, true, true) RETURNING id", [b, n])).id;
+    ids.e1 = await emp("90071", "Test Driver Seventy-One");
+    ids.e2 = await emp("90072", "Test Driver Seventy-Two");
+    await q("INSERT INTO driver_assignments (asset_id, employee_id, source) VALUES ($1, $2, 'import')", [ids.a1, ids.e1]);
+  });
+  after(async () => {
+    if (env) await env.teardown();
+    if (uploads) fs.rmSync(uploads, { recursive: true, force: true });
+  });
+
+  test("offline report: import with comparison, status updates with the Public SIM rule and proof, re-import", async () => {
+    const r1 = buildXlsx([
+      OFF_HEAD,
+      ["905-01-001", "Jafurah", imei(1), "899660110000000001", "966830000000001", "Public", "Configured", `${ddmmyyyy(20)} 08:15`],
+      ["905-01-002", "", imei(9), "", "", "M2MLight", "Pending", ddmmyyyy(10)],
+      ["ZZ-404", "Logistics", "", "", "", "M2MLight", "", ddmmyyyy(3)],
+      ["905-01-003", "", "12345", "", "", "", "", ddmmyyyy(1)],
+      ["905-01-001", "", "", "", "", "", "", ddmmyyyy(1)],
+    ]);
+    await upload(operator, "/api/admin/offline/import/preview", r1, "offline 1.xlsx").expect(403);
+    const p = (await upload(admin, "/api/admin/offline/import/preview", r1, "offline 1.xlsx").expect(200)).body.data;
+    assert.deepEqual([p.newOffline, p.stillOffline, p.rejected, p.differs, p.unknownAsset], [3, 0, 2, 1, 1]);
+    assert.match(p.flaggedRows.find((x) => x.values[0] === "905-01-002").reason, new RegExp(`GPS in the system: ${imei(2)}`));
+    const imp1 = (await upload(admin, "/api/admin/offline/import", r1, "offline 1.xlsx").expect(201)).body.data;
+    let list = (await operator.get("/api/admin/offline").expect(200)).body.data;
+    assert.deepEqual([list.stats.offline, list.stats.over14, list.stats.over7, list.stats.public], [3, 1, 2, 1]);
+    const c1 = list.items.find((x) => x.assetNo === "905-01-001");
+    assert.deepEqual([c1.department, c1.ageDays, c1.simType], ["Jafurah Project", 20, "public"], "the alias maps the department; the age comes from the last communication date");
+
+    // Public SIM: only "SIM replaced"; Back Online needs a proof picture; operators cannot update.
+    const status = (agent, id, fields, withProof) => {
+      let r = agent.post(`/api/admin/offline/${id}/status`);
+      for (const [k, v] of Object.entries(fields)) r = r.field(k, v);
+      if (withProof) r = r.attach("proof", PNG, { filename: "fms.png", contentType: "image/png" });
+      return r;
+    };
+    await status(operator, c1.id, { status: "gps_removed" }).expect(403);
+    await status(admin, c1.id, { status: "back_online", fix: "sim_replaced" }).expect(400);
+    const bad = await status(admin, c1.id, { status: "back_online", fix: "gps_replaced" }, true).expect(400);
+    assert.match(bad.body.errors[0].message, /Public SIM/);
+    const done = (await status(admin, c1.id, { status: "back_online", fix: "sim_replaced", notes: "New SIM installed" }, true).expect(200)).body.data;
+    assert.deepEqual([done.status, done.fixLabel, done.hasProof], ["back_online", "SIM replaced", true]);
+    const pic = await operator.get(`/api/admin/offline/${c1.id}/proof`).expect(200);
+    assert.equal(pic.headers["content-type"], "image/png");
+    const c2 = list.items.find((x) => x.assetNo === "905-01-002");
+    await status(admin, c2.id, { status: "gps_removed", notes: "Truck sold" }).expect(200);
+    await status(admin, c2.id, { status: "gps_removed" }).expect(409);
+
+    // Second report: 905-01-001 comes back (Offline again); ZZ-404 is missing → probably back online.
+    const r2 = buildXlsx([OFF_HEAD, ["905-01-001", "", imei(1), "", "", "M2MLight", "", ddmmyyyy(2)]]);
+    const imp2 = (await upload(admin, "/api/admin/offline/import", r2, "offline 2.xlsx").expect(201)).body.data;
+    assert.deepEqual([imp2.offlineAgain, imp2.probablyBackOnline], [1, 1]);
+    assert.deepEqual(imp2.missing.map((m) => [m.assetNo, m.tick]), [["ZZ-404", true]]);
+    const closed = (await admin.post(`/api/admin/offline/imports/${imp2.importId}/close-missing`).send({ caseIds: imp2.missing.map((m) => m.caseId) }).expect(200)).body.data;
+    assert.equal(closed.closed, 1);
+    list = (await operator.get("/api/admin/offline?tab=completed").expect(200)).body.data;
+    assert.deepEqual(list.items.map((x) => [x.assetNo, x.status, x.fix]).sort(), [["905-01-001", "back_online", "sim_replaced"], ["905-01-002", "gps_removed", null], ["ZZ-404", "back_online", "not_in_report"]]);
+    const open = (await operator.get("/api/admin/offline").expect(200)).body.data.items;
+    assert.deepEqual(open.map((x) => [x.assetNo, x.offlineAgain]), [["905-01-001", true]]);
+    assert.ok(imp1.importId);
+
+    const file = await operator.get("/api/admin/offline/export?tab=completed").buffer(true).parse((res, cb) => { const parts = []; res.on("data", (d) => parts.push(d)); res.on("end", () => cb(null, Buffer.concat(parts))); }).expect(200);
+    assert.match(file.headers["content-type"], /spreadsheetml/);
+    const dash = (await operator.get("/api/admin/dashboard").expect(200)).body.data;
+    assert.deepEqual(dash.attention.offline, { total: 1, over14: 0, d8to14: 0, upto7: 1 });
+    assert.equal((await operator.get("/api/admin/dashboard/counts").expect(200)).body.data.offline, 1);
+  });
+
+  test("Department Lookup: differences, problems, confirm one and all (history source AI Lookup, FMS updates)", async () => {
+    const file = buildXlsx([["Asset No.", "Department"], ["905-01-001", ids.depB.name], ["905-01-002", "Jafurah"], ["905-01-003", ids.depA.name], ["905-01-004", ids.depB.name], ["NOT-THERE", ids.depB.name], ["905-01-003", "Nowhere Project"]]);
+    await upload(operator, "/api/admin/lookups/department/import", file, "dept.xlsx").expect(403);
+    const run = (await upload(admin, "/api/admin/lookups/department/import", file, "dept.xlsx").expect(201)).body.data;
+    assert.deepEqual([run.counts.differences, run.counts.matching, run.counts.onlyInFile, run.counts.problems], [2, 0, 2, 2]);
+    assert.deepEqual(run.problems.map((p) => p.reason), ["Asset listed twice in the file", "Asset listed twice in the file"]);
+    const d1 = run.differences.find((x) => x.assetNo === "905-01-001");
+    assert.deepEqual([d1.systemValue, d1.importedValue], [ids.depA.name, ids.depB.name]);
+    const after1 = (await admin.post(`/api/admin/lookups/differences/${d1.id}/confirm`).send({}).expect(200)).body.data;
+    assert.equal(after1.differences.find((x) => x.id === d1.id).status, "applied");
+    await admin.post(`/api/admin/lookups/differences/${d1.id}/confirm`).send({}).expect(409);
+    const h = await one("SELECT h.source, d.name FROM asset_department_history h JOIN departments d ON d.id = h.department_id WHERE h.asset_id = $1 AND h.valid_to IS NULL", [ids.a1]);
+    assert.deepEqual(h, { source: "ai_lookup", name: ids.depB.name });
+    const all = (await admin.post(`/api/admin/lookups/${run.id}/confirm-all`).send({}).expect(200)).body.data;
+    assert.deepEqual([all.result.applied, all.result.message], [1, null]);
+    assert.equal((await one("SELECT d.name FROM assets a JOIN departments d ON d.id = a.department_id WHERE a.id = $1", [ids.a2])).name, "Jafurah Project");
+    const tasks = await q("SELECT triggered_by_label FROM fms_tasks WHERE task_type = 'dept' ORDER BY created_at");
+    assert.deepEqual(tasks.map((t) => t.triggered_by_label), ["Changed by Test Admin (AI Lookup)", "Changed by Test Admin (AI Lookup)"]);
+    const runs = (await admin.get("/api/admin/lookups?kind=department").expect(200)).body.data;
+    assert.deepEqual([runs[0].open, runs[0].applied], [0, 2]);
+  });
+
+  test("Driver Lookup: empty badge skipped, unknown badge is a problem, a driver on another asset asks; Confirm all keeps both", async () => {
+    const file = buildXlsx([["Asset No.", "Driver Badge"], ["905-01-002", 90071], ["905-01-001", ""], ["905-01-003", "99999"]]);
+    const run = (await upload(admin, "/api/admin/lookups/driver/import", file, "drivers.xlsx").expect(201)).body.data;
+    assert.deepEqual([run.counts.differences, run.counts.skippedEmpty, run.counts.problems], [1, 1, 1]);
+    assert.equal(run.problems[0].reason, "Badge not in the employee list");
+    const d = run.differences[0];
+    assert.deepEqual([d.systemValue, d.importedValue], [null, "90071 · Test Driver Seventy-One"]);
+    const ask = await admin.post(`/api/admin/lookups/differences/${d.id}/confirm`).send({}).expect(409);
+    assert.equal(ask.body.code, "DRIVER_ON_OTHER_ASSETS");
+    const kept = (await admin.post(`/api/admin/lookups/differences/${d.id}/confirm`).send({ cancelOthers: false }).expect(200)).body.data;
+    assert.equal(kept.differences[0].note, "Also driver of 905-01-001 (kept)");
+    assert.equal((await one("SELECT source FROM driver_assignments WHERE asset_id = $1 AND ended_at IS NULL", [ids.a2])).source, "ai_lookup");
+
+    const file2 = buildXlsx([["Asset No.", "Driver Badge"], ["905-01-003", "90071"]]);
+    const run2 = (await upload(admin, "/api/admin/lookups/driver/import", file2, "drivers 2.xlsx").expect(201)).body.data;
+    const all = (await admin.post(`/api/admin/lookups/${run2.id}/confirm-all`).send({}).expect(200)).body.data;
+    assert.deepEqual([all.result.applied, all.result.duplicates], [1, 1]);
+    assert.equal(all.result.message, "This change created duplicate drivers, please review the Duplicate Drivers tab.");
+    const dup = (await admin.get("/api/admin/drivers/duplicates").expect(200)).body.data;
+    assert.deepEqual(dup.items[0].assets.map((a) => a.assetNo), ["905-01-001", "905-01-002", "905-01-003"]);
+    await operator.get("/api/admin/lookups?kind=driver").expect(403);
+  });
+});

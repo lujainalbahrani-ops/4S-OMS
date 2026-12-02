@@ -62,8 +62,25 @@
         mini: [[a.configuration.gps, "GPS", a.configuration.gps ? "warn" : null], [a.configuration.dashcam, "Dashcam", a.configuration.dashcam ? "warn" : null]],
       }),
       tile("Assets without a driver", fmt(a.withoutDriver), "GPS assets with no driver assigned", { href: "/admin/drivers.html?tab=nodriver" + (state.departmentId ? "&departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "assets.view", tone: a.withoutDriver ? "warn" : null, id: "nodriver" }),
-      tile("Offline GPS devices", "—", "with the Offline GPS section (Sprint 6 part 2)", { muted: true })
+      tile("Offline GPS devices", null, "from the offline report", {
+        href: "/admin/offline.html" + (state.departmentId ? "?departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "inventory.view", id: "offline",
+        mini: [[a.offline.total, "offline", a.offline.total ? "warn" : null], [a.offline.over14, "> 14 days", a.offline.over14 ? "bad" : null], [a.offline.d8to14, "8–14 days", null]],
+      })
     );
+
+    // Offline GPS devices per department, split by age; a bar opens the section filtered.
+    var off = ui.clear(document.querySelector("[data-offline]"));
+    if (!d.offlineByDept.length) off.appendChild(el("p", { className: "muted", text: "No GPS device is offline." }));
+    var maxO = Math.max.apply(null, [1].concat(d.offlineByDept.map(function (x) { return x.total; })));
+    d.offlineByDept.forEach(function (x) {
+      var row = hbar(x.name, [[x.over14, "bad", "> 14 days"], [x.d8to14, "warn", "8–14 days"], [x.upto7, "soft", "≤ 7 days"]], maxO, fmt(x.total));
+      if (can("inventory.view")) {
+        var link = el("a", { className: "hbar-link", href: "/admin/offline.html" + (x.id ? "?departmentId=" + encodeURIComponent(x.id) : ""), title: "Open Offline GPS for " + x.name });
+        while (row.firstChild) link.appendChild(row.firstChild);
+        link.className = "hbar hbar-link";
+        off.appendChild(link);
+      } else off.appendChild(row);
+    });
 
     // Asset types: GPS only vs GPS + Dashcam.
     var types = ui.clear(document.querySelector("[data-types]"));
