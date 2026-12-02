@@ -278,8 +278,8 @@ async function applyAssets(c, runId, assets) {
   const updated = await c.query(
     `UPDATE assets a SET ${fields.split(", ").map((x) => `${x} = f.${x}`).join(", ")},
             source_present = true, updated_at = now(),
-            bq_link_status = CASE WHEN a.origin = 'technician' THEN 'linked' ELSE a.bq_link_status END,
-            linked_at = CASE WHEN a.origin = 'technician' AND a.linked_at IS NULL THEN now() ELSE a.linked_at END
+            bq_link_status = CASE WHEN a.origin <> 'bq_fleet' THEN 'linked' ELSE a.bq_link_status END,
+            linked_at = CASE WHEN a.origin <> 'bq_fleet' AND a.linked_at IS NULL THEN now() ELSE a.linked_at END
        FROM fleet_in f
       WHERE a.asset_no = f.asset_no
         AND ((${fields.split(", ").map((x) => `a.${x}`).join(", ")}, a.source_present)

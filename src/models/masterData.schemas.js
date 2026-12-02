@@ -18,7 +18,10 @@ const assetQuery = Joi.object({
   q: Joi.string().trim().max(100).allow(""),
   departmentId: uuid,
   noDepartment: Joi.boolean(),
-  presence: Joi.string().valid("present", "missing", "all").default("present"),
+  // installed (default): assets with a GPS installed, the Assets module; all: every asset on record.
+  scope: Joi.string().valid("installed", "all").default("installed"),
+  presence: Joi.string().valid("present", "missing", "all").default("all"),
+  dashcam: Joi.string().valid("yes", "no").allow(""),
   expiry: Joi.string().valid("expired", "soon"),
   page,
   pageSize,

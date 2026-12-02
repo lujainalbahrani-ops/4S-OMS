@@ -324,16 +324,18 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
     let driverId;
 
     before(async () => {
-      const list = await operator.get("/api/admin/assets?presence=all").expect(200);
+      const list = await operator.get("/api/admin/assets?scope=all").expect(200);
       assetA = list.body.data.items.find((a) => a.assetNo === "900-00-001").id;
       assetB = list.body.data.items.find((a) => a.assetNo === "900-00-002").id;
       driverId = (await env.pool.query("SELECT id FROM employees WHERE badge = '90001'")).rows[0].id;
     });
 
-    test("the list hides assets not in BQ FLEET unless asked", async () => {
-      const present = await operator.get("/api/admin/assets").expect(200);
+    test("the Assets module lists assets with a GPS installed; scope=all and presence filter the rest", async () => {
+      const installed = await operator.get("/api/admin/assets").expect(200);
+      assert.equal(installed.body.data.total, 0, "no GPS installed yet, so the Assets module is empty");
+      const present = await operator.get("/api/admin/assets?scope=all&presence=present").expect(200);
       assert.equal(present.body.data.total, 2);
-      const missing = await operator.get("/api/admin/assets?presence=missing").expect(200);
+      const missing = await operator.get("/api/admin/assets?scope=all&presence=missing").expect(200);
       assert.equal(missing.body.data.items[0].assetNo, "900-00-003");
     });
 
@@ -367,7 +369,7 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
     });
 
     test("Export to Excel gives a UTF-8 CSV that Excel opens with Arabic intact", async () => {
-      const res = await operator.get("/api/admin/assets/export").expect(200);
+      const res = await operator.get("/api/admin/assets/export?scope=all").expect(200);
       assert.match(res.headers["content-type"], /text\/csv/);
       assert.match(res.headers["content-disposition"], /attachment; filename="assets-\d{4}-\d{2}-\d{2}\.csv"/);
       assert.ok(res.text.startsWith("﻿Asset Door No.,Model,Brand,"));

@@ -7,6 +7,10 @@ const audit = require("./audit.service");
 /**
  * Assets. BQ FLEET fields are read-only here (they come from the sync); the
  * app manages only the department / project and the driver, both with history.
+ *
+ * The Assets module lists the assets that have a GPS installed (decision
+ * 2 Dec 2026): an asset is brought in by its GPS installation (installation
+ * sheet now, approved operations later). scope=all lists every asset on record.
  */
 
 const EXPIRY_SOON_DAYS = 30;
@@ -27,13 +31,21 @@ function summaryDto(r) {
     department: r.department_id ? { id: r.department_id, name: r.department_name } : null,
     driver: r.driver_id ? { id: r.driver_id, badge: r.driver_badge, fullName: r.driver_name } : null,
     nextExpiry: r.next_expiry ? { type: r.next_expiry_type, date: r.next_expiry } : null,
+    gpsInstalled: Boolean(r.gps_installed),
+    dashcamInstalled: Boolean(r.dashcam_installed),
+    weightSensor: Boolean(r.weight_sensor),
+    pwasInstalled: Boolean(r.pwas_installed),
   };
 }
 
 const LIST_SELECT = `
   SELECT a.*, d.name AS department_name,
          e.id AS driver_id, e.badge AS driver_badge, e.full_name AS driver_name,
-         to_char(nx.expiry_date, 'YYYY-MM-DD') AS next_expiry, nx.document_type AS next_expiry_type
+         to_char(nx.expiry_date, 'YYYY-MM-DD') AS next_expiry, nx.document_type AS next_expiry_type,
+         EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = 'gps' AND i.removed_at IS NULL) AS gps_installed,
+         EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = 'dashcam' AND i.removed_at IS NULL) AS dashcam_installed,
+         EXISTS (SELECT 1 FROM equipment_records w WHERE w.asset_id = a.id AND w.equipment_type = 'weight_sensor' AND w.removed_at IS NULL) AS weight_sensor,
+         EXISTS (SELECT 1 FROM pwas_units p WHERE p.asset_no = upper(a.asset_no) AND p.removed_at IS NULL) AS pwas_installed
     FROM assets a
     LEFT JOIN departments d ON d.id = a.department_id
     LEFT JOIN driver_assignments da ON da.asset_id = a.id AND da.ended_at IS NULL
@@ -41,14 +53,25 @@ const LIST_SELECT = `
     LEFT JOIN LATERAL (SELECT expiry_date, document_type FROM asset_documents x
                         WHERE x.asset_id = a.id AND x.expiry_date IS NOT NULL ORDER BY x.expiry_date LIMIT 1) nx ON true`;
 
-async function list({ q, departmentId, noDepartment, presence = "present", expiry, page = 1, pageSize = 50, all = false } = {}) {
+const INSTALLED = (type) => `EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = '${type}' AND i.removed_at IS NULL)`;
+
+async function list({ q, departmentId, noDepartment, scope = "installed", presence, dashcam, expiry, page = 1, pageSize = 50, all = false } = {}) {
   const where = [];
   const params = [];
   const add = (sql, value) => {
     params.push(value);
     where.push(sql.replaceAll("?", `$${params.length}`));
   };
-  if (q) add("(a.asset_no ILIKE ? OR d.name ILIKE ? OR a.plate_no_ar ILIKE ? OR translate(a.plate_no_en, ' -', '') ILIKE translate(?, ' -', '') OR a.chassis_full ILIKE ? OR a.maker ILIKE ? OR a.description ILIKE ? OR e.full_name ILIKE ? OR e.badge ILIKE ?)", `%${q}%`);
+  if (scope === "installed") where.push(INSTALLED("gps"));
+  if (dashcam === "yes") where.push(INSTALLED("dashcam"));
+  if (dashcam === "no") where.push(`NOT ${INSTALLED("dashcam")}`);
+  if (q) {
+    add(
+      `(a.asset_no ILIKE ? OR d.name ILIKE ? OR a.plate_no_ar ILIKE ? OR translate(a.plate_no_en, ' -', '') ILIKE translate(?, ' -', '') OR a.chassis_full ILIKE ? OR a.maker ILIKE ? OR a.description ILIKE ? OR e.full_name ILIKE ? OR e.badge ILIKE ?
+        OR EXISTS (SELECT 1 FROM installations i JOIN devices v ON v.id IN (i.device_id, i.ai_camera_id) WHERE i.asset_id = a.id AND i.removed_at IS NULL AND (v.imei ILIKE ? OR v.serial_number ILIKE ?)))`,
+      `%${q}%`
+    );
+  }
   if (departmentId) add("a.department_id = ?", departmentId);
   if (noDepartment) where.push("a.department_id IS NULL");
   if (presence === "present") where.push("a.source_present");
@@ -69,6 +92,8 @@ async function list({ q, departmentId, noDepartment, presence = "present", expir
     `SELECT count(*) FILTER (WHERE source_present)::int AS in_bq_fleet,
             count(*) FILTER (WHERE NOT source_present)::int AS not_in_bq_fleet,
             count(*) FILTER (WHERE department_id IS NULL AND source_present)::int AS without_department,
+            (SELECT count(DISTINCT asset_id)::int FROM installations WHERE device_type = 'gps' AND removed_at IS NULL) AS with_gps,
+            (SELECT count(DISTINCT asset_id)::int FROM installations WHERE device_type = 'dashcam' AND removed_at IS NULL) AS with_dashcam,
             (SELECT count(DISTINCT asset_id)::int FROM asset_documents WHERE expiry_date < current_date) AS with_expired,
             (SELECT count(DISTINCT asset_id)::int FROM asset_documents WHERE expiry_date BETWEEN current_date AND current_date + ${EXPIRY_SOON_DAYS}) AS expiring_soon,
             (SELECT max(completed_at) FROM sync_runs WHERE source = 'bq_fleet' AND status IN ('succeeded', 'partial')) AS last_sync
@@ -98,6 +123,41 @@ async function get(id) {
     ),
     db.query("SELECT old_asset_no, new_asset_no, changed_at, reason FROM asset_number_changes WHERE asset_id = $1 ORDER BY changed_at DESC", [id]),
   ]);
+  const [installs, weight, pwas] = await Promise.all([
+    db.query(
+      `SELECT i.id, i.device_type, to_char(i.installed_on, 'YYYY-MM-DD') AS installed_on, i.technician_name, i.source, i.removed_at, to_char(i.removed_on, 'YYYY-MM-DD') AS removed_on, i.removal_reason,
+              v.imei, v.serial_number, v.configuration_status, ai.serial_number AS ai_serial,
+              s.iccid, s.msisdn, s.profile, s.provider_status
+         FROM installations i JOIN devices v ON v.id = i.device_id
+         LEFT JOIN devices ai ON ai.id = i.ai_camera_id LEFT JOIN sim_cards s ON s.id = i.sim_card_id
+        WHERE i.asset_id = $1 ORDER BY i.removed_at IS NULL DESC, i.created_at DESC`,
+      [id]
+    ),
+    db.query("SELECT installed_at, removed_at, source FROM equipment_records WHERE asset_id = $1 AND equipment_type = 'weight_sensor' ORDER BY installed_at DESC", [id]),
+    db.query("SELECT model, installed_at, removed_at, to_char(removal_date, 'YYYY-MM-DD') AS removal_date FROM pwas_units WHERE asset_no = upper($1) ORDER BY removed_at IS NULL DESC, installed_at DESC", [r.asset_no]),
+  ]);
+  const installDto = (x) => ({
+    id: x.id,
+    type: x.device_type,
+    imei: x.imei,
+    serialNumber: x.serial_number,
+    configurationStatus: x.configuration_status,
+    aiCamera: x.ai_serial,
+    sim: x.iccid ? { iccid: x.iccid, msisdn: x.msisdn, profile: x.profile, providerStatus: x.provider_status } : null,
+    installedOn: x.installed_on,
+    technician: x.technician_name,
+    source: x.source,
+    removedOn: x.removed_on,
+    removalReason: x.removal_reason,
+  });
+  const currentOf = (type) => installs.rows.filter((x) => x.device_type === type && !x.removed_at).map(installDto)[0] || null;
+  const equipment = {
+    gps: currentOf("gps"),
+    dashcam: currentOf("dashcam"),
+    weightSensor: weight.rows.some((w) => !w.removed_at),
+    pwas: pwas.rows.filter((p) => !p.removed_at).map((p) => ({ model: p.model, installedAt: p.installed_at }))[0] || null,
+    history: installs.rows.filter((x) => x.removed_at).map(installDto),
+  };
   const order = { registration: 1, mvpi: 2, operation_card: 3 };
   return {
     ...summaryDto(r),
@@ -115,6 +175,7 @@ async function get(id) {
     departmentHistory: deptHistory.rows.map((h) => ({ name: h.name, from: h.valid_from, to: h.valid_to, source: h.source, by: h.by_name })),
     driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
     assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),
+    equipment,
   };
 }
 

@@ -5,7 +5,7 @@
   var ui = global.ItsUi;
   var el = ui.el;
   var DOC_LABEL = { registration: "Registration", mvpi: "MVPI", operation_card: "Operation card" };
-  var END_REASON = { replaced: "Replaced", duplicate_cancelled: "Moved to another asset", unassigned: "Removed", ai_lookup: "Changed by lookup" };
+  var END_REASON = { replaced: "Replaced", duplicate_cancelled: "Moved to another asset", unassigned: "Removed", ai_lookup: "Changed by lookup", import: "Changed by the installation sheet" };
   var id = new URLSearchParams(global.location.search).get("id");
   var canManage = false;
   var asset = null;
@@ -99,6 +99,60 @@
     ]);
   }
 
+  // ---- Installed equipment: GPS (+ SIM), Dashcam (+ AI camera, SIM), weight sensor, PWAS.
+  var PROFILE = { m2mlight: "M2MLight", public: "Public", private_individual: "Private individual" };
+  function simText(s) {
+    if (!s) return el("span", { className: "muted", text: "No SIM linked" });
+    return el("span", {}, [
+      el("span", { className: "mono", text: s.iccid }),
+      s.msisdn ? el("span", { className: "cell-sub mono", text: s.msisdn }) : null,
+      el("span", { className: "cell-sub", text: [PROFILE[s.profile], s.providerStatus === "active" ? "Active" : "Inactive"].filter(Boolean).join(" · ") }),
+    ]);
+  }
+  function equipmentCard(a) {
+    var e = a.equipment || {};
+    // Device column: the device when installed, "Installed" for equipment without a number, "Not installed" otherwise.
+    var row = function (label, installed, ident, sim, when) {
+      var device = !installed ? el("span", { className: "dot-badge dot-badge--none", text: "Not installed" }) : ident || el("span", { className: "dot-badge dot-badge--ok", text: "Installed" });
+      return el("tr", { "data-equipment": label }, [
+        el("td", { text: label }),
+        el("td", {}, [device]),
+        el("td", {}, sim === undefined ? [el("span", { className: "muted", text: "—" })] : [sim]),
+        el("td", {}, when ? [when] : [el("span", { className: "muted", text: "—" })]),
+      ]);
+    };
+    var gps = e.gps;
+    var dc = e.dashcam;
+    var installedText = function (x) {
+      if (!x) return null;
+      return el("span", {}, [
+        el("span", { className: "nowrap", text: x.installedOn ? ui.formatDate(x.installedOn) : "Date not recorded" }),
+        x.technician ? el("span", { className: "cell-sub", text: x.technician }) : null,
+      ]);
+    };
+    var rows = [
+      row("GPS", !!gps, gps ? el("span", { className: "mono", text: gps.imei }) : null, gps ? simText(gps.sim) : undefined, installedText(gps)),
+      row("Dashcam", !!dc, dc ? el("span", {}, [el("span", { className: "mono", text: dc.imei }), el("span", { className: "cell-sub mono", text: dc.serialNumber ? "Serial " + dc.serialNumber : "Serial to review" })]) : null, dc ? simText(dc.sim) : undefined, installedText(dc)),
+      row("AI camera", !!(dc && dc.aiCamera), dc && dc.aiCamera ? el("span", { className: "mono", text: dc.aiCamera }) : null, undefined, dc && dc.aiCamera ? installedText(dc) : null),
+      row("Weight sensor", !!e.weightSensor, null, undefined, null),
+      row("PWAS", !!e.pwas, e.pwas ? el("span", { className: "mono", text: e.pwas.model }) : null, undefined, e.pwas ? el("span", { className: "nowrap", text: ui.formatDate(String(e.pwas.installedAt).slice(0, 10)) }) : null),
+    ];
+    var body = [
+      el("div", { className: "table-wrap equip-table-wrap" }, [el("table", { className: "table equip-table" }, [
+        el("thead", {}, [el("tr", {}, ["Equipment", "Device", "SIM", "Installed"].map(function (t) { return el("th", { text: t }); }))]),
+        el("tbody", {}, rows),
+      ])]),
+    ];
+    if (e.history && e.history.length) {
+      body.push(el("div", { className: "dialog__section", text: "Earlier installations" }));
+      body.push(timeline(e.history.map(function (h) {
+        return { title: (h.type === "gps" ? "GPS " : "Dashcam ") + (h.imei || ""), meta: (h.installedOn ? ui.formatDate(h.installedOn) : "?") + " → " + (h.removedOn ? ui.formatDate(h.removedOn) : "?") + (h.removalReason ? " · " + h.removalReason : "") };
+      }), ""));
+    }
+    body.push(el("p", { className: "card__foot", text: "From the installation sheet and, later, approved installation operations." }));
+    return card("cpu", "Installed equipment", body);
+  }
+
   function render() {
     var a = asset;
     document.title = a.assetNo + " · Installations Tracking";
@@ -110,6 +164,7 @@
     var badges = [
       a.inBqFleet ? ui.badge("In BQ FLEET", "success") : ui.badge("Not in BQ FLEET", "warning"),
       a.origin === "technician" ? ui.badge("Added by technician", "info") : null,
+      a.origin === "installation_sheet" ? ui.badge("From the installation sheet", "neutral") : null,
       a.ownership === "rental" ? ui.badge("Rental", "neutral") : null,
       a.syncedAt ? el("span", { className: "badge badge--neutral", text: "Synced " + ui.relativeTime(a.syncedAt) }) : null,
     ];
@@ -128,7 +183,7 @@
     ]));
 
     // ---- left column: BQ FLEET details, documents, history
-    var left = el("div", { className: "profile-col" }, [fleetCard(a)]);
+    var left = el("div", { className: "profile-col" }, [fleetCard(a), equipmentCard(a)]);
 
     // ---- right column: department, driver, histories
     var deptBody = [

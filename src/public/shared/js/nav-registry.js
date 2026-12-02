@@ -26,8 +26,8 @@
       heading: "Fleet & Inventory",
       items: [
         { id: "assets", label: "Assets", icon: "truck", href: "/admin/assets.html", permission: "assets.view", available: true, desc: "BQ FLEET assets, departments, drivers and document expiry." },
-        { id: "devices", label: "Devices", icon: "cpu", permission: "inventory.view", sprint: 2, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
-        { id: "sims", label: "SIM Cards", icon: "card-sim", permission: "inventory.view", sprint: 2, desc: "GPS and Dashcam SIM inventory and status." },
+        { id: "devices", label: "Devices", icon: "cpu", href: "/admin/devices.html", permission: "inventory.view", available: true, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
+        { id: "sims", label: "SIM Cards", icon: "card-sim", href: "/admin/sims.html", permission: "inventory.view", available: true, desc: "GPS and Dashcam SIM inventory and status." },
       ],
     },
     {

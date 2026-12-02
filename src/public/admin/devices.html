@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Devices · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="devices" data-permission="inventory.view">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 2</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>Devices</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header page-header--actions">
+            <div>
+              <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-cpu"></use></svg>Fleet &amp; Inventory</div>
+              <h1>Devices</h1>
+              <p>GPS, Dashcam and AI camera inventory, and PWAS records. Technicians can only select devices registered here.</p>
+            </div>
+            <div class="page-header__buttons">
+              <details class="menu" data-export-menu>
+                <summary class="btn btn--secondary"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-cloud-download"></use></svg><span>Export</span><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-chevron-down"></use></svg></summary>
+                <div class="menu__list" role="menu">
+                  <a class="menu__item" role="menuitem" href="/api/admin/devices/export" download data-export-view><span class="menu__title">This view</span><span class="menu__hint" data-export-view-hint></span></a>
+                  <a class="menu__item" role="menuitem" href="/api/admin/devices/export" download data-export-all><span class="menu__title" data-export-all-title>All devices of this type</span><span class="menu__hint" data-export-all-hint></span></a>
+                </div>
+              </details>
+              <a class="btn btn--secondary" href="#" download data-template hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-file-spreadsheet"></use></svg><span data-template-label>Template</span></a>
+              <button class="btn btn--secondary" type="button" data-import hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg><span>Import Excel</span></button>
+              <button class="btn btn--primary" type="button" data-add hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-plus"></use></svg><span>Add device</span></button>
+            </div>
+          </div>
+          <div data-note></div>
+          <div class="tabs" role="tablist" aria-label="Device type">
+            <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-type="gps"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-cpu"></use></svg><span>GPS</span><span class="tabs__count" data-count-type="gps"></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-type="dashcam"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-camera"></use></svg><span>Dashcam</span><span class="tabs__count" data-count-type="dashcam"></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-type="ai_camera"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-camera"></use></svg><span>AI camera</span><span class="tabs__count" data-count-type="ai_camera"></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-type="pwas"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-gauge"></use></svg><span>PWAS</span><span class="tabs__count" data-count-type="pwas"></span></button>
+          </div>
+          <section class="card">
+            <div class="toolbar">
+              <div class="input-wrap toolbar__search"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="IMEI, serial or location" data-search aria-label="Search" /></div>
+              <div class="segmented" role="group" aria-label="Show" data-device-filters></div>
+              <div class="segmented" role="group" aria-label="PWAS status" data-pwas-tools hidden>
+                <button type="button" class="segmented__btn" aria-pressed="true" data-status="installed">Currently installed <span class="segmented__count" data-count-installed></span></button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-status="removed">Removed <span class="segmented__count" data-count-removed></span></button>
+              </div>
+              <select class="input toolbar__select" data-model aria-label="PWAS model" hidden><option value="">All models</option></select>
+              <span class="muted toolbar__count" data-count></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table table--compact">
+                <thead data-head></thead>
+                <tbody data-body><tr><td class="table__empty">Loading…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="pager" data-pager></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/shared/js/import-dialog.js"></script>
+    <script src="/admin/js/devices.js"></script>
+  </body>
+</html>

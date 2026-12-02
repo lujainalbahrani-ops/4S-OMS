@@ -40,7 +40,10 @@
               <h1>Assets</h1>
               <p>All assets with a GPS installed. Select an asset to open its profile.</p>
             </div>
-            <a class="btn btn--secondary" href="/api/admin/assets/export" download data-export><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-cloud-download"></use></svg><span>Export to Excel</span></a>
+            <div class="page-header__buttons">
+              <a class="btn btn--secondary" href="/api/admin/assets/export" download data-export><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-cloud-download"></use></svg><span>Export to Excel</span></a>
+              <button class="btn btn--primary" type="button" data-import hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg><span>Import installation sheet</span></button>
+            </div>
           </div>
           <div data-note></div>
           <section class="card">
@@ -49,8 +52,8 @@
               <select class="input toolbar__select" data-department aria-label="Department / project"><option value="">All departments / projects</option></select>
               <div class="segmented" role="group" aria-label="Installed equipment">
                 <button type="button" class="segmented__btn" aria-pressed="true" data-dc="">All</button>
-                <button type="button" class="segmented__btn" aria-pressed="false" data-dc="yes" disabled title="Available once installations are recorded (Sprint 4)">With Dashcam</button>
-                <button type="button" class="segmented__btn" aria-pressed="false" data-dc="no" disabled title="Available once installations are recorded (Sprint 4)">GPS only</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-dc="yes">With Dashcam</button>
+                <button type="button" class="segmented__btn" aria-pressed="false" data-dc="no">GPS only</button>
               </div>
               <span class="muted toolbar__count" data-count></span>
             </div>
@@ -69,6 +72,7 @@
     <script src="/shared/js/ui.js"></script>
     <script src="/shared/js/nav-registry.js"></script>
     <script src="/shared/js/shell.js"></script>
+    <script src="/shared/js/import-dialog.js"></script>
     <script src="/admin/js/assets.js"></script>
   </body>
 </html>

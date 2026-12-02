@@ -72,7 +72,8 @@ module.exports = {
     const header = ["Asset Door No.", "Model", "Brand", "Department / Project", "Plate No. (EN)", "Plate No. (AR)", "GPS installed", "Dashcam installed", "Weight sensor"];
     const lines = [header.map(cell).join(",")];
     for (const a of items) {
-      lines.push([a.assetNo, a.description, a.maker, a.department ? a.department.name : "", a.plateNoEn, a.plateNoAr, "No", "No", "No"].map(cell).join(","));
+      const yn = (v) => (v ? "Yes" : "No");
+      lines.push([a.assetNo, a.description, a.maker, a.department ? a.department.name : "", a.plateNoEn, a.plateNoAr, yn(a.gpsInstalled), yn(a.dashcamInstalled), yn(a.weightSensor)].map(cell).join(","));
     }
     const stamp = new Date().toISOString().slice(0, 10);
     res.setHeader("Content-Type", "text/csv; charset=utf-8");

@@ -48,6 +48,67 @@ test("Assets, Employees and Google Sheets Sync open from the navigation without 
   expect(problems).toEqual([]);
 });
 
+test("SIM Cards opens and the import dialog offers the SIM template", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.locator("a.nav__item", { hasText: "SIM Cards" }).click();
+  await expect(page).toHaveURL(/\/admin\/sims\.html$/);
+  await expect(page.getByRole("heading", { name: "SIM Cards", exact: true })).toBeVisible();
+  await expect(page.locator("[data-count]")).toContainText("SIM");
+  await page.getByRole("tab", { name: /Dashcam SIMs/ }).click();
+  await expect(page.getByRole("tab", { name: /Dashcam SIMs/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Import Excel" }).click();
+  await expect(page.getByRole("heading", { name: "Import SIM cards from Excel" })).toBeVisible();
+  await expect(page.locator(".dialog button[type=submit]")).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  const template = await page.request.get("/admin/templates/sim-import-template.xlsx");
+  expect(template.ok()).toBe(true);
+
+  // Add SIM: the ICCID is checked while typing.
+  await page.getByRole("button", { name: "Add SIM" }).click();
+  await expect(page.getByRole("heading", { name: "Add SIM card to inventory" })).toBeVisible();
+  await page.locator(".dialog [data-field=iccid]").fill("12345");
+  await expect(page.locator(".dialog .field__error")).toContainText("18–20 digits");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // Export menu: this view follows the tab; all SIMs covers everything.
+  await page.locator("[data-export-menu] summary").click();
+  await expect(page.locator("[data-export-view]")).toHaveAttribute("href", /category=dashcam/);
+  const exported = await page.request.get("/api/admin/sims/export?category=all");
+  expect(exported.headers()["content-type"]).toContain("spreadsheetml");
+  expect(problems).toEqual([]);
+});
+
+test("Devices: GPS / Dashcam / AI camera tabs with filters, and PWAS with Currently installed and Removed", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.locator("a.nav__item", { hasText: "Devices" }).click();
+  await expect(page).toHaveURL(/\/admin\/devices\.html$/);
+  await expect(page.getByRole("tab", { name: /GPS/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-head]")).toContainText("Configuration");
+  await page.getByRole("tab", { name: /Dashcam/ }).click();
+  await expect(page.locator("[data-device-filters]")).toContainText("Serial to review");
+  await page.getByRole("button", { name: "Add device" }).click();
+  await page.locator(".dialog [data-field=imei]").fill("123456789012345");
+  await expect(page.locator(".dialog .field__error")).toContainText("check digit");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Import Dashcam Excel" }).click();
+  await expect(page.getByRole("heading", { name: "Import Dashcam devices from Excel" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("tab", { name: /AI camera/ }).click();
+  await expect(page.locator("[data-head]")).toContainText("A.I Camera No.");
+
+  await page.getByRole("tab", { name: /PWAS/ }).click();
+  await expect(page.getByRole("button", { name: /Currently installed/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Removed/ }).click();
+  await expect(page.locator("[data-head]")).toContainText("Removed by");
+  await page.getByRole("button", { name: "Import PWAS Excel" }).click();
+  await expect(page.getByRole("heading", { name: "Import PWAS from Excel" })).toBeVisible();
+  const template = await page.request.get("/admin/templates/pwas-import-template.xlsx");
+  expect(template.ok()).toBe(true);
+  expect(problems).toEqual([]);
+});
+
 test("a department / project can be added", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);
