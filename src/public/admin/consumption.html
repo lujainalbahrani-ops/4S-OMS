@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>SIM Consumption · Installations Tracking</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="consumption" data-permission="inventory.view">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">Installations Tracking<small>Bin Quraya</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 5</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>SIM Consumption</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header page-header--actions">
+            <div>
+              <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-gauge"></use></svg>SIM Management</div>
+              <h1>SIM Consumption</h1>
+              <p>The billing month runs from the 28th to the 27th. Each weekly file holds the usage since the 28th; earlier files are never overwritten. Allowance per month: GPS SIM 10 MB, Dashcam SIM 10 GB.</p>
+            </div>
+            <button type="button" class="btn btn--primary" data-import hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg>Import weekly file</button>
+          </div>
+          <div class="tabs" role="tablist" aria-label="View">
+            <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-tab="analysis"><span>Analysis</span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="imports"><span>Imports</span><span class="tabs__count" data-count-imports></span></button>
+          </div>
+          <div data-panel="analysis">
+            <div class="cons-toolbar">
+              <label class="field__label" for="cons-month">Billing month</label>
+              <select class="input" id="cons-month" data-month></select>
+              <span class="muted" data-month-note></span>
+            </div>
+            <div class="stats" data-kpis></div>
+            <section class="card">
+              <div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-triangle-alert"></use></svg>Warnings</div>
+                <div class="segmented" role="group" aria-label="Warnings">
+                  <button type="button" class="segmented__btn" aria-pressed="true" data-warn="over100">≥ 100 %</button>
+                  <button type="button" class="segmented__btn" aria-pressed="false" data-warn="over80">≥ 80 %</button>
+                  <button type="button" class="segmented__btn" aria-pressed="false" data-warn="installedZero">Installed, 0 %</button>
+                  <button type="button" class="segmented__btn" aria-pressed="false" data-warn="review">To review</button>
+                </div>
+              </div>
+              <p class="field__hint ops-hint" data-warn-note></p>
+              <div class="table-wrap"><table class="table table--compact">
+                <thead><tr><th>SIM (ICCID)</th><th>MSISDN</th><th>SIM</th><th>Used this month</th><th>This week</th><th>Reached in</th><th>Installed on</th></tr></thead>
+                <tbody data-warn-body></tbody>
+              </table></div>
+            </section>
+            <div class="ops-grid">
+              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-chart-column"></use></svg>Week by week (usage of each week)</div><span class="legend"><span><i class="legend__dot legend__dot--gps"></i>GPS</span><span><i class="legend__dot legend__dot--dashcam"></i>Dashcam</span></span></div>
+                <div class="card__body" data-week-chart></div>
+                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>Week</th><th>Usage till</th><th class="num">SIMs</th><th class="num">GPS</th><th class="num">Dashcam</th><th class="num">≥ 80 %</th><th class="num">≥ 100 %</th></tr></thead><tbody data-week-body></tbody></table></div>
+              </section>
+              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-layers"></use></svg>SIMs per usage band</div><span class="muted">latest file</span></div><div class="card__body" data-bands></div></section>
+            </div>
+            <div class="ops-grid">
+              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-calendar"></use></svg>Billing months</div><span class="legend"><span><i class="legend__dot legend__dot--gps"></i>GPS</span><span><i class="legend__dot legend__dot--dashcam"></i>Dashcam</span></span></div>
+                <div class="card__body" data-month-chart></div>
+                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>Billing month</th><th>Usage till</th><th class="num">GPS SIMs</th><th class="num">GPS</th><th class="num">Dashcam SIMs</th><th class="num">Dashcam</th><th class="num">≥ 100 %</th></tr></thead><tbody data-month-body></tbody></table></div>
+              </section>
+              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-activity"></use></svg>Top consumers</div><span class="muted">% of allowance</span></div>
+                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>SIM (ICCID)</th><th>SIM</th><th>Used</th><th>Installed on</th></tr></thead><tbody data-top-body></tbody></table></div>
+              </section>
+            </div>
+          </div>
+          <div data-panel="imports" hidden>
+            <section class="card">
+              <div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-history"></use></svg>Import history</div><span class="muted">one dataset per “usage till” date</span></div>
+              <div class="table-wrap"><table class="table table--compact">
+                <thead><tr><th>Billing month · usage till</th><th>Week</th><th>File</th><th>Uploaded</th><th class="num">Matched</th><th class="num">Unmatched</th><th class="num">Duplicate / invalid</th><th class="num">To review</th><th>Status</th><th><span class="visually-hidden">Exceptions</span></th></tr></thead>
+                <tbody data-imports-body></tbody>
+              </table></div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/shared/js/import-dialog.js"></script>
+    <script src="/admin/js/consumption.js"></script>
+  </body>
+</html>

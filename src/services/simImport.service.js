@@ -375,4 +375,4 @@ async function listImports(limit = 10) {
   }));
 }
 
-module.exports = { preview, apply, listImports, parseWorkbook, HEADERS, PROFILE_LABEL };
+module.exports = { preview, apply, listImports, parseWorkbook, HEADERS, PROFILE_LABEL, digitCell, shown, normalizeMsisdn };

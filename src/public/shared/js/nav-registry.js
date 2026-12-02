@@ -33,8 +33,8 @@
     {
       heading: "SIM Management",
       items: [
-        { id: "consumption", label: "SIM Consumption", icon: "gauge", permission: "consumption.import", sprint: 5, desc: "Weekly usage imports and warnings." },
-        { id: "cancellation", label: "Cancellation Batches", icon: "ban", permission: "cancellation.manage", sprint: 5, desc: "Public SIMs sent to IOT for cancellation." },
+        { id: "consumption", label: "SIM Consumption", icon: "gauge", href: "/admin/consumption.html", permission: "inventory.view", available: true, desc: "Weekly usage imports, analysis and warnings." },
+        { id: "cancellation", label: "Cancellation Batches", icon: "ban", href: "/admin/cancellation.html", permission: "inventory.view", available: true, desc: "Public SIMs sent to IOT for cancellation." },
       ],
     },
     {

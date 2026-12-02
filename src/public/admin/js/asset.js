@@ -107,6 +107,7 @@
       el("span", { className: "mono", text: s.iccid }),
       s.msisdn ? el("span", { className: "cell-sub mono", text: s.msisdn }) : null,
       el("span", { className: "cell-sub", text: [PROFILE[s.profile], s.providerStatus === "active" ? "Active" : "Inactive"].filter(Boolean).join(" · ") }),
+      s.usage ? el("span", { className: "cell-sub" + (s.usage.pct >= 100 ? " usage--over" : s.usage.pct >= 80 ? " usage--high" : ""), text: "Used this month: " + s.usage.pct + " % (" + ui.mb(s.usage.mb) + ")" }) : null,
     ]);
   }
   function equipmentCard(a) {

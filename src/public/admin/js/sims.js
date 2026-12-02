@@ -34,7 +34,7 @@
     var body = ui.clear(document.querySelector("[data-body]"));
     if (!data.items.length) {
       var any = c.gps.total + c.dashcam.total;
-      body.appendChild(ui.emptyState("card-sim", any ? "No SIM card matches." : "No SIM cards yet. Import the SIM Excel file or add a SIM to start.", 9));
+      body.appendChild(ui.emptyState("card-sim", any ? "No SIM card matches." : "No SIM cards yet. Import the SIM Excel file or add a SIM to start.", 10));
       return;
     }
     var canManage = global.ItsSession.can("inventory.manage");
@@ -50,8 +50,9 @@
         el("td", { className: "mono nowrap", text: s.msisdn || "–" }),
         el("td", { className: "mono nowrap" }, [s.imsi ? s.imsi : el("span", { className: "muted", text: "Not received yet" })]),
         el("td", { text: PROFILE[s.profile] || s.profile }),
-        el("td", {}, [ui.badge(st[0], st[1])]),
+        el("td", {}, [ui.badge(st[0], st[1]), s.cancellation ? el("span", { className: "cell-sub", text: s.cancellation.batchNo + " · " + s.cancellation.statusLabel }) : null]),
         el("td", {}, [activation(s)]),
+        el("td", {}, [ui.usage(s.usage)]),
         el("td", { className: "muted", text: s.assetNo || "–" }),
         el("td", { className: "muted", text: s.location || "–" }),
         el("td", { className: "table__actions" }, [action]),
@@ -371,6 +372,16 @@
       state.page = 1;
       reload();
     }, 300));
+    // Links from SIM Consumption: ?category=gps|dashcam&q=<ICCID>.
+    var params = new URLSearchParams(global.location.search);
+    if (params.get("category") === "dashcam") {
+      state.category = "dashcam";
+      document.querySelectorAll("[data-category]").forEach(function (x) { x.setAttribute("aria-selected", x.getAttribute("data-category") === "dashcam" ? "true" : "false"); });
+    }
+    if (params.get("q")) {
+      state.q = params.get("q").trim().slice(0, 40);
+      document.querySelector("[data-search]").value = state.q;
+    }
     reload();
     loadNote().catch(function () {});
   });

@@ -247,7 +247,21 @@
     };
   }
 
+  /** Monthly data used, as a % of the SIM's allowance with the MB / GB underneath (80 %+ orange, 100 %+ red). */
+  function mb(v) {
+    return v >= 1024 ? (v / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " GB" : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " MB";
+  }
+  function usage(u) {
+    if (!u) return el("span", { className: "muted", text: "–" });
+    var tone = u.pct >= 100 ? " usage--over" : u.pct >= 80 ? " usage--high" : "";
+    return el("span", { className: "usage" + tone, title: "Usage till " + formatDate(u.usageTill) }, [
+      el("span", { className: "usage__pct", text: u.pct.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " %" }),
+      el("span", { className: "cell-sub", text: mb(u.mb) }),
+    ]);
+  }
+
   global.ItsUi = {
+    usage: usage, mb: mb,
     formatDate: formatDate, daysUntil: daysUntil, expiryChip: expiryChip, pager: pager, debounce: debounce,
     el: el, icon: icon, iconButton: iconButton, clear: clear, avatar: avatar, initials: initials,
     formatDateTime: formatDateTime, relativeTime: relativeTime, badge: badge, emptyState: emptyState,

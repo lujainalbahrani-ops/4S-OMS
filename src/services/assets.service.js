@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
 const fms = require("./fms.service");
 const tx = require("./transactions.service");
+const consumption = require("./consumption.service");
 
 /**
  * Assets. BQ FLEET fields are read-only here (they come from the sync); the
@@ -129,9 +130,10 @@ async function get(id) {
     db.query(
       `SELECT i.id, i.device_type, to_char(i.installed_on, 'YYYY-MM-DD') AS installed_on, i.technician_name, i.source, i.removed_at, to_char(i.removed_on, 'YYYY-MM-DD') AS removed_on, i.removal_reason,
               v.imei, v.serial_number, v.configuration_status, ai.serial_number AS ai_serial,
-              s.iccid, s.msisdn, s.profile, s.provider_status
+              s.iccid, s.msisdn, s.profile, s.provider_status, s.sim_category, cu.usage_mb, cu.usage_till
          FROM installations i JOIN devices v ON v.id = i.device_id
          LEFT JOIN devices ai ON ai.id = i.ai_camera_id LEFT JOIN sim_cards s ON s.id = i.sim_card_id
+         ${consumption.LATEST_USAGE_SQL}
         WHERE i.asset_id = $1 ORDER BY i.removed_at IS NULL DESC, i.created_at DESC`,
       [id]
     ),
@@ -154,7 +156,7 @@ async function get(id) {
     serialNumber: x.serial_number,
     configurationStatus: x.configuration_status,
     aiCamera: x.ai_serial,
-    sim: x.iccid ? { iccid: x.iccid, msisdn: x.msisdn, profile: x.profile, providerStatus: x.provider_status } : null,
+    sim: x.iccid ? { iccid: x.iccid, msisdn: x.msisdn, profile: x.profile, providerStatus: x.provider_status, usage: consumption.usageDto(x, x.sim_category) } : null,
     installedOn: x.installed_on,
     technician: x.technician_name,
     source: x.source,

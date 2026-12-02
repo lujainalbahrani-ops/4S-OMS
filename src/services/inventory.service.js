@@ -3,6 +3,8 @@
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const consumption = require("./consumption.service");
+const cancellation = require("./cancellation.service");
 
 /**
  * Inventory: devices (GPS, Dashcam, AI camera), SIM cards and PWAS records
@@ -62,6 +64,9 @@ function simDto(r) {
     notes: r.notes,
     assetNo: r.asset_no || null,
     createdAt: r.created_at,
+    // Latest weekly consumption (current billing month) and the cancellation batch (Public SIMs).
+    usage: consumption.usageDto(r, r.sim_category),
+    cancellation: r.batch_no ? { batchNo: r.batch_no, status: r.batch_status, statusLabel: cancellation.STATUS_LABEL[r.batch_status] } : null,
   };
 }
 
@@ -271,7 +276,7 @@ async function listSims({ category = "gps", status, provider, q, page = 1, pageS
     where.push(`(s.iccid ILIKE $${params.length} OR s.msisdn ILIKE $${params.length} OR s.imsi ILIKE $${params.length} OR s.location_text ILIKE $${params.length})`);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const select = `SELECT s.*, to_char(s.activation_date, 'YYYY-MM-DD') AS activation_date, inst.asset_no FROM sim_cards s LEFT JOIN LATERAL (SELECT a.asset_no FROM installations i JOIN assets a ON a.id = i.asset_id WHERE i.sim_card_id = s.id AND i.removed_at IS NULL LIMIT 1) inst ON true ${whereSql}`;
+  const select = `SELECT s.*, to_char(s.activation_date, 'YYYY-MM-DD') AS activation_date, inst.asset_no, cu.usage_mb, cu.usage_till, cb.batch_no, cb.status AS batch_status FROM sim_cards s LEFT JOIN LATERAL (SELECT a.asset_no FROM installations i JOIN assets a ON a.id = i.asset_id WHERE i.sim_card_id = s.id AND i.removed_at IS NULL LIMIT 1) inst ON true ${consumption.LATEST_USAGE_SQL} ${cancellation.SIM_BATCH_SQL} ${whereSql}`;
   if (all) {
     const { rows } = await db.query(`${select} ORDER BY s.sim_category DESC, s.iccid`, params);
     return rows.map(simDto);

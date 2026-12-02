@@ -12,7 +12,10 @@
      submitText(p) -> optional label for the Import button
      sampleExtra   -> [{ header, value(row) }]     extra columns for the valid-rows sample
      onImported(r) -> after a successful import
-   }) */
+     fields        -> [nodes] shown above the drop zone (e.g. a date)
+     previewUrl / importUrl may be functions (called with the preview for importUrl)
+     onPreview(p)  -> after each preview
+   }) -> dialog with refresh(): check the chosen file again (e.g. after a field changed) */
 (function (global, document) {
   "use strict";
 
@@ -119,7 +122,7 @@
       onSubmit: async function () {
         if (!file || !preview) throw new Error("Choose the Excel file first.");
         if (!o.toImport(preview)) throw new Error("There is nothing to import: no new or changed rows.");
-        var r = await global.ItsApi.uploadFile(o.importUrl, file);
+        var r = await global.ItsApi.uploadFile(typeof o.importUrl === "function" ? o.importUrl(preview) : o.importUrl, file);
         o.onImported(r);
       },
     });
@@ -143,10 +146,11 @@
       }
       ui.clear(result).appendChild(el("p", { className: "muted", text: "Reading " + f.name + "…" }));
       try {
-        var p = await global.ItsApi.uploadFile(o.previewUrl, f);
+        var p = await global.ItsApi.uploadFile(typeof o.previewUrl === "function" ? o.previewUrl() : o.previewUrl, f);
         if (file !== f) return;
         preview = p;
         renderPreview(result, f, p, o);
+        if (o.onPreview) o.onPreview(p);
         var n = o.toImport(p);
         submit.textContent = n ? (o.submitText ? o.submitText(p) : "Import " + n.toLocaleString() + " valid row" + (n === 1 ? "" : "s")) : "Nothing to import";
         submit.disabled = !n;
@@ -163,8 +167,10 @@
     });
 
     d.body.appendChild(el("div", { className: "inline-alert inline-alert--info" }, [ui.icon("info"), el("p", {}, o.intro)]));
+    (o.fields || []).forEach(function (n) { d.body.appendChild(n); });
     d.body.appendChild(zone);
     d.body.appendChild(result);
+    d.refresh = function () { if (file) pick(file); };
     return d;
   }
 

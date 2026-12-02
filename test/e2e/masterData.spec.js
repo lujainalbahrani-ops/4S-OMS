@@ -150,6 +150,26 @@ test("Sprints 3-4: technician link with QR code, Approvals tabs, Operations, FMS
   expect(problems).toEqual([]);
 });
 
+test("Sprint 5: SIM Consumption (analysis and imports) and Cancellation Batches open without errors", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.locator("a.nav__item", { hasText: "SIM Consumption" }).click();
+  await expect(page).toHaveURL(/\/admin\/consumption\.html$/);
+  await expect(page.getByRole("heading", { name: "SIM Consumption", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /Imports/ }).click();
+  await expect(page.locator('[data-panel="imports"]')).toBeVisible();
+  await page.getByRole("button", { name: "Import weekly file" }).click();
+  await expect(page.getByRole("heading", { name: "Import weekly consumption file" })).toBeVisible();
+  await expect(page.locator(".dialog [data-field=usageTill]")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.locator("a.nav__item", { hasText: "Cancellation Batches" }).click();
+  await expect(page).toHaveURL(/\/admin\/cancellation\.html$/);
+  await expect(page.getByRole("heading", { name: "Cancellation Batches", exact: true })).toBeVisible();
+  await expect(page.locator("[data-stats] .stat")).toHaveCount(4);
+  await expect(page.locator("[data-new]")).toContainText("waiting");
+  expect(problems).toEqual([]);
+});
 test("a department / project can be added", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);

@@ -58,8 +58,9 @@ test("after sign-in the shell shows status, the user and only permitted modules"
   // Wide window: sign-out in the user menu. Narrow window: inside the slide-out menu.
   await expect(page.locator("[data-sign-out]:visible")).toHaveCount(1);
   await expect(page.locator("a.nav__item", { hasText: "Users & Roles" })).toBeVisible();
-  // Modules of later sprints are listed but disabled (Approvals opened in Sprint 3, FMS Updates in Sprint 4).
-  await expect(page.locator(".nav__item", { hasText: "SIM Consumption" })).toHaveAttribute("aria-disabled", "true");
+  // Modules of later sprints are listed but disabled (SIM Consumption and Cancellation Batches opened in Sprint 5).
+  await expect(page.locator(".nav__item", { hasText: "Dashboard" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("a.nav__item", { hasText: "SIM Consumption" })).toBeVisible();
   await expect(page.locator("a.nav__item", { hasText: "Approvals" })).toBeVisible();
   expect(problems).toEqual([]);
 });
