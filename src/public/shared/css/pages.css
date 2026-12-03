@@ -660,6 +660,9 @@ a.dash-tile:hover { transform: translateY(-2px); box-shadow: var(--glass-shadow-
 .dash-mini .is-orange, .dash-mini .is-orange b { color: #ea580c; }
 .dash-mini .is-red, .dash-mini .is-red b { color: var(--color-danger); }
 html[data-theme="dark"] .dash-mini .is-orange, html[data-theme="dark"] .dash-mini .is-orange b { color: #fb923c; }
+/* The same orange for the 8–14 day bars of the offline chart. */
+.hbar__fill--orange, .legend__dot--orange { background: #ea580c; }
+html[data-theme="dark"] .hbar__fill--orange, html[data-theme="dark"] .legend__dot--orange { background: #fb923c; }
 .dash-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
 @media (max-width: 1200px) { .dash-three { grid-template-columns: minmax(0, 1fr); } }
 .hbar { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) 64px; gap: var(--space-2); align-items: center; margin: 7px 0; font-size: var(--text-sm); }

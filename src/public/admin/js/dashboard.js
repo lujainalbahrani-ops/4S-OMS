@@ -98,7 +98,7 @@
     if (!d.offlineByDept.length) off.appendChild(el("p", { className: "muted", text: "No GPS device is offline." }));
     var maxO = Math.max.apply(null, [1].concat(d.offlineByDept.map(function (x) { return x.total; })));
     d.offlineByDept.forEach(function (x) {
-      var row = hbar(x.name, [[x.over14, "bad", "> 14 days"], [x.d8to14, "warn", "8–14 days"], [x.upto7, "soft", "≤ 7 days"]], maxO, fmt(x.total));
+      var row = hbar(x.name, [[x.over14, "bad", "> 14 days"], [x.d8to14, "orange", "8–14 days"], [x.upto7, "soft", "≤ 7 days"]], maxO, fmt(x.total));
       if (can("inventory.view")) {
         var link = el("a", { className: "hbar-link", href: "/admin/offline.html" + (x.id ? "?departmentId=" + encodeURIComponent(x.id) : ""), title: "Open Offline GPS for " + x.name });
         while (row.firstChild) link.appendChild(row.firstChild);
