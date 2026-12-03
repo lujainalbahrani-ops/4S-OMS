@@ -133,8 +133,8 @@
       var themeBtn = el("button", { className: "usermenu__item", type: "button", "data-theme-toggle": "" }, [themeIcon, themeLabel]);
       themeBtn.addEventListener("click", function () {
         global.ItsTheme.set(global.ItsTheme.get() === "dark" ? "light" : "dark");
-        refreshTheme();
       });
+      global.addEventListener("its:theme", refreshTheme);
       refreshTheme();
       var outBtn = el("button", { className: "usermenu__item usermenu__item--danger", type: "button", "data-sign-out": "" }, [ui.icon("log-out"), el("span", { text: "Sign out" })]);
       outBtn.addEventListener("click", function () { signOut(outBtn); });
@@ -190,6 +190,26 @@
       if (footer) sidebar.insertBefore(block, footer);
       else sidebar.appendChild(block);
     }
+  }
+
+  // ---- Dark / light theme button in the top bar, next to the bell (the user menu keeps its option too).
+  function renderThemeButton() {
+    var bell = document.querySelector(".bell");
+    var host = bell || document.querySelector("[data-user]");
+    if (!host || !global.ItsTheme || document.querySelector("[data-theme-button]")) return;
+    var button = el("button", { type: "button", className: "btn btn--ghost btn--icon theme-button", "data-theme-button": "" });
+    function refresh() {
+      var dark = global.ItsTheme.get() === "dark";
+      ui.clear(button).appendChild(ui.icon(dark ? "sun" : "moon"));
+      var label = dark ? "Switch to light theme" : "Switch to dark theme";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.setAttribute("aria-pressed", dark ? "true" : "false");
+    }
+    button.addEventListener("click", function () { global.ItsTheme.set(global.ItsTheme.get() === "dark" ? "light" : "dark"); });
+    global.addEventListener("its:theme", refresh);
+    refresh();
+    host.parentNode.insertBefore(button, host);
   }
 
   // ---- Notification bell (top bar) and sidebar counts (Sprint 6).
@@ -287,6 +307,7 @@
     renderBreadcrumb(page);
     renderUserMenu(principal);
     renderBell();
+    renderThemeButton();
     loadNavCounts();
     global.ItsRefreshNavCounts = loadNavCounts;
 

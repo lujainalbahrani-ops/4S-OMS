@@ -154,6 +154,9 @@
   .topbar__user, .topbar__env { display: none; }
   .content { padding: var(--space-5) var(--space-4); }
 }
+/* Dark / light theme button (top bar) */
+.theme-button .icon { width: 18px; height: 18px; transition: transform var(--transition-base); }
+.theme-button:hover .icon { transform: rotate(-18deg); }
 /* Notification bell (Sprint 6) */
 .bell { position: relative; }
 .bell__button { position: relative; }

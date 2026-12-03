@@ -83,3 +83,10 @@ A checkbox on the sign-in form. Ticked, the session cookie of that browser lasts
 request still checks the user is active, and Sign out ends it at once. Unticked, nothing changes.
 Files: `models/access.schemas.js` (`remember`), `controllers/auth.controller.js`, `config/env.js`,
 `app.js`, `public/admin/js/login.js`, `.env.example`. Test: `test/integration/access.test.js`.
+
+### Dark / light theme button
+
+A moon / sun button in the top bar, next to the notification bell, switches the theme in one click
+(the user menu keeps its Dark theme / Light theme option; both stay in sync through the `its:theme` event
+from `theme.js`). The choice is saved in this browser. Files: `shared/js/theme.js`, `shared/js/shell.js`,
+`shared/css/shell.css`.

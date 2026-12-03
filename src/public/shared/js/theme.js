@@ -27,6 +27,8 @@
       } catch (e) {
         /* ignore */
       }
+      // Lets every theme control on the page (top-bar button, user menu) show the new state.
+      root.dispatchEvent(new root.CustomEvent("its:theme", { detail: v }));
     },
   };
 })(window);
