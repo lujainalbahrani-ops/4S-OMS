@@ -140,5 +140,11 @@ describe("Installed together, digit search, device location, asset profile", { s
     assert.deepEqual([a.driverDetails.position, a.driverDetails.personal, a.driverDetails.idNumber.slice(-4), a.driverDetails.idNumber.includes("2400")], ["Heavy Driver", false, "0801", false]);
     const full = (await admin.get(`/api/admin/assets/${ids.asset}`).expect(200)).body.data;
     assert.deepEqual([full.driverDetails.idNumber, full.driverDetails.mobile, full.driverDetails.personal], ["2400000801", "966500000801", true]);
+    assert.deepEqual(full.driverDetails.assignedAssets, [{ id: ids.asset, assetNo: "900-08-001", current: true }]);
+    // The same driver on a second asset: both profiles list both assets, each marking its own.
+    const second = (await one("INSERT INTO assets (asset_no, description) VALUES ('900-08-002', 'TEST TRUCK 2') RETURNING id")).id;
+    await q("INSERT INTO driver_assignments (asset_id, employee_id) VALUES ($1, $2)", [second, emp]);
+    const other = (await operator.get(`/api/admin/assets/${second}`).expect(200)).body.data;
+    assert.deepEqual(other.driverDetails.assignedAssets.map((x) => [x.assetNo, x.current]), [["900-08-001", false], ["900-08-002", true]]);
   });
 });

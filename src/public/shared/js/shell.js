@@ -74,13 +74,30 @@
       shell.setAttribute("data-nav-open", open ? "true" : "false");
       if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
     }
+    var narrow = global.matchMedia ? global.matchMedia("(max-width: 900px)") : { matches: false };
+    var label = el("span", { className: "visually-hidden" });
+    function syncLabel() {
+      var collapsed = document.documentElement.getAttribute("data-sidebar") === "collapsed";
+      label.textContent = narrow.matches ? "Open navigation" : collapsed ? "Expand sidebar" : "Collapse sidebar";
+      if (toggle) {
+        toggle.title = label.textContent;
+        if (!narrow.matches) toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      }
+    }
     if (toggle) {
       ui.clear(toggle);
       toggle.appendChild(ui.icon("menu"));
-      toggle.appendChild(el("span", { className: "visually-hidden", text: "Open navigation" }));
+      toggle.appendChild(label);
       toggle.addEventListener("click", function () {
-        setOpen(shell.getAttribute("data-nav-open") !== "true");
+        if (narrow.matches) return setOpen(shell.getAttribute("data-nav-open") !== "true");
+        var collapse = document.documentElement.getAttribute("data-sidebar") !== "collapsed";
+        if (collapse) document.documentElement.setAttribute("data-sidebar", "collapsed");
+        else document.documentElement.removeAttribute("data-sidebar");
+        try { global.localStorage.setItem("its-sidebar", collapse ? "collapsed" : "expanded"); } catch (e) { /* ignore */ }
+        syncLabel();
       });
+      if (narrow.addEventListener) narrow.addEventListener("change", syncLabel);
+      syncLabel();
     }
     if (scrim) scrim.addEventListener("click", function () { setOpen(false); });
     document.addEventListener("keydown", function (e) {
@@ -263,6 +280,10 @@
 
     var page = document.body.getAttribute("data-page");
     renderNav(nav, page, principal);
+    nav.querySelectorAll(".nav__item").forEach(function (a) {
+      var name = a.querySelector(".nav__label");
+      if (name && !a.title) a.title = name.textContent;
+    });
     renderBreadcrumb(page);
     renderUserMenu(principal);
     renderBell();

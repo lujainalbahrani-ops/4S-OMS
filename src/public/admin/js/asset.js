@@ -244,6 +244,17 @@
     return card("building-2", "Department / project", body, edit);
   }
   var showId = false;
+  /** The driver's current assets (mockup): this asset is marked, the others open their profile. */
+  function assignedAssets(list) {
+    if (!list.length) return null;
+    var rows = list.map(function (x) {
+      return el("div", { className: "drv-assets__row" }, x.current
+        ? [el("span", { className: "mono", text: x.assetNo }), el("span", { className: "drv-assets__this", text: "this asset" })]
+        : [el("a", { className: "mono link", href: "/admin/asset.html?id=" + encodeURIComponent(x.id), text: x.assetNo })]);
+    });
+    if (list.length > 1) rows.push(el("div", { className: "drv-assets__dup" }, [ui.badge("Duplicate driver", "warning")]));
+    return el("div", { className: "drv-assets" }, rows);
+  }
   function driverCard(a) {
     var hist = a.driverHistory || [];
     var cur = hist[0] && !hist[0].to ? hist[0] : null;
@@ -259,6 +270,7 @@
           ["Badge No.", a.driver.badge, "mono"],
           ["ID / Iqama", idText ? el("span", {}, [el("span", { className: "mono", text: idText }), toggle]) : null],
           ["Mobile No.", dd.mobile, "mono"],
+          ["Assigned assets", assignedAssets(dd.assignedAssets || [])],
         ]),
         el("div", {}, [ui.badge(dd.fromBqEmp === false ? "No longer in BQ EMP" : "From employee list (BQ EMP)", dd.fromBqEmp === false ? "warning" : "info")]),
         assignedBy(cur),

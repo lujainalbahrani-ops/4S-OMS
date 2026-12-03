@@ -132,10 +132,18 @@ async function get(id, principal = null) {
   // The current driver's details for the Driver card (personal data masked without employees.personal).
   const personal = Boolean(principal && (principal.permissions || []).includes("employees.personal"));
   const drv = (await db.query(
-    `SELECT e.position, e.mobile, e.id_number, e.source_present FROM driver_assignments da JOIN employees e ON e.id = da.employee_id
+    `SELECT e.id AS employee_id, e.position, e.mobile, e.id_number, e.source_present FROM driver_assignments da JOIN employees e ON e.id = da.employee_id
       WHERE da.asset_id = $1 AND da.ended_at IS NULL`,
     [id]
   )).rows[0];
+  // Every asset this driver is assigned to now (mockup: "Assigned assets", each a link to its profile).
+  const drvAssets = drv
+    ? (await db.query(
+        `SELECT a.id, a.asset_no FROM driver_assignments da JOIN assets a ON a.id = da.asset_id
+          WHERE da.employee_id = $1 AND da.ended_at IS NULL ORDER BY a.asset_no`,
+        [drv.employee_id]
+      )).rows
+    : [];
   const [installs, weight, pwas, ops, legacyDates] = await Promise.all([
     db.query(
       `SELECT i.id, i.device_type, to_char(i.installed_on, 'YYYY-MM-DD') AS installed_on, i.technician_name, i.source, i.removed_at, to_char(i.removed_on, 'YYYY-MM-DD') AS removed_on, i.removal_reason,
@@ -202,7 +210,7 @@ async function get(id, principal = null) {
       .sort((x, y) => order[x.document_type] - order[y.document_type])
       .map((d) => ({ type: d.document_type, month: d.exp_month, year: d.exp_year, expiryDate: d.expiry_date, expiryHijri: d.expiry_hijri, dateSource: d.date_source })),
     departmentHistory: deptHistory.rows.map((h) => ({ name: h.name, from: h.valid_from, to: h.valid_to, source: h.source, by: h.by_name })),
-    driverDetails: drv ? { position: drv.position || null, mobile: personal ? drv.mobile : maskTail(drv.mobile), idNumber: personal ? drv.id_number : maskTail(drv.id_number), personal, fromBqEmp: drv.source_present } : null,
+    driverDetails: drv ? { position: drv.position || null, mobile: personal ? drv.mobile : maskTail(drv.mobile), idNumber: personal ? drv.id_number : maskTail(drv.id_number), personal, fromBqEmp: drv.source_present, assignedAssets: drvAssets.map((x) => ({ id: x.id, assetNo: x.asset_no, current: x.id === id })) } : null,
     driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
     assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),
     equipment,

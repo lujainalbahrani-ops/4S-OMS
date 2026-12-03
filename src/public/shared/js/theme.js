@@ -9,6 +9,12 @@
     /* storage unavailable: keep light */
   }
   root.document.documentElement.setAttribute("data-theme", theme);
+  // Desktop sidebar: expanded or collapsed to icons (localStorage "its-sidebar").
+  try {
+    if (root.localStorage.getItem("its-sidebar") === "collapsed") root.document.documentElement.setAttribute("data-sidebar", "collapsed");
+  } catch (e) {
+    /* ignore */
+  }
   root.ItsTheme = {
     get: function () {
       return root.document.documentElement.getAttribute("data-theme") || "light";

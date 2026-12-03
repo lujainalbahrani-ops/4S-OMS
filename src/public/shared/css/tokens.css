@@ -1,6 +1,7 @@
-/* Design tokens — "Graphite & Ember".
-   Graphite chrome, warm light work area, Bin Quraya red with safety-orange
-   accents. Fonts are self-hosted (CSP allows same-origin fonts only):
+/* Design tokens — "Violet & Blue glass" (chosen 3 Dec 2026, replaces "Graphite & Ember").
+   Bright frosted work area, transparent glass sidebar, violet-to-blue accents, no orange.
+   The --brand-red-* / --brand-orange-* names are kept so every component keeps working;
+   they now hold violet and blue. Fonts are self-hosted (CSP allows same-origin fonts only):
    Fira Sans for text, Fira Code for identifiers (SIL Open Font License 1.1).
    Light theme by default; [data-theme="dark"] on <html> switches to dark. */
 
@@ -15,49 +16,58 @@
   color-scheme: light;
 
   /* Brand ---------------------------------------------------------------- */
-  --brand-red-700: #a3201d;
-  --brand-red-600: #c62828;
-  --brand-red-500: #e0453a;
-  --brand-orange-600: #ea580c;
-  --brand-orange-500: #f97316;
-  --brand-gradient: linear-gradient(135deg, #c62828 0%, #e0453a 45%, #f97316 100%);
-  --brand-gradient-soft: linear-gradient(135deg, rgba(198, 40, 40, 0.12), rgba(249, 115, 22, 0.12));
+  --brand-red-700: #4a36c4;
+  --brand-red-600: #5b48d6;
+  --brand-red-500: #6d4fe0;
+  --brand-orange-600: #2f6ff0;
+  --brand-orange-500: #3b82f6;
+  --brand-gradient: linear-gradient(135deg, #7b5cf0 0%, #5f6ef2 55%, #3b82f6 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(123, 92, 240, 0.12), rgba(59, 130, 246, 0.12));
+  /* Glass surfaces */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-blur: 20px;
+  --glass-shadow: 0 1px 2px rgba(40, 30, 90, 0.05), 0 12px 32px rgba(60, 50, 140, 0.08);
+  --glass-shadow-hover: 0 2px 4px rgba(40, 30, 90, 0.06), 0 18px 40px rgba(60, 50, 140, 0.14);
+  --hero-bg: radial-gradient(120% 140% at 100% 0%, rgba(59, 111, 240, 0.55), transparent 55%), radial-gradient(90% 120% at 70% 120%, rgba(109, 79, 224, 0.55), transparent 60%), linear-gradient(135deg, #15141d, #211a33);
 
   /* Kept for components written against the Sprint 0 names. */
-  --color-primary-900: #14171c;
-  --color-primary-800: #1c2027;
-  --color-primary-700: #a3201d;
-  --color-primary-600: #c62828;
-  --color-primary-500: #e0453a;
-  --color-primary-100: #fde8e6;
-  --color-primary-50: #fef4f3;
-  --color-accent-700: #c2410c;
-  --color-accent-500: #f97316;
-  --color-accent-100: #fff1e6;
+  --color-primary-900: #15141d;
+  --color-primary-800: #211a33;
+  --color-primary-700: #4a36c4;
+  --color-primary-600: #5b48d6;
+  --color-primary-500: #6d4fe0;
+  --color-primary-100: #ebe6fd;
+  --color-primary-50: #f4f1fe;
+  --color-accent-700: #1d4ed8;
+  --color-accent-500: #3b82f6;
+  --color-accent-100: #e6efff;
 
   /* Surfaces & text ----------------------------------------------------- */
-  --color-bg: #f3f4f6;
-  --color-bg-glow: radial-gradient(1200px 420px at 85% -120px, rgba(249, 115, 22, 0.10), transparent 70%),
-    radial-gradient(900px 380px at 10% -160px, rgba(198, 40, 40, 0.08), transparent 70%);
+  --color-bg: #f3f4fa;
+  --color-bg-glow: radial-gradient(900px 600px at 0% 0%, rgba(214, 205, 255, 0.75), transparent 65%),
+    radial-gradient(900px 640px at 100% 10%, rgba(214, 226, 255, 0.8), transparent 65%),
+    radial-gradient(900px 600px at 45% 110%, rgba(233, 228, 255, 0.85), transparent 65%);
   --color-surface: #ffffff;
   --color-surface-muted: #f8f9fb;
   --color-surface-raised: #ffffff;
-  --color-surface-hover: #f5f6f8;
+  --color-surface-hover: rgba(109, 79, 224, 0.05);
   --color-border: #e6e8ec;
   --color-border-strong: #d3d6dc;
-  --color-text: #171a1f;
+  --color-text: #15171f;
   --color-text-muted: #5b616b;
   --color-text-subtle: #8a909a;
   --color-text-inverse: #ffffff;
-  --color-link: #b4231f;
+  --color-link: #4f46e5;
 
   /* Status --------------------------------------------------------------- */
   --color-success: #15803d;
   --color-success-bg: #e8f6ee;
   --color-success-border: #bfe6cd;
-  --color-warning: #b45309;
-  --color-warning-bg: #fff4e5;
-  --color-warning-border: #fcd9a8;
+  --color-warning: #8a6d00;
+  --color-warning-bg: #fbf5d6;
+  --color-warning-border: #ecdc8e;
   --color-danger: #b91c1c;
   --color-danger-bg: #fdecec;
   --color-danger-border: #f6c3c3;
@@ -66,20 +76,22 @@
   --color-info-border: #d9dde3;
 
   /* Chrome (sidebar) ----------------------------------------------------- */
-  --sidebar-bg: #14171c;
-  --sidebar-bg-2: #1b1f26;
-  --sidebar-text: #aab0ba;
+  --sidebar-bg: rgba(255, 255, 255, 0.3);
+  --sidebar-bg-2: rgba(255, 255, 255, 0.3);
+  --sidebar-text: #2a2840;
   --sidebar-text-active: #ffffff;
-  --sidebar-heading: #6c7380;
-  --sidebar-item-hover: rgba(255, 255, 255, 0.05);
-  --sidebar-item-active: rgba(255, 255, 255, 0.09);
-  --sidebar-border: rgba(255, 255, 255, 0.07);
+  --sidebar-heading: #8a85a0;
+  --sidebar-name: #15171f;
+  --sidebar-item-hover: rgba(255, 255, 255, 0.6);
+  --sidebar-item-active: rgba(255, 255, 255, 0.7);
+  --sidebar-border: rgba(255, 255, 255, 0.75);
   --sidebar-width: 264px;
-  --topbar-bg: rgba(255, 255, 255, 0.72);
+  --topbar-bg: rgba(255, 255, 255, 0.42);
   --topbar-height: 64px;
 
   /* Typography ----------------------------------------------------------- */
-  --font-sans: "Fira Sans", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Fira Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Fira Sans", system-ui, sans-serif;
   --font-mono: "Fira Code", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
@@ -108,18 +120,18 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
   --shadow-xs: 0 1px 2px rgba(16, 20, 28, 0.05);
   --shadow-sm: 0 1px 2px rgba(16, 20, 28, 0.04), 0 2px 6px rgba(16, 20, 28, 0.05);
   --shadow-md: 0 1px 3px rgba(16, 20, 28, 0.05), 0 8px 24px rgba(16, 20, 28, 0.07);
   --shadow-lg: 0 4px 12px rgba(16, 20, 28, 0.08), 0 24px 56px rgba(16, 20, 28, 0.16);
-  --shadow-brand: 0 6px 18px rgba(198, 40, 40, 0.28);
+  --shadow-brand: 0 6px 18px rgba(91, 72, 214, 0.3);
   --content-max-width: 1320px;
-  --focus-ring: 0 0 0 3px rgba(224, 69, 58, 0.32);
+  --focus-ring: 0 0 0 3px rgba(109, 79, 224, 0.3);
 
   /* Motion --------------------------------------------------------------- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -130,8 +142,14 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --color-bg: #0e1014;
-  --color-bg-glow: radial-gradient(1200px 420px at 85% -120px, rgba(249, 115, 22, 0.10), transparent 70%),
-    radial-gradient(900px 380px at 10% -160px, rgba(198, 40, 40, 0.12), transparent 70%);
+  --color-bg-glow: radial-gradient(900px 600px at 0% 0%, rgba(109, 79, 224, 0.22), transparent 65%),
+    radial-gradient(900px 640px at 100% 10%, rgba(59, 130, 246, 0.16), transparent 65%);
+  --glass-bg: rgba(28, 30, 42, 0.72);
+  --glass-bg-strong: rgba(30, 32, 46, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.3);
+  --glass-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.4);
+  --table-head-bg: rgba(30, 32, 46, 0.92);
   --color-surface: #161920;
   --color-surface-muted: #1b1f27;
   --color-surface-raised: #1c2029;
@@ -141,9 +159,10 @@
   --color-text: #eceef2;
   --color-text-muted: #a3a9b4;
   --color-text-subtle: #767d89;
-  --color-link: #ff8a7a;
-  --color-primary-100: rgba(224, 69, 58, 0.18);
-  --color-primary-50: rgba(224, 69, 58, 0.1);
+  --color-link: #a99dff;
+  --color-primary-100: rgba(109, 79, 224, 0.22);
+  --color-primary-50: rgba(109, 79, 224, 0.12);
+  --color-surface-hover: rgba(255, 255, 255, 0.05);
 
   --color-success: #4ade80;
   --color-success-bg: rgba(74, 222, 128, 0.12);
@@ -158,9 +177,14 @@
   --color-info-bg: rgba(194, 199, 208, 0.1);
   --color-info-border: rgba(194, 199, 208, 0.22);
 
-  --sidebar-bg: #0a0c0f;
-  --sidebar-bg-2: #111419;
-  --topbar-bg: rgba(14, 16, 20, 0.72);
+  --sidebar-bg: rgba(14, 15, 22, 0.55);
+  --sidebar-bg-2: rgba(14, 15, 22, 0.55);
+  --sidebar-text: #c9c7d9;
+  --sidebar-heading: #807c98;
+  --sidebar-name: #ffffff;
+  --sidebar-item-hover: rgba(255, 255, 255, 0.06);
+  --sidebar-border: rgba(255, 255, 255, 0.07);
+  --topbar-bg: rgba(14, 15, 22, 0.55);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.45), 0 24px 56px rgba(0, 0, 0, 0.55);

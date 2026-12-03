@@ -16,7 +16,11 @@
   function tile(label, value, sub, opts) {
     var o = opts || {};
     var link = o.href && (!o.permission || can(o.permission));
-    var children = [el("span", { className: "dash-tile__label", text: label })];
+    var head = el("div", { className: "dash-tile__head" }, [
+      el("span", { className: "dash-tile__label", text: label }),
+      o.icon ? el("span", { className: "dash-tile__icon" + (o.tone ? " dash-tile__icon--" + o.tone : "") }, [ui.icon(o.icon)]) : null,
+    ]);
+    var children = [head];
     if (o.mini) children.push(el("div", { className: "dash-mini" }, o.mini.map(function (m) { return el("div", { className: m[2] ? "is-" + m[2] : "" }, [el("b", { text: fmt(m[0]) }), m[1]]); })));
     else children.push(el("span", { className: "dash-tile__value" + (o.tone ? " dash-tile__value--" + o.tone : ""), text: value }));
     if (sub) children.push(el("span", { className: "dash-tile__sub", text: sub }));
@@ -37,40 +41,40 @@
     var i = d.installed;
     ui.clear(document.querySelector("[data-installed]")).append(
       // One GPS per asset, so "Installed GPS" is also the number of assets in the Assets module.
-      tile("Installed GPS", fmt(i.gps), dept, { href: "/admin/assets.html", permission: "assets.view", id: "gps" }),
-      tile("Installed Dashcams", fmt(i.dashcam), i.gps ? Math.round((i.dashcam / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "dashcam" }),
-      tile("Installed AI cameras", fmt(i.aiCameras), "with Dashcams", { id: "ai" }),
-      tile("Installed weight sensors", fmt(i.weightSensors), i.gps ? Math.round((i.weightSensors / i.gps) * 100) + "% of GPS assets" : "", { id: "weight" }),
-      tile("Installed PWAS", fmt(i.pwas), i.gps ? Math.round((i.pwas / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "pwas" })
+      tile("Installed GPS", fmt(i.gps), dept, { href: "/admin/assets.html", permission: "assets.view", id: "gps", icon: "map-pin" }),
+      tile("Installed Dashcams", fmt(i.dashcam), i.gps ? Math.round((i.dashcam / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "dashcam", icon: "camera" }),
+      tile("Installed AI cameras", fmt(i.aiCameras), "with Dashcams", { id: "ai", icon: "sparkles" }),
+      tile("Installed weight sensors", fmt(i.weightSensors), i.gps ? Math.round((i.weightSensors / i.gps) * 100) + "% of GPS assets" : "", { id: "weight", icon: "gauge" }),
+      tile("Installed PWAS", fmt(i.pwas), i.gps ? Math.round((i.pwas / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "pwas", icon: "radio" })
     );
     var p = d.pending;
     ui.clear(document.querySelector("[data-pending]")).append(
-      tile("Operations waiting for approval", fmt(p.approvals + p.returned), p.returned ? p.returned + " returned by Operators" : "technician submissions", { href: "/admin/approvals.html", permission: "operations.approve", tone: p.approvals + p.returned ? "warn" : null, id: "approvals" }),
-      tile("FMS updates waiting", fmt(p.fmsWaiting), p.fmsOldest ? "oldest " + ui.relativeTime(p.fmsOldest).toLowerCase() : "the FMS is up to date", { href: "/admin/fms.html", permission: "fms.confirm", tone: p.fmsWaiting ? "warn" : null, id: "fms" }),
-      tile("Duplicate drivers", fmt(p.duplicateDrivers), "drivers on more than one asset", { href: "/admin/drivers.html", permission: "assets.view", tone: p.duplicateDrivers ? "warn" : null, id: "duplicates" }),
+      tile("Operations waiting for approval", fmt(p.approvals + p.returned), p.returned ? p.returned + " returned by Operators" : "technician submissions", { href: "/admin/approvals.html", permission: "operations.approve", tone: p.approvals + p.returned ? "warn" : null, id: "approvals", icon: "clipboard-check" }),
+      tile("FMS updates waiting", fmt(p.fmsWaiting), p.fmsOldest ? "oldest " + ui.relativeTime(p.fmsOldest).toLowerCase() : "the FMS is up to date", { href: "/admin/fms.html", permission: "fms.confirm", tone: p.fmsWaiting ? "warn" : null, id: "fms", icon: "refresh-cw" }),
+      tile("Duplicate drivers", fmt(p.duplicateDrivers), "drivers on more than one asset", { href: "/admin/drivers.html", permission: "assets.view", tone: p.duplicateDrivers ? "warn" : null, id: "duplicates", icon: "steering-wheel" }),
       d.wasl
-        ? tile("New WASL forms to create", fmt(d.wasl.newForms), "GPS installed / replaced on 007- trucks", { href: "/admin/wasl.html?tab=new", permission: "wasl.manage", tone: d.wasl.newForms ? "warn" : null, id: "wasl" })
-        : tile("New WASL forms to create", "—", "WASL & TGA users only", { muted: true })
+        ? tile("New WASL forms to create", fmt(d.wasl.newForms), "GPS installed / replaced on 007- trucks", { href: "/admin/wasl.html?tab=new", permission: "wasl.manage", tone: d.wasl.newForms ? "warn" : null, id: "wasl", icon: "file-check" })
+        : tile("New WASL forms to create", "—", "WASL & TGA users only", { muted: true, icon: "file-check" })
     );
     var a = d.attention;
     var u = a.usage;
     var oc = d.wasl && d.wasl.operationCards;
     ui.clear(document.querySelector("[data-attention]")).append(
       oc ? tile("Operation cards · 007- trucks", null, oc.total ? "trucks 20 years or older do not need one" : "No 007- trucks in this department.", {
-        href: "/admin/wasl.html?tab=exp", permission: "wasl.manage", id: "operation-cards",
+        href: "/admin/wasl.html?tab=exp", permission: "wasl.manage", id: "operation-cards", icon: "id-card",
         mini: [[oc.total, "total", null], [oc.valid, "valid", null], [oc.expiring, "expiring ≤ 30 days", oc.expiring ? "warn" : null], [oc.expired, "expired", oc.expired ? "bad" : null]],
       }) : null,
       u ? tile("SIM consumption · " + u.month, null, "usage till " + ui.formatDate(u.usageTill) + (u.installedOnly ? " · installed SIMs in this department" : ""), {
-        href: "/admin/consumption.html", permission: "inventory.view", id: "usage",
+        href: "/admin/consumption.html", permission: "inventory.view", id: "usage", icon: "card-sim",
         mini: [[u.over100, "≥ 100 %", u.over100 ? "bad" : null], [u.over80, "≥ 80 %", u.over80 ? "warn" : null], [u.installedZero, "installed · 0 %", null]],
-      }) : tile("SIM consumption", "—", "no weekly file imported yet", { href: "/admin/consumption.html", permission: "inventory.view", muted: true }),
+      }) : tile("SIM consumption", "—", "no weekly file imported yet", { href: "/admin/consumption.html", permission: "inventory.view", muted: true, icon: "card-sim" }),
       tile("Devices requiring configuration", null, a.configuration.installedOnly ? "installed in this department" : "installed and in stock", {
-        href: "/admin/devices.html", permission: "inventory.view", id: "configuration",
+        href: "/admin/devices.html", permission: "inventory.view", id: "configuration", icon: "settings",
         mini: [[a.configuration.gps, "GPS", a.configuration.gps ? "warn" : null], [a.configuration.dashcam, "Dashcam", a.configuration.dashcam ? "warn" : null]],
       }),
-      tile("Assets without a driver", fmt(a.withoutDriver), "GPS assets with no driver assigned", { href: "/admin/drivers.html?tab=nodriver" + (state.departmentId ? "&departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "assets.view", tone: a.withoutDriver ? "warn" : null, id: "nodriver" }),
+      tile("Assets without a driver", fmt(a.withoutDriver), "GPS assets with no driver assigned", { href: "/admin/drivers.html?tab=nodriver" + (state.departmentId ? "&departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "assets.view", tone: a.withoutDriver ? "warn" : null, id: "nodriver", icon: "user" }),
       tile("Offline GPS devices", null, "from the offline report", {
-        href: "/admin/offline.html" + (state.departmentId ? "?departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "inventory.view", id: "offline",
+        href: "/admin/offline.html" + (state.departmentId ? "?departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "inventory.view", id: "offline", icon: "satellite-dish",
         mini: [[a.offline.total, "offline", a.offline.total ? "warn" : null], [a.offline.over14, "> 14 days", a.offline.over14 ? "bad" : null], [a.offline.d8to14, "8–14 days", null]],
       })
     );
