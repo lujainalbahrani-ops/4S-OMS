@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "start:replit": "node scripts/migrate.js up && node server.js",
     "dev": "nodemon --watch server.js --watch src --ext js,json server.js",
     "lint": "eslint .",
     "test": "node scripts/run-tests.js test/unit test/integration",
@@ -19,6 +20,7 @@
     "check": "npm run lint && npm test",
     "db:check": "node scripts/db-check.js",
     "preflight": "node scripts/preflight.js",
+    "preflight:replit": "node scripts/preflight.js --from-environment --target replit",
     "db:migrate": "node scripts/migrate.js up",
     "db:migrate:status": "node scripts/migrate.js status",
     "admin:create": "node scripts/create-admin.js",

@@ -10,6 +10,11 @@
  * It is never accepted on the command line, from a file or from an environment
  * variable, so it cannot end up in shell history, logs or the repository.
  * There are no default or seeded accounts in this application.
+ *
+ * Hosted production database (e.g. Replit, whose published app has its own database):
+ *   npm run admin:create -- --email you@company.com --name "Your Name" --ask-database-url
+ * asks for that database's connection address with hidden input too (used for this run only,
+ * never stored or printed), and connects in production mode.
  */
 
 const { getConfig } = require("../src/config/env");
@@ -24,6 +29,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--email") out.email = argv[++i];
     else if (argv[i] === "--name") out.name = argv[++i];
+    else if (argv[i] === "--ask-database-url") out.askDatabaseUrl = true;
     else if (argv[i] === "--help" || argv[i] === "-h") out.help = true;
   }
   return out;
@@ -62,7 +68,7 @@ function askHidden(prompt) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const usage = 'Usage: npm run admin:create -- --email you@company.com --name "Your Name"';
+  const usage = 'Usage: npm run admin:create -- --email you@company.com --name "Your Name" [--ask-database-url]';
   if (args.help) return console.log(usage);
   if (!args.email || !args.name) {
     console.error(usage);
@@ -74,6 +80,16 @@ async function main() {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) throw new Error("That email address is not valid.");
   if (!name || name.length > 100) throw new Error("The name must be 1 to 100 characters.");
   if (!process.stdin.isTTY) throw new Error("Run this in an interactive terminal: the password must be typed, not piped.");
+
+  if (args.askDatabaseUrl) {
+    const url = (await askHidden("Production database address (DATABASE_URL, hidden): ")).trim();
+    if (!/^postgres(ql)?:\/\//i.test(url)) throw new Error("That is not a postgres:// connection address.");
+    process.env.DATABASE_URL = url;
+    process.env.NODE_ENV = "production";
+    // Production settings are checked on start; this command does not use sessions, so a throw-away
+    // secret is enough when the shell has none.
+    if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) process.env.SESSION_SECRET = require("node:crypto").randomBytes(48).toString("hex");
+  }
 
   const config = getConfig();
   if (!config.db.configured) throw new Error("DATABASE_URL is not set (see LOCAL_DEVELOPMENT_SETUP.md).");

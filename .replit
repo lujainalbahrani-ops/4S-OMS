@@ -1,0 +1,17 @@
+# Replit setup for 4S-OMS — read docs/REPLIT_DEPLOYMENT.md first.
+# Secrets are never written here: use the Secrets tool (workspace) and the
+# Production app secrets (Publishing > Adjust settings). Choose "Reserved VM" as the
+# deployment type in the Publishing tool.
+modules = ["nodejs-20"]
+
+# Run button (workspace): the same start as the published app, against the workspace database.
+# The database is brought up to date first (the app refuses to start otherwise).
+run = ["sh", "-c", "NODE_ENV=production HOST=0.0.0.0 PORT=3100 npm run start:replit"]
+
+[deployment]
+build = "npm ci --omit=dev"
+run = ["sh", "-c", "NODE_ENV=production HOST=0.0.0.0 PORT=3100 npm run start:replit"]
+
+[[ports]]
+localPort = 3100
+externalPort = 80

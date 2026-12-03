@@ -15,10 +15,21 @@ const logger = require("../utils/logger");
 
 let pool = null;
 
+/**
+ * Connection settings for DATABASE_SSL. When it is set, the URL's own sslmode / ssl parameters are
+ * removed so they cannot override it (node-postgres lets the URL win).
+ */
+function connectionSettings(url, sslMode) {
+  if (!sslMode) return { connectionString: url };
+  const u = new URL(url);
+  for (const k of ["sslmode", "ssl", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) u.searchParams.delete(k);
+  return { connectionString: u.toString(), ssl: { rejectUnauthorized: sslMode === "verify" } };
+}
+
 function createPool(overrides = {}) {
   const { db } = getConfig();
   const p = new Pool({
-    connectionString: overrides.connectionString || db.url,
+    ...connectionSettings(overrides.connectionString || db.url, db.ssl),
     max: overrides.max || db.poolMax,
     idleTimeoutMillis: db.idleTimeoutMs,
     connectionTimeoutMillis: db.connectionTimeoutMs,
@@ -86,4 +97,4 @@ function setPoolForTesting(testPool) {
   pool = testPool;
 }
 
-module.exports = { getPool, createPool, query, withTransaction, closePool, isConfigured, setPoolForTesting };
+module.exports = { getPool, createPool, query, withTransaction, closePool, isConfigured, setPoolForTesting, connectionSettings };

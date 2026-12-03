@@ -135,6 +135,11 @@ function buildConfig(source = process.env) {
     sessionSecretEphemeral = true;
   }
 
+  // DATABASE_SSL (optional): "no-verify" = encrypted without checking the certificate (Replit's
+  // production database, as Replit recommends), "verify" = encrypted and checked, unset = as the URL says.
+  const sslMode = String(source.DATABASE_SSL || "").trim().toLowerCase();
+  if (sslMode && !["no-verify", "verify"].includes(sslMode)) throw new ConfigError('DATABASE_SSL must be "no-verify", "verify" or empty');
+
   const uploadsRoot = path.resolve(PROJECT_ROOT, source.UPLOADS_ROOT || "./storage/uploads");
   const publicDir = path.join(PROJECT_ROOT, "src", "public");
 
@@ -155,6 +160,7 @@ function buildConfig(source = process.env) {
       host: database ? database.host : null,
       name: database ? database.database : null,
       poolMax: toInt(source.DB_POOL_MAX, 10, { min: 1, max: 50, name: "DB_POOL_MAX" }),
+      ssl: sslMode || null,
       idleTimeoutMs: 60_000,
       connectionTimeoutMs: 3_000,
     },

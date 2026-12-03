@@ -57,3 +57,29 @@ test("development secrets and DMS databases are refused", () => {
   const dms = checkEnv({ ...good(), DATABASE_URL: "postgres://oms_app:x@127.0.0.1:5432/bqs_dms" });
   assert.match(dms.errors.join("\n"), /looks like a DMS database/);
 });
+
+// Replit deployment (fictional values): the app listens on 0.0.0.0 behind Replit's proxy (set by .replit),
+// files are kept in the database, and Replit creates the database user.
+const replit = () => ({
+  TRUST_PROXY: "true",
+  COOKIE_SECURE: "true",
+  APP_BASE_URL: "https://oms-example.replit.app",
+  SESSION_SECRET: crypto.randomBytes(48).toString("hex"),
+  DATABASE_URL: "postgresql://neondb_owner:secret@db.example.test:5432/neondb",
+  DATABASE_SSL: "no-verify",
+  INTEGRATION_SECRET_KEY: crypto.randomBytes(32).toString("hex"),
+});
+
+test("Replit: a complete configuration passes; the company-server rules do not apply", () => {
+  const r = checkEnv({ ...replit(), HOST: "0.0.0.0", PORT: "3000" }, { target: "replit" });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => /database owner \(normal on Replit/.test(w)));
+  assert.ok(!r.warnings.some((w) => /sslmode/.test(w)));
+});
+
+test("Replit: missing secrets and http addresses are still refused", () => {
+  const r = checkEnv({ ...replit(), SESSION_SECRET: "short", TRUST_PROXY: "", APP_BASE_URL: "http://oms-example.replit.app", COOKIE_SECURE: "false" }, { target: "replit" });
+  const text = r.errors.join("\n");
+  for (const m of [/SESSION_SECRET must be at least 32/, /COOKIE_SECURE must be true/, /TRUST_PROXY must be true behind Replit/, /APP_BASE_URL must be the https:\/\/ address of the published app/]) assert.match(text, m);
+  assert.match(checkEnv({ ...replit(), DATABASE_SSL: "maybe" }, { target: "replit" }).errors.join("\n"), /DATABASE_SSL must be/);
+});
