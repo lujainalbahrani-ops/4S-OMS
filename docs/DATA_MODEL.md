@@ -30,6 +30,7 @@ How to review: read §1 (what changed) and §8 (your decisions and their effect)
 | AI Lookup | **Added** `lookup_runs`, `lookup_differences` | CR-13 |
 | Files | **Changed** `attachments`: also holds offline-GPS proofs, WASL Istimara / exported forms and WASL driver Iqama pictures | CR-9, CR-14 |
 | Platform | **Added** `notifications`, `notification_reads`, `app_settings`, `technician_access_links` | CR-3, CR-8 notifications; allowances and low-stock threshold; R-02 technician access |
+| Legacy data | **Added** legacy_import_runs, legacy_cancelled_sims, legacy_installation_dates (Sprint 8, migration 019: history from the old workbook that had no other home) | Go-live |
 | Removed | `configuration_events.resulting_status` (always Configured, CR-2) | CR-2 |
 
 Result: **48 business tables** (plus `sessions` and `schema_migrations`), up from 21.
@@ -562,6 +563,9 @@ erDiagram
 | `wasl_drivers` | Drivers used only for WASL (not employees) | `full_name`, `id_number` unique (restricted), `birth_date`, `mobile`, `is_active`, `import_batch_id`; Iqama picture in `attachments` |
 | `wasl_forms` | Every exported WASL form | `form_no` unique (WF-0001) · `asset_id` · `wasl_driver_id` · `template_id` · `filled_values` (exactly what was written) · `status` (`exported` · `sent_to_iot` · `integration_completed` · `oc_printed`) · `exported_by_user_id`, `exported_at`; Istimara and exported file in `attachments` |
 | `wasl_form_status_history` | Status changes with remarks | `status`, `remarks` (optional), `changed_by_user_id`, `changed_at` |
+| `legacy_import_runs` | Each import of the old Installations Tracking workbook (Sprint 8) | `file_name`, `file_sha256`, `sections` (what was ticked), `summary` (counts and what was applied), `exceptions` (every exception row), `imported_by_user_id`, `imported_at` |
+| `legacy_cancelled_sims` | SIMs cancelled before 4S-OMS (sheet *CANCELLED SIMs*). History only: never inventory, never installable | `iccid` unique · `msisdn` · `sim_category` · `sim_type`, `service_profile`, `provider_status` as written · `activated_on` · `removal_note` / `comment` (the workbook's notes) · `source_row` · `run_id` |
+| `legacy_installation_dates` | Earlier installation dates of assets installed several times (sheet *Repetitive Installations*), shown on the asset profile | `asset_no` / `asset_key` · `asset_id` (empty if the asset is not in the Assets module) · `device_type` · `seq` (1st, 2nd…) · `installed_on` · unique (`asset_key`, `device_type`, `seq`) |
 | `offline_gps_cases` | Offline GPS log (CR-14) | From the file: `asset_no_raw`, `department_id`, `gps_imei`, `sim_iccid`, `sim_no`, `sim_profile`, `configuration_status` (`configured` / `pending`), `last_communication_on` (= Offline since). Matching: `asset_id` (empty if unknown), `system_check` (`match` · `differs` · `unknown_asset`) + detail, `offline_again`. Lifecycle: `status` (`offline` · `back_online` · `gps_removed`), `fixing_operation` (`gps_replaced` · `sim_replaced` · `configuration_done` · `maintenance` · `not_in_latest_report`), `closed_on`, `closed_by_user_id`, `notes`; proof in `attachments`. One open case per IMEI. `first_import_id`, `last_import_id`. |
 | `lookup_runs` | AI Lookup comparisons (CR-13) | `lookup_type` (`department` / `driver`), `import_batch_id`, counts (compared, differences, problems, matched, ignored, skipped) |
 | `lookup_differences` | Each difference found | `lookup_run_id`, `asset_id`, `system_value`, `file_value`, `status` (`open` · `confirmed`), `confirmed_by_user_id`, `confirmed_at`, `kept_both` (driver already on another asset) |
@@ -597,7 +601,7 @@ erDiagram
 | 5 | SIM consumption and cancellation | `sim_consumption_imports`, `sim_consumption_records`, `cancellation_batches`, `cancellation_batch_items` |
 | 6 | Dashboard, reports, Offline GPS, AI Lookup | `offline_gps_cases`, `lookup_runs`, `lookup_differences` (+ reporting views) |
 | 7 | Trucks Management (WASL) | `wasl_templates`, `wasl_drivers`, `wasl_forms`, `wasl_form_status_history` |
-| 8 | Legacy data migration and go-live preparation | none new (migration scripts and exception reports) |
+| 8 | Legacy data migration and go-live preparation | `legacy_import_runs`, `legacy_cancelled_sims`, `legacy_installation_dates` (blank installation dates and weekly consumption go into the existing tables) |
 
 The sprint list grows from the Blueprint's six to eight because of the new modules (CR-9, CR-13, CR-14, CR-16). The order can change; tables only depend on tables from earlier sprints.
 

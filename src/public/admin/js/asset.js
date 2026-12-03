@@ -152,6 +152,13 @@
         return { title: (h.type === "gps" ? "GPS " : "Dashcam ") + (h.imei || ""), meta: (h.installedOn ? ui.formatDate(h.installedOn) : "?") + " → " + (h.removedOn ? ui.formatDate(h.removedOn) : "?") + (h.removalReason ? " · " + h.removalReason : "") };
       }), ""));
     }
+    if (e.legacyDates && e.legacyDates.length) {
+      var ORD = ["", "1st", "2nd", "3rd"];
+      body.push(el("div", { className: "dialog__section", text: "Earlier GPS installation dates (old workbook)" }));
+      body.push(el("ul", { className: "legacy-dates", "data-legacy-dates": "" }, e.legacyDates.map(function (x) {
+        return el("li", {}, [el("span", { className: "muted", text: (ORD[x.seq] || x.seq + "th") + " " + (x.type === "gps" ? "GPS" : "Dashcam") + " installation" }), el("span", { className: "nowrap", text: ui.formatDate(x.installedOn) })]);
+      })));
+    }
     body.push(el("p", { className: "card__foot", text: "From the installation sheet and, later, approved installation operations." }));
     return card("cpu", "Installed equipment", body);
   }

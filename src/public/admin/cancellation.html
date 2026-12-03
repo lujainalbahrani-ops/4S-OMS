@@ -52,6 +52,27 @@
             </div>
           </section>
           <div class="inline-alert inline-alert--info inline-alert--spaced"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-info"></use></svg><p>Progress: Draft → Exported → Sent to IOT → Confirmed. Only Public SIMs that have been <strong>removed</strong> from a vehicle can be added; Public SIMs still installed must be replaced first. A SIM in an open batch cannot be added to another one. The contents are frozen once the batch is exported.</p></div>
+          <section class="card card--spaced" data-legacy-card hidden>
+            <div class="card__head">
+              <div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-history"></use></svg>Cancelled before 4S-OMS</div>
+              <span class="muted" data-legacy-total></span>
+            </div>
+            <div class="toolbar">
+              <label class="visually-hidden" for="legacy-q">Search</label>
+              <input class="input" id="legacy-q" type="search" maxlength="60" placeholder="Search ICCID, SIM No or note" data-legacy-q />
+              <label class="visually-hidden" for="legacy-cat">SIM</label>
+              <select class="input" id="legacy-cat" data-legacy-cat><option value="">GPS and Dashcam</option><option value="gps">GPS</option><option value="dashcam">Dashcam</option></select>
+              <a class="btn btn--secondary" data-legacy-export><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-download"></use></svg>Export</a>
+            </div>
+            <div class="table-wrap">
+              <table class="table table--compact">
+                <thead><tr><th>SIM</th><th>ICCID</th><th>SIM No</th><th>SIM Type</th><th>SIM Status</th><th>Activated</th><th>Status (old workbook)</th></tr></thead>
+                <tbody data-legacy-body></tbody>
+              </table>
+            </div>
+            <div class="pager" data-legacy-pager></div>
+            <p class="card__foot">SIMs cancelled before 4S-OMS, from the old Installations Tracking workbook. They are not in the SIM inventory and cannot be installed.</p>
+          </section>
         </main>
       </div>
     </div>

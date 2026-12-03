@@ -675,3 +675,16 @@ html[data-theme="dark"] .badge--blue { background: rgba(96, 165, 250, 0.14); col
 @media (max-width: 1100px) { .wasl-tables { grid-template-columns: minmax(0, 1fr); } }
 .toolbar__note { font-size: var(--text-sm); color: var(--color-text-muted); max-width: 640px; }
 .toolbar__end { margin-left: auto; display: flex; gap: var(--space-2); flex-wrap: wrap; }
+/* ---- Legacy data (Sprint 8) */
+.legacy-dates { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+.legacy-dates li { display: flex; justify-content: space-between; gap: var(--space-3); }
+.legacy-sections { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.legacy-section { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.legacy-section__head { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
+.legacy-section__head input { width: 16px; height: 16px; }
+.legacy-section__note { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.legacy-section .lookup-tiles { margin-top: var(--space-3); }
+.legacy-blocks td .input { min-width: 140px; }
+.legacy-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-4); }
+.legacy-file { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.card--spaced { margin-top: var(--space-4); }

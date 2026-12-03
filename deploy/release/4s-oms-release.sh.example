@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# TEMPLATE ONLY - NOT DEPLOYED, NOT RUN. Requires server administrator approval.
+# Draft release tool for 4S-OMS only (Sprint 8). It is modelled on the DMS release tool but is
+# a separate script: never use, copy over or modify /usr/local/sbin/bqs-release.
+#
+#   4s-oms-release deploy <full-commit-sha>
+#   4s-oms-release rollback <deployment-id>
+#
+# Placeholders to agree with the administrator: APP_ROOT, the PM2 user, the database names,
+# the health URL and the GitHub remote. Every path below is an example.
+set -Eeuo pipefail
+umask 077
+
+APP_ROOT="/srv/4s-oms"                       # releases/, shared/, current -> releases/<sha>
+ENV_FILE="$APP_ROOT/shared/env/production.env" # mode 600, never in Git
+BACKUP_DIR="$APP_ROOT/shared/backups"          # copied off the server by the backup job
+LOG_DIR="$APP_ROOT/shared/deployments"
+REPO="git@github.com:EXAMPLE/4S-OMS.git"       # placeholder
+PM2_APP="4s-oms"
+HEALTH_URL="https://oms.example.invalid/api/health/ready"
+DB_APP="oms_prod"                              # database name (placeholder)
+DDL_ROLE_URL_VAR="MIGRATION_DATABASE_URL"      # owner role URL, only in the env file, only for migrations
+MIN_FREE_MB=2048
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$LOG_DIR/$DEPLOY_ID.log"; }
+
+cmd="${1:-}"; arg="${2:-}"
+[[ "$cmd" == "deploy" || "$cmd" == "rollback" ]] || die "usage: $0 deploy <sha> | rollback <deployment-id>"
+mkdir -p "$LOG_DIR" "$BACKUP_DIR" "$APP_ROOT/releases"
+DEPLOY_ID="$(date -u +%Y%m%dT%H%M%SZ)-$cmd"
+
+if [[ "$cmd" == "rollback" ]]; then
+  prev="$(sed -n 's/^previous=//p' "$LOG_DIR/$arg.record")" || die "unknown deployment $arg"
+  [[ -d "$APP_ROOT/releases/$prev" ]] || die "release $prev is no longer on disk"
+  log "Rolling back to $prev (database is NOT restored automatically; see RESTORE in DEPLOYMENT_PREPARATION.md)"
+  ln -sfn "$APP_ROOT/releases/$prev" "$APP_ROOT/current.tmp" && mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current"
+  pm2 reload "$PM2_APP" --update-env
+  curl -fsS --max-time 10 "$HEALTH_URL" >/dev/null || die "health check failed after rollback"
+  log "Rollback done"; exit 0
+fi
+
+# 1. An exact commit that is on main (CI must be green: checked by the person running the release).
+[[ "$arg" =~ ^[0-9a-f]{40}$ ]] || die "give the full 40-character commit SHA"
+SHA="$arg"; REL="$APP_ROOT/releases/$SHA"
+PREV="$(basename "$(readlink -f "$APP_ROOT/current" 2>/dev/null || echo none)")"
+log "Deploy $SHA (previous: $PREV)"
+
+# 2. Disk space, then a verified database backup.
+free_mb=$(df -Pm "$APP_ROOT" | awk 'NR==2{print $4}')
+(( free_mb >= MIN_FREE_MB )) || die "only ${free_mb} MB free"
+set -a; source "$ENV_FILE"; set +a
+dump="$BACKUP_DIR/$DB_APP-$DEPLOY_ID.dump"
+pg_dump -Fc --no-owner --dbname="${!DDL_ROLE_URL_VAR}" -f "$dump"
+pg_restore --list "$dump" >/dev/null || die "backup is not readable"
+sha256sum "$dump" > "$dump.sha256"
+log "Backup $dump ($(du -h "$dump" | cut -f1)) verified"
+
+# 3. Check out the commit into its own folder and install production dependencies.
+if [[ ! -d "$REL" ]]; then
+  git clone --quiet "$REPO" "$REL"
+  git -C "$REL" checkout --quiet --detach "$SHA"
+  git -C "$REL" merge-base --is-ancestor "$SHA" origin/main || die "$SHA is not on main"
+  (cd "$REL" && npm ci --omit=dev --no-audit --no-fund)
+fi
+
+# 4. Configuration pre-flight, then migrations as the owner role (the runner refuses edited migrations).
+(cd "$REL" && node scripts/preflight.js --env-file "$ENV_FILE") || die "pre-flight check failed"
+(cd "$REL" && PGOPTIONS="-c lock_timeout=10s" DATABASE_URL="${!DDL_ROLE_URL_VAR}" NODE_ENV=production node scripts/migrate.js up) || die "migrations failed (backup: $dump)"
+
+# 5. Switch the symlink and reload this app only.
+ln -sfn "$REL" "$APP_ROOT/current.tmp" && mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current"
+pm2 reload "$PM2_APP" --update-env
+
+# 6. Health check through nginx; roll back the code automatically on failure.
+for i in 1 2 3 4 5 6; do curl -fsS --max-time 10 "$HEALTH_URL" >/dev/null && ok=1 && break; sleep 5; done
+if [[ "${ok:-0}" != 1 ]]; then
+  log "Health check failed: switching back to $PREV"
+  [[ -d "$APP_ROOT/releases/$PREV" ]] && ln -sfn "$APP_ROOT/releases/$PREV" "$APP_ROOT/current.tmp" && mv -Tf "$APP_ROOT/current.tmp" "$APP_ROOT/current" && pm2 reload "$PM2_APP" --update-env
+  die "release $SHA failed; code rolled back, database left as migrated (backup: $dump)"
+fi
+
+# 7. Record the deployment.
+printf 'id=%s\ncommit=%s\nprevious=%s\nbackup=%s\nmigrations=%s\nresult=ok\n' "$DEPLOY_ID" "$SHA" "$PREV" "$dump" \
+  "$(cd "$REL" && NODE_ENV=production DATABASE_URL="${!DDL_ROLE_URL_VAR}" node scripts/migrate.js status | tr '\n' ' ')" > "$LOG_DIR/$DEPLOY_ID.record"
+log "Deployed $SHA as $DEPLOY_ID"

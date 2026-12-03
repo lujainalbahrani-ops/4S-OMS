@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# TEMPLATE ONLY - NOT DEPLOYED, NOT RUN. Requires server administrator approval.
+# Daily backup of 4S-OMS: the database AND the private uploads (photos, Iqama pictures,
+# proof pictures, WASL template). Run by a timer as the app's OS user, e.g. 02:30 daily.
+# Retention and the off-server copy target are placeholders to agree with the administrator.
+set -Eeuo pipefail
+umask 077
+
+APP_ROOT="/srv/4s-oms"
+ENV_FILE="$APP_ROOT/shared/env/production.env"
+UPLOADS="$APP_ROOT/shared/uploads"
+DEST="$APP_ROOT/shared/backups/daily"
+KEEP_DAYS=14                                  # on the server; the off-server copy keeps longer
+OFFSITE="backup-user@backup.example.invalid:/backups/4s-oms/"   # placeholder
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$DEST"
+set -a; source "$ENV_FILE"; set +a
+
+# Database: custom format, verified, with a checksum.
+db="$DEST/db-$stamp.dump"
+pg_dump -Fc --no-owner --dbname="$DATABASE_URL" -f "$db"
+pg_restore --list "$db" >/dev/null
+sha256sum "$db" > "$db.sha256"
+
+# Uploads: a tar of the storage keys (paths inside the archive are relative).
+up="$DEST/uploads-$stamp.tar.gz"
+tar -C "$UPLOADS" -czf "$up" .
+tar -tzf "$up" >/dev/null
+sha256sum "$up" > "$up.sha256"
+
+# Off-server copy, then local retention.
+rsync -a --chmod=F600 "$db" "$db.sha256" "$up" "$up.sha256" "$OFFSITE"
+find "$DEST" -type f -mtime +"$KEEP_DAYS" -delete
+echo "4S-OMS backup $stamp done: $(du -h "$db" | cut -f1) database, $(du -h "$up" | cut -f1) uploads"

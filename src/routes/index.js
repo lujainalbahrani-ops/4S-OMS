@@ -14,6 +14,7 @@ const { createConsumptionRouter, createCancellationRouter } = require("./simMana
 const { createDashboardRouter, createNotificationsRouter, createDriversRouter } = require("./dashboard.routes");
 const { createOfflineRouter, createLookupRouter } = require("./offlineLookup.routes");
 const { createWaslRouter } = require("./wasl.routes");
+const { createLegacyRouter } = require("./legacy.routes");
 const { createRequireAuth, technicianSubmissionScope } = require("../middleware/auth");
 const { createSessionMiddleware } = require("../config/session");
 const { sameOriginMutations } = require("../middleware/security");
@@ -80,6 +81,7 @@ function createApiRouter(config, deps = {}) {
   admin.use("/offline", createOfflineRouter(config));
   admin.use("/lookups", createLookupRouter());
   admin.use("/wasl", createWaslRouter(config));
+  admin.use("/legacy", createLegacyRouter());
   api.use("/admin", sessionMiddleware, admin);
 
   // Technician surface: never has a session. Off unless TECHNICIAN_SUBMISSION_ENABLED is set,

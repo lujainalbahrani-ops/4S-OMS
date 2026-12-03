@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Legacy Data · 4S-OMS</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="legacy" data-permission="legacy.import">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">4S-OMS<small>Operations &amp; Maintenance System</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 8</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>Legacy Data</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header">
+            <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-layers"></use></svg>Administration</div>
+            <h1>Legacy Data</h1>
+            <p>Bring the history kept in the old Installations Tracking workbook into 4S-OMS before go-live. Check the workbook first: nothing is changed until you import. What is already in the system is never overwritten, so importing the same workbook again adds nothing twice.</p>
+          </div>
+
+          <section class="card">
+            <div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-file-spreadsheet"></use></svg>1. Check the workbook</div></div>
+            <div class="card__body">
+              <div class="legacy-file">
+                <label class="btn btn--secondary" for="legacy-file"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg>Choose workbook</label>
+                <input class="visually-hidden" id="legacy-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-file />
+                <span class="muted" data-file-name>No file chosen (the old workbook, about 10 MB)</span>
+                <button type="button" class="btn btn--primary" data-check disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg>Check</button>
+              </div>
+              <div data-check-body></div>
+            </div>
+          </section>
+
+          <section class="card card--spaced">
+            <div class="card__head">
+              <div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-history"></use></svg>Imports</div>
+              <span class="muted" data-totals></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table table--compact">
+                <thead><tr><th>Imported</th><th>File</th><th>What was imported</th><th class="num">Exceptions</th><th><span class="visually-hidden">Report</span></th></tr></thead>
+                <tbody data-runs><tr><td colspan="5" class="table__empty">Loading…</td></tr></tbody>
+              </table>
+            </div>
+            <p class="card__foot">SIMs cancelled before 4S-OMS are listed on the <a class="link" href="/admin/cancellation.html">Cancellation Batches</a> page; earlier installation dates on each asset profile.</p>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/legacy.js"></script>
+  </body>
+</html>

@@ -64,6 +64,8 @@ const PERMISSIONS = Object.freeze({
   INTEGRATIONS_MANAGE: "integrations.manage",
   USERS_MANAGE: "users.manage",
   SETTINGS_MANAGE: "settings.manage",
+  // Sprint 8: import the old Installations Tracking workbook before go-live (migration 019).
+  LEGACY_IMPORT: "legacy.import",
 });
 
 const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS));
@@ -106,6 +108,7 @@ const SYSTEM_ADMINISTRATOR_ONLY = Object.freeze([
   PERMISSIONS.EMPLOYEES_PERSONAL,
   PERMISSIONS.SETTINGS_MANAGE,
   PERMISSIONS.INTEGRATIONS_MANAGE,
+  PERMISSIONS.LEGACY_IMPORT,
 ]);
 
 function isKnownPermission(p) {

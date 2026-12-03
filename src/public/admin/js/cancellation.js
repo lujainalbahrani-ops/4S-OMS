@@ -207,7 +207,50 @@
     d.body.appendChild(ui.field("Reason", reason));
   }
 
+  // ---- SIMs cancelled before 4S-OMS (old workbook, Sprint 8 legacy import). Shown once there are some.
+  var legacy = { page: 1, q: "", category: "", loaded: false };
+  function legacyQuery() {
+    var p = new URLSearchParams();
+    if (legacy.q) p.set("q", legacy.q);
+    if (legacy.category) p.set("category", legacy.category);
+    return p;
+  }
+  async function loadLegacy() {
+    var p = legacyQuery();
+    p.set("page", String(legacy.page));
+    var res = await global.ItsApi.get("/api/admin/legacy/cancelled-sims?" + p.toString());
+    var card = document.querySelector("[data-legacy-card]");
+    if (!legacy.loaded && !res.total && !legacy.q && !legacy.category) return;
+    legacy.loaded = true;
+    card.hidden = false;
+    document.querySelector("[data-legacy-total]").textContent = res.total.toLocaleString() + " SIM" + (res.total === 1 ? "" : "s");
+    document.querySelector("[data-legacy-export]").href = "/api/admin/legacy/cancelled-sims/export?" + legacyQuery().toString();
+    var body = ui.clear(document.querySelector("[data-legacy-body]"));
+    if (!res.items.length) body.appendChild(ui.emptyState("search", "No cancelled SIM matches.", 7));
+    res.items.forEach(function (x) {
+      body.appendChild(el("tr", {}, [
+        el("td", { text: x.category === "gps" ? "GPS" : "Dashcam" }),
+        el("td", { className: "mono", text: x.iccid }),
+        el("td", { className: "mono", text: x.msisdn || "—" }),
+        el("td", { text: x.simType || "—" }),
+        el("td", { text: x.providerStatus || "—" }),
+        el("td", { className: "nowrap", text: x.activatedOn ? ui.formatDate(x.activatedOn) : "—" }),
+        el("td", {}, [el("span", { text: x.note || "—" }), x.comment ? el("span", { className: "cell-sub", text: x.comment }) : null]),
+      ]));
+    });
+    ui.pager(document.querySelector("[data-legacy-pager]"), res.page, res.pageSize, res.total, function (n) { legacy.page = n; loadLegacy().catch(showLegacyError); });
+  }
+  function showLegacyError(err) { ui.toast(ui.errorText(err), "danger"); }
+  function setupLegacy() {
+    var q = document.querySelector("[data-legacy-q]");
+    q.addEventListener("input", ui.debounce(function () { legacy.q = q.value.trim(); legacy.page = 1; loadLegacy().catch(showLegacyError); }, 300));
+    var cat = document.querySelector("[data-legacy-cat]");
+    cat.addEventListener("change", function () { legacy.category = cat.value; legacy.page = 1; loadLegacy().catch(showLegacyError); });
+    loadLegacy().catch(showLegacyError);
+  }
+
   global.addEventListener("its:ready", function () {
+    setupLegacy();
     canManage = global.ItsSession.can("cancellation.manage");
     if (canManage) {
       var btn = document.querySelector("[data-new]");

@@ -126,7 +126,7 @@ async function get(id) {
     ),
     db.query("SELECT old_asset_no, new_asset_no, changed_at, reason FROM asset_number_changes WHERE asset_id = $1 ORDER BY changed_at DESC", [id]),
   ]);
-  const [installs, weight, pwas, ops] = await Promise.all([
+  const [installs, weight, pwas, ops, legacyDates] = await Promise.all([
     db.query(
       `SELECT i.id, i.device_type, to_char(i.installed_on, 'YYYY-MM-DD') AS installed_on, i.technician_name, i.source, i.removed_at, to_char(i.removed_on, 'YYYY-MM-DD') AS removed_on, i.removal_reason,
               v.imei, v.serial_number, v.configuration_status, ai.serial_number AS ai_serial,
@@ -148,6 +148,8 @@ async function get(id) {
         WHERE t.asset_id = $1 ORDER BY t.performed_at DESC, t.submitted_at DESC LIMIT 200`,
       [id]
     ),
+    // Earlier GPS installation dates kept in the old workbook (Sprint 8 legacy import).
+    db.query("SELECT device_type, seq, to_char(installed_on, 'YYYY-MM-DD') AS installed_on FROM legacy_installation_dates WHERE asset_id = $1 OR asset_key = upper(replace($2, ' ', '')) ORDER BY device_type, seq", [id, r.asset_no]),
   ]);
   const installDto = (x) => ({
     id: x.id,
@@ -170,6 +172,7 @@ async function get(id) {
     weightSensor: weight.rows.some((w) => !w.removed_at),
     pwas: pwas.rows.filter((p) => !p.removed_at).map((p) => ({ model: p.model, installedAt: p.installed_at }))[0] || null,
     history: installs.rows.filter((x) => x.removed_at).map(installDto),
+    legacyDates: legacyDates.rows.map((x) => ({ type: x.device_type, seq: x.seq, installedOn: x.installed_on })),
   };
   const order = { registration: 1, mvpi: 2, operation_card: 3 };
   return {

@@ -60,6 +60,7 @@
         { id: "employees", label: "Employees", icon: "id-card", href: "/admin/employees.html", permission: "employees.view", available: true, desc: "BQ EMP employees, imported from the Excel file." },
         { id: "departments", label: "Departments", icon: "building-2", href: "/admin/departments.html", permission: "settings.manage", available: true, desc: "The Department / Project list used for assets." },
         { id: "integrations", label: "Google Sheets Sync", icon: "database", href: "/admin/integrations.html", permission: "integrations.manage", available: true, desc: "Connect Google and sync BQ FLEET." },
+        { id: "legacy", label: "Legacy Data", icon: "layers", href: "/admin/legacy.html", permission: "legacy.import", available: true, desc: "Bring the history kept in the old Installations Tracking workbook into 4S-OMS." },
       ],
     },
   ];

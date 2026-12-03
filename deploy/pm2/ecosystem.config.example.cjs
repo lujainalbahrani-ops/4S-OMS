@@ -1,15 +1,15 @@
 "use strict";
 
 // TEMPLATE ONLY - NOT DEPLOYED. Requires server administrator approval.
-// A separate PM2 app for the Installations Tracking System. It must not replace,
+// A separate PM2 app for 4S-OMS (Operations & Maintenance System). It must not replace,
 // restart or share a process with DMS. Paths and the port are placeholders.
 // The production environment file lives outside the repository (mode 600).
 
 module.exports = {
   apps: [
     {
-      name: "installations-tracking",
-      cwd: "/srv/installations-tracking/current",
+      name: "4s-oms",
+      cwd: "/srv/4s-oms/current",
       script: "server.js",
       exec_mode: "fork",
       instances: 1, // in-process jobs assume a single instance

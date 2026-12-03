@@ -1,6 +1,7 @@
 "use strict";
 
 const { test, expect } = require("@playwright/test");
+const { buildXlsxSheets } = require("../helpers/xlsx");
 
 const EMAIL = process.env.E2E_ADMIN_EMAIL;
 const PASSWORD = process.env.E2E_ADMIN_PASSWORD;
@@ -104,4 +105,27 @@ test("unknown pages show the 404 page", async ({ page }) => {
   const response = await page.goto("/admin/not-a-page");
   expect(response.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("Sprint 8: Legacy Data checks a workbook without importing; no legacy card while there is nothing", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await page.locator("a.nav__item", { hasText: "Legacy Data" }).click();
+  await expect(page).toHaveURL(/\/admin\/legacy\.html$/);
+  await expect(page).toHaveTitle(/Legacy Data · 4S-OMS/);
+  await expect(page.locator("[data-check]")).toBeDisabled();
+  const n = null;
+  const wb = buildXlsxSheets([
+    { name: "CANCELLED SIMs", rows: [["GPS SIM"], ["#", "SIM Card", "SIM No", "SIM Type"], [1, "8996601100000000911", n, "Public"], [2, "12345", n, "Public"]] },
+    { name: "SIM Data Consumption", rows: [[n, "Usage till 14-Nov-2026"], [n, "ICCID", "Package", "Sum of Total Volume Data (MB)"], [n, "8996601100000000911", "10 MB", 1]] },
+  ]);
+  await page.locator("[data-file]").setInputFiles({ name: "Legacy (e2e).xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: wb });
+  await page.locator("[data-check]").click();
+  await expect(page.locator('[data-legacy-section="cancelled_sims"]')).toContainText("To add (GPS 1 · Dashcam 0)");
+  await expect(page.locator('[data-legacy-section="installation_dates"]')).toContainText("Sheet not found");
+  await expect(page.locator('[data-block-till="1"]')).toHaveValue("2026-11-14");
+  await expect(page.locator(".problem-list")).toContainText("ICCID must be 18–20 digits");
+  await page.locator("a.nav__item", { hasText: "Cancellation Batches" }).click();
+  await expect(page.locator("[data-legacy-card]")).toBeHidden();
+  expect(problems).toEqual([]);
 });

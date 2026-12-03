@@ -32,6 +32,8 @@
       headers["X-File-Name"] = encodeURIComponent(opts.file.name || "upload");
       body = opts.file;
     }
+    // Extra request headers (e.g. the legacy import's choices, sent with a raw file body).
+    if (opts.headers) Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
 
     var response;
     try {

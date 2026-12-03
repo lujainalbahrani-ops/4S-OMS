@@ -107,51 +107,65 @@ async function parseWorkbook(buffer) {
     throw AppError.validation([{ field: "file", message: "The Excel file could not be read" }]);
   }
   for (const sheet of sheets) {
-    const data = sheet.data || [];
-    const headerIndex = data.slice(0, 20).findIndex((row) => (row || []).some((c) => COLUMNS.iccid.includes(norm(c))));
-    if (headerIndex === -1) continue;
-    const header = data[headerIndex].map(norm);
-    const idx = {};
-    for (const [key, names] of Object.entries(COLUMNS)) idx[key] = header.findIndex((h) => names.includes(h));
-    if (idx.usage === -1) idx.usage = header.findIndex((h) => /volume/.test(h) && /\(?mb\)?/.test(h));
-    if (idx.usage === -1) throw AppError.validation([{ field: "file", message: "Missing column: Sum of Total Volume Data (MB)" }]);
-    const cell = (row, key) => (idx[key] === -1 ? null : row[idx[key]]);
-    const mapping = Object.fromEntries(Object.entries(idx).map(([k, i]) => [k, i === -1 ? null : String(data[headerIndex][i]).trim()]));
-
-    const rows = [];
-    const invalid = [];
-    const duplicates = [];
-    const seen = new Map();
-    let emptyUsage = 0;
-    let noUsageText = 0;
-    data.slice(headerIndex + 1).forEach((row, i) => {
-      const rowNo = headerIndex + 2 + i;
-      if (!row) return;
-      const values = [shown(cell(row, "iccid")), shown(cell(row, "msisdn")), shown(cell(row, "imsi")), shown(cell(row, "package")), shown(cell(row, "status")), shown(cell(row, "usage"))];
-      const ic = digitCell(cell(row, "iccid"), "ICCID");
-      if (!ic.value && !ic.error && !values.slice(1).some(Boolean)) return; // blank filler rows
-      const reasons = [];
-      if (ic.error) reasons.push(ic.error);
-      else if (!ic.value) reasons.push("ICCID is empty");
-      else if (!/^\d{18,20}$/.test(ic.value)) reasons.push("ICCID must be 18–20 digits");
-      const u = usageCell(cell(row, "usage"));
-      if (u.error) reasons.push(u.error);
-      if (reasons.length) return void invalid.push({ row: rowNo, values, reason: reasons.join("; ") });
-      if (seen.has(ic.value)) return void duplicates.push({ row: rowNo, values, reason: `Duplicate of row ${seen.get(ic.value)}` });
-      seen.set(ic.value, rowNo);
-      if (u.empty) emptyUsage += 1;
-      if (u.noUsage) noUsageText += 1;
-      const ms = digitCell(cell(row, "msisdn"), "MSISDN");
-      const im = digitCell(cell(row, "imsi"), "IMSI");
-      rows.push({
-        row: rowNo, values, iccid: ic.value, usage: u.value,
-        msisdn: ms.value ? normalizeMsisdn(ms.value) : null, imsi: im.value || null,
-        package: shown(cell(row, "package")).slice(0, 80) || null, providerStatus: shown(cell(row, "status")).slice(0, 30) || null,
-      });
-    });
-    return { sheet: sheet.sheet, mapping, rows, invalid, duplicates, emptyUsage, noUsageText };
+    const parsed = parseData(sheet.data || [], sheet.sheet);
+    if (parsed) return parsed;
   }
   throw AppError.validation([{ field: "file", message: "No sheet has an ICCID column" }]);
+}
+
+/** The usage column of a header row (normalised), or -1. */
+function usageIndex(header) {
+  const i = header.findIndex((h) => COLUMNS.usage.includes(h));
+  return i !== -1 ? i : header.findIndex((h) => /volume/.test(h) && /\(?mb\)?/.test(h));
+}
+
+/**
+ * Read one sheet's rows (an array of rows, as read-excel-file gives them). Null when no
+ * header row with an ICCID column is found in the first 20 rows. Also used for the weekly
+ * blocks of the legacy workbook (legacy.service).
+ */
+function parseData(data, sheetName) {
+  const headerIndex = data.slice(0, 20).findIndex((row) => (row || []).some((c) => COLUMNS.iccid.includes(norm(c))));
+  if (headerIndex === -1) return null;
+  const header = data[headerIndex].map(norm);
+  const idx = {};
+  for (const [key, names] of Object.entries(COLUMNS)) idx[key] = header.findIndex((h) => names.includes(h));
+  if (idx.usage === -1) idx.usage = usageIndex(header);
+  if (idx.usage === -1) throw AppError.validation([{ field: "file", message: "Missing column: Sum of Total Volume Data (MB)" }]);
+  const cell = (row, key) => (idx[key] === -1 ? null : row[idx[key]]);
+  const mapping = Object.fromEntries(Object.entries(idx).map(([k, i]) => [k, i === -1 ? null : String(data[headerIndex][i]).trim()]));
+  const rows = [];
+  const invalid = [];
+  const duplicates = [];
+  const seen = new Map();
+  let emptyUsage = 0;
+  let noUsageText = 0;
+  data.slice(headerIndex + 1).forEach((row, i) => {
+    const rowNo = headerIndex + 2 + i;
+    if (!row) return;
+    const values = [shown(cell(row, "iccid")), shown(cell(row, "msisdn")), shown(cell(row, "imsi")), shown(cell(row, "package")), shown(cell(row, "status")), shown(cell(row, "usage"))];
+    const ic = digitCell(cell(row, "iccid"), "ICCID");
+    if (!ic.value && !ic.error && !values.slice(1).some(Boolean)) return; // blank filler rows
+    const reasons = [];
+    if (ic.error) reasons.push(ic.error);
+    else if (!ic.value) reasons.push("ICCID is empty");
+    else if (!/^\d{18,20}$/.test(ic.value)) reasons.push("ICCID must be 18–20 digits");
+    const u = usageCell(cell(row, "usage"));
+    if (u.error) reasons.push(u.error);
+    if (reasons.length) return void invalid.push({ row: rowNo, values, reason: reasons.join("; ") });
+    if (seen.has(ic.value)) return void duplicates.push({ row: rowNo, values, reason: `Duplicate of row ${seen.get(ic.value)}` });
+    seen.set(ic.value, rowNo);
+    if (u.empty) emptyUsage += 1;
+    if (u.noUsage) noUsageText += 1;
+    const ms = digitCell(cell(row, "msisdn"), "MSISDN");
+    const im = digitCell(cell(row, "imsi"), "IMSI");
+    rows.push({
+      row: rowNo, values, iccid: ic.value, usage: u.value,
+      msisdn: ms.value ? normalizeMsisdn(ms.value) : null, imsi: im.value || null,
+      package: shown(cell(row, "package")).slice(0, 80) || null, providerStatus: shown(cell(row, "status")).slice(0, 30) || null,
+    });
+  });
+  return { sheet: sheetName, mapping, rows, invalid, duplicates, emptyUsage, noUsageText };
 }
 
 /** Match by ICCID and compare with the previous file of the same billing month. */
@@ -279,57 +293,63 @@ async function apply(principal, { buffer, fileName, usageTill, replace }, reques
   const parsed = await parseWorkbook(buffer);
   const sha = crypto.createHash("sha256").update(buffer).digest("hex");
   const name = String(fileName || "Consumption.xlsx").slice(0, 200);
-  return db.withTransaction(async (c) => {
-    await c.query("SELECT pg_advisory_xact_lock(hashtext('sim_consumption_import'))");
-    const ex = await existingFor(c, till, sha);
-    if (ex.same) throw AppError.conflict(`This file was already imported (usage till ${ex.same.usage_till}).`);
-    if (ex.date && !replace) {
-      throw AppError.conflict(`A file for usage till ${till} was already imported (${ex.date.file_name}). Confirm to replace it.`);
-    }
-    const p = await plan(c, parsed, till, { replaceId: ex.date ? ex.date.id : null });
-    if (!p.matched.length) throw AppError.validation([{ field: "file", message: "No row matches a SIM in the inventory, so nothing was imported" }]);
-    const s = summary(parsed, p, till);
-    if (ex.date) await c.query("UPDATE sim_consumption_imports SET status = 'superseded', superseded_at = now() WHERE id = $1", [ex.date.id]);
-    const exceptions = [...parsed.invalid, ...parsed.duplicates, ...p.unmatched].sort((a, b) => a.row - b.row).slice(0, 5000).map((r) => ({ row: r.row, values: r.values, reason: r.reason }));
-    const { rows } = await c.query(
-      `INSERT INTO sim_consumption_imports (billing_month_start, usage_till, week_no, file_name, file_sha256, uploaded_by_user_id,
-                                            rows_total, rows_matched, rows_unmatched, rows_duplicate, rows_invalid, supersedes_import_id, exceptions)
-       VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-      [p.start, till, name, sha, principal.userId, s.rowsRead, s.matched, s.unmatched, s.duplicates, s.invalid, ex.date ? ex.date.id : null, JSON.stringify(exceptions)]
-    );
-    const importId = rows[0].id;
-    const all = [...p.matched, ...p.unmatched];
-    const CHUNK = 500;
-    for (let i = 0; i < all.length; i += CHUNK) {
-      const part = all.slice(i, i + CHUNK);
-      const values = [];
-      const params = [];
-      part.forEach((r, j) => {
-        const b = j * 9;
-        values.push(`($${b + 1}::uuid, $${b + 2}::uuid, $${b + 3}::int, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}::numeric)`);
-        params.push(importId, r.simId || null, r.row, r.iccid, r.msisdn, r.imsi, r.package, r.providerStatus, r.usage);
-      });
-      await c.query(
-        `INSERT INTO sim_consumption_records (import_id, sim_id, row_no, iccid_raw, msisdn_raw, imsi_raw, package_raw, provider_status_raw, usage_mb_to_date)
-         VALUES ${values.join(",")}`,
-        params
-      );
-    }
-    await renumber(c, p.start);
-    const week = (await c.query("SELECT week_no FROM sim_consumption_imports WHERE id = $1", [importId])).rows[0].week_no;
-    if (s.over100 || s.over80) {
-      await notifications.create(c, {
-        type: "consumption.warnings", permission: "inventory.view", link: "/admin/consumption.html", entityType: "consumption_import", entityId: importId,
-        title: `SIM consumption ${s.billingMonth.label}, week ${week}: ${s.over100} SIM${s.over100 === 1 ? "" : "s"} at 100 % or more, ${s.over80} at 80 % or more`,
-        body: `Usage till ${new Date(`${till}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.${s.unmatched ? ` ${s.unmatched} ICCID${s.unmatched === 1 ? " is" : "s are"} not in the inventory.` : ""}`,
-      });
-    }
-    await audit.record(c, {
-      actor: audit.actorOf(principal), action: "consumption.imported", entityType: "consumption_import", entityId: importId, entityLabel: name,
-      after: { usageTill: till, week, matched: s.matched, unmatched: s.unmatched, duplicates: s.duplicates, invalid: s.invalid, review: s.review, replaced: Boolean(ex.date) }, requestId,
+  return db.withTransaction((c) => importParsed(c, principal, { parsed, sha, name, till, replace }, requestId));
+}
+
+/**
+ * Store one parsed consumption dataset inside the caller's transaction. Also used by the
+ * legacy import for the weekly blocks of the old workbook ({ notify: false, action }).
+ */
+async function importParsed(c, principal, { parsed, sha, name, till, replace = false, notify = true, action = "consumption.imported" }, requestId) {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext('sim_consumption_import'))");
+  const ex = await existingFor(c, till, sha);
+  if (ex.same) throw AppError.conflict(`This file was already imported (usage till ${ex.same.usage_till}).`);
+  if (ex.date && !replace) {
+    throw AppError.conflict(`A file for usage till ${till} was already imported (${ex.date.file_name}). Confirm to replace it.`);
+  }
+  const p = await plan(c, parsed, till, { replaceId: ex.date ? ex.date.id : null });
+  if (!p.matched.length) throw AppError.validation([{ field: "file", message: "No row matches a SIM in the inventory, so nothing was imported" }]);
+  const s = summary(parsed, p, till);
+  if (ex.date) await c.query("UPDATE sim_consumption_imports SET status = 'superseded', superseded_at = now() WHERE id = $1", [ex.date.id]);
+  const exceptions = [...parsed.invalid, ...parsed.duplicates, ...p.unmatched].sort((a, b) => a.row - b.row).slice(0, 5000).map((r) => ({ row: r.row, values: r.values, reason: r.reason }));
+  const { rows } = await c.query(
+    `INSERT INTO sim_consumption_imports (billing_month_start, usage_till, week_no, file_name, file_sha256, uploaded_by_user_id,
+                                          rows_total, rows_matched, rows_unmatched, rows_duplicate, rows_invalid, supersedes_import_id, exceptions)
+     VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+    [p.start, till, name, sha, principal.userId, s.rowsRead, s.matched, s.unmatched, s.duplicates, s.invalid, ex.date ? ex.date.id : null, JSON.stringify(exceptions)]
+  );
+  const importId = rows[0].id;
+  const all = [...p.matched, ...p.unmatched];
+  const CHUNK = 500;
+  for (let i = 0; i < all.length; i += CHUNK) {
+    const part = all.slice(i, i + CHUNK);
+    const values = [];
+    const params = [];
+    part.forEach((r, j) => {
+      const b = j * 9;
+      values.push(`($${b + 1}::uuid, $${b + 2}::uuid, $${b + 3}::int, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}::numeric)`);
+      params.push(importId, r.simId || null, r.row, r.iccid, r.msisdn, r.imsi, r.package, r.providerStatus, r.usage);
     });
-    return { importId, fileName: name, week, ...s, replaced: Boolean(ex.date) };
+    await c.query(
+      `INSERT INTO sim_consumption_records (import_id, sim_id, row_no, iccid_raw, msisdn_raw, imsi_raw, package_raw, provider_status_raw, usage_mb_to_date)
+       VALUES ${values.join(",")}`,
+      params
+    );
+  }
+  await renumber(c, p.start);
+  const week = (await c.query("SELECT week_no FROM sim_consumption_imports WHERE id = $1", [importId])).rows[0].week_no;
+  if (notify && (s.over100 || s.over80)) {
+    await notifications.create(c, {
+      type: "consumption.warnings", permission: "inventory.view", link: "/admin/consumption.html", entityType: "consumption_import", entityId: importId,
+      title: `SIM consumption ${s.billingMonth.label}, week ${week}: ${s.over100} SIM${s.over100 === 1 ? "" : "s"} at 100 % or more, ${s.over80} at 80 % or more`,
+      body: `Usage till ${new Date(`${till}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.${s.unmatched ? ` ${s.unmatched} ICCID${s.unmatched === 1 ? " is" : "s are"} not in the inventory.` : ""}`,
+    });
+  }
+  await audit.record(c, {
+    actor: audit.actorOf(principal), action, entityType: "consumption_import", entityId: importId, entityLabel: name,
+    after: { usageTill: till, week, matched: s.matched, unmatched: s.unmatched, duplicates: s.duplicates, invalid: s.invalid, review: s.review, replaced: Boolean(ex.date) }, requestId,
   });
+  return { importId, fileName: name, week, ...s, replaced: Boolean(ex.date) };
 }
 
 async function listImports({ limit = 30 } = {}) {
@@ -503,4 +523,4 @@ function usageDto(row, category) {
   return { mb: round(row.usage_mb, 4), pct: round(pctOf(row.usage_mb, category), 1), usageTill: row.usage_till };
 }
 
-module.exports = { preview, apply, listImports, exceptions, analysis, billingStart, cycleOf, periodFromName, parseWorkbook, LATEST_USAGE_SQL, usageDto, ALLOWANCE_MB, HEADERS };
+module.exports = { preview, apply, importParsed, parseData, usageIndex, checkUsageTill, COLUMNS, listImports, exceptions, analysis, billingStart, cycleOf, periodFromName, parseWorkbook, LATEST_USAGE_SQL, usageDto, ALLOWANCE_MB, HEADERS };

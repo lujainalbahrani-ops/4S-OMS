@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "check": "npm run lint && npm test",
     "db:check": "node scripts/db-check.js",
+    "preflight": "node scripts/preflight.js",
     "db:migrate": "node scripts/migrate.js up",
     "db:migrate:status": "node scripts/migrate.js status",
     "admin:create": "node scripts/create-admin.js",

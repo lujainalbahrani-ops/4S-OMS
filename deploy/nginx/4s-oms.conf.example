@@ -1,12 +1,12 @@
 # TEMPLATE ONLY - NOT DEPLOYED. Requires server administrator approval.
-# Future nginx site for the Installations Tracking System. It is a separate
+# Future nginx site for 4S-OMS (Operations & Maintenance System). It is a separate
 # site from DMS (fleet.bqs-fleet.com); do not edit the DMS site.
-# Replace its.example.invalid with the approved subdomain, and 3100 with the approved port.
+# Replace oms.example.invalid with the approved subdomain, and 3100 with the approved port.
 
 server {
     listen 80;
     listen [::]:80;
-    server_name its.example.invalid;
+    server_name oms.example.invalid;
     return 301 https://$host$request_uri;
 }
 
@@ -14,13 +14,14 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    server_name its.example.invalid;
+    server_name oms.example.invalid;
 
     # Issued by certbot for this subdomain only.
-    ssl_certificate     /etc/letsencrypt/live/its.example.invalid/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/its.example.invalid/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/oms.example.invalid/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/oms.example.invalid/privkey.pem;
 
     # Photo uploads: keep in line with UPLOAD_MAX_FILE_MB x UPLOAD_MAX_FILES_PER_REQUEST.
+    # The one-off legacy workbook import (Sprint 8) sends about 10 MB, also within 25M.
     client_max_body_size 25M;
 
     # Security headers are set by the application (Helmet: CSP, HSTS, etc.).
