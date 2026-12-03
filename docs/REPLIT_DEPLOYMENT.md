@@ -5,9 +5,9 @@ itself: you import the code, set the secrets and press Publish.
 
 ## 0. Before you start (decisions and approvals)
 
-- [ ] **Company approval.** Replit is a public cloud outside the Bin Quraya network, with servers
-  outside Saudi Arabia. The app will hold employee data (names, ID / Iqama numbers, mobiles) and fleet
-  data. Get IT and Legal approval (Personal Data Protection Law) before any real data is loaded.
+- [x] **Company approval: received** (confirmed by the system owner, 3 Dec 2026). Replit is a public
+  cloud outside the Bin Quraya network, with servers outside Saudi Arabia, and the app holds employee
+  data (names, ID / Iqama numbers, mobiles) and fleet data; the approval covers loading real data there.
 - [x] **Technician form: on in production** (decision 3 Dec 2026). Technicians submit without signing
   in, through the shared technician link / QR code (`TECHNICIAN_SUBMISSION_ENABLED=true`).
 - [x] **System Administrator: one person for now** (decision 3 Dec 2026). If that account is ever locked
@@ -109,7 +109,7 @@ There is one System Administrator for now. **If you ever cannot sign in** (forgo
 account deactivated), run the same command with a second email address of yours: it creates another
 System Administrator, who can then reset the first account under Users & Roles.
 
-## 8. Load the real data (only after the approval in step 0)
+## 8. Load the real data (approved, step 0)
 
 In this order: BQ FLEET sync (Google Sheets Sync) or the assets, then the device / SIM imports, the
 installation sheet, the BQ EMP employee file, and finally the legacy workbook (Legacy Data). Then

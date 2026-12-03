@@ -131,9 +131,9 @@ Optional: `DATABASE_SSL`, `DB_POOL_MAX`, `PASSWORD_MIN_LENGTH`; for the BQ FLEET
 
 ## Remaining blockers and security concerns
 
-1. **Company approval (blocker for real data):** Replit is a public cloud with servers outside Saudi Arabia;
-   the app holds employee data (names, ID / Iqama numbers, mobiles, Iqama pictures). IT and Legal approval
-   (Personal Data Protection Law) is needed before real data is loaded.
+1. **Company approval: received** (confirmed by the system owner, 3 Dec 2026), so real data may be loaded.
+   The data is still sensitive (employee names, ID / Iqama numbers, mobiles, Iqama pictures): keep Replit
+   access, Secrets and backups limited to the people who need them.
 2. **Backups:** confirm Replit's backup and point-in-time options for the production database, and keep a
    regular `pg_dump` copy stored securely. Backups contain employee data and pictures.
 3. **One System Administrator for now** (owner's decision). If that account is lost, another is created with
