@@ -17,11 +17,6 @@ const { ROLES } = require("../../src/auth/permissions");
 const PW = "Test-pass-" + Math.random().toString(36).slice(2, 12) + "!";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
-function filesUnder(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : [path.join(dir, d.name)]));
-}
-
 describe("Technician form - offline mode", { skip: !hasTestDatabase && NO_DB_REASON }, () => {
   let env;
   let app;
@@ -84,10 +79,11 @@ describe("Technician form - offline mode", { skip: !hasTestDatabase && NO_DB_REA
     const clientId = crypto.randomUUID();
     const fields = { clientId, capturedOffline: "1", assetId: ids.a2, category: "gps", operation: "new", newDeviceId: ids.gpsFree, newSimId: ids.simFree };
     const first = await submit(fields).expect(201);
-    const before = filesUnder(uploads).length;
+    const storedFiles = async () => (await q("SELECT count(*)::int AS n FROM stored_files"))[0].n;
+    const before = await storedFiles();
     const again = await submit(fields, { photos: 2 }).expect(200);
     assert.deepEqual([again.body.data.reference, again.body.data.summary, again.body.data.duplicate], [first.body.data.reference, first.body.data.summary, true]);
-    assert.equal(filesUnder(uploads).length, before, "the second copy's photos are deleted");
+    assert.equal(await storedFiles(), before, "the second copy's photos are deleted");
     const rows = await q("SELECT id, captured_offline FROM transactions WHERE client_submission_id = $1", [clientId]);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].captured_offline, true);

@@ -153,7 +153,8 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     const drawing = Buffer.from(z.files["xl/drawings/drawing1.xml"]).toString();
     assert.equal((drawing.match(/<xdr:pic>/g) || []).length, 3, "logo + Istimara + Iqama");
     assert.ok(z.files["xl/media/image1.png"], "the vendor logo is kept");
-    assert.equal(fs.readdirSync(path.join(uploads, "wasl"), { recursive: true }).filter((f) => String(f).endsWith(".jpg") || String(f).endsWith(".jpeg")).length, 2, "only the two Iqama pictures are kept on their own; the Istimara is not");
+    assert.equal((await q("SELECT count(*)::int AS n FROM stored_files WHERE storage_key LIKE 'wasl/%' AND mime_type = 'image/jpeg'"))[0].n, 2, "only the two Iqama pictures are kept on their own; the Istimara is not");
+    assert.equal((await q("SELECT count(*)::int AS n FROM wasl_forms f JOIN stored_files s ON s.storage_key = f.storage_key"))[0].n, (await q("SELECT count(*)::int AS n FROM wasl_forms"))[0].n, "every exported form is kept in the database");
 
     // The truck leaves New GPS installations; the form is in the log.
     assert.deepEqual((await admin.get("/api/admin/wasl/new-installations").expect(200)).body.data, []);

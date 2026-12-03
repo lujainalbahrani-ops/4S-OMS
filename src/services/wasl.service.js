@@ -1,13 +1,11 @@
 "use strict";
 
-const fs = require("node:fs/promises");
-const path = require("node:path");
 const crypto = require("node:crypto");
 const readXlsxFile = require("read-excel-file/node").default;
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
-const { buildStorageKey, resolveContainedPath } = require("../utils/uploadStorage");
+const fileStore = require("./files.service");
 const W = require("../utils/waslWorkbook");
 
 /**
@@ -24,6 +22,7 @@ const W = require("../utils/waslWorkbook");
  *    remarks, user and time for every change.
  *  - WASL drivers: name, ID number (10 digits, 1 or 2 first), date of birth, mobile and
  *    the Iqama picture (personal data; the ID number is shown masked in lists).
+ * Files (template, Iqama pictures, exported forms) are kept in the database (files.service).
  */
 
 const STATUSES = ["Exported", "Sent to IOT", "Integration completed", "OC Printed"];
@@ -39,14 +38,7 @@ async function setting(key, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-async function saveFile(root, category, ext, buffer) {
-  const key = buildStorageKey(category, ext);
-  const abs = resolveContainedPath(root, key);
-  await fs.mkdir(path.dirname(abs), { recursive: true });
-  await fs.writeFile(abs, buffer, { flag: "wx" });
-  return key;
-}
-const readFile = (root, key) => fs.readFile(resolveContainedPath(root, key));
+const readFile = async (key) => (await fileStore.read(key)).buffer;
 
 // ------------------------------------------------------------------ trucks
 const TRUCK_COLUMNS = `a.id, a.asset_no, a.maker, a.description, a.plate_no_en, a.model_year, a.use_text, a.serial_registration_no, a.department_id,
@@ -148,7 +140,7 @@ async function currentTemplate() {
   return { id: r.id, fileName: r.file_name, sheet: r.sheet_name, customer: r.customer, uploadedAt: r.uploaded_at, uploadedBy: r.by, storageKey: r.storage_key };
 }
 
-async function replaceTemplate(principal, root, { buffer, fileName }, requestId) {
+async function replaceTemplate(principal, { buffer, fileName }, requestId) {
   if (!buffer || !buffer.length) throw AppError.validation([{ field: "file", message: "Choose the WASL template (.xlsx)" }]);
   if (buffer.length > 10 * 1024 * 1024) throw AppError.payloadTooLarge("The template is larger than 10 MB");
   let info;
@@ -157,10 +149,10 @@ async function replaceTemplate(principal, root, { buffer, fileName }, requestId)
   } catch (err) {
     throw AppError.validation([{ field: "file", message: `Template not accepted: ${err.message}` }]);
   }
-  const key = await saveFile(root, "wasl-templates", ".xlsx", buffer);
   const sha = crypto.createHash("sha256").update(buffer).digest("hex");
   const name = String(fileName || "WASL Form.xlsx").replace(/[\\/\r\n]/g, "_").slice(0, 200);
   await db.withTransaction(async (c) => {
+    const key = await fileStore.saveNew("wasl-templates", ".xlsx", buffer, c);
     await c.query("UPDATE wasl_templates SET in_use = false WHERE in_use");
     await c.query(
       "INSERT INTO wasl_templates (file_name, storage_key, sha256, sheet_name, customer, uploaded_by_user_id) VALUES ($1, $2, $3, $4, $5, $6)",
@@ -172,10 +164,10 @@ async function replaceTemplate(principal, root, { buffer, fileName }, requestId)
   return currentTemplate();
 }
 
-async function templateFile(root) {
+async function templateFile() {
   const t = await currentTemplate();
   if (!t) throw AppError.notFound("No WASL template has been uploaded yet");
-  return { fileName: t.fileName, buffer: await readFile(root, t.storageKey) };
+  return { fileName: t.fileName, buffer: await readFile(t.storageKey) };
 }
 
 // ----------------------------------------------------------------- drivers
@@ -211,20 +203,20 @@ function checkDriver({ name, idNumber, dob, mobile }) {
   return { value: { name: n.slice(0, 120), idNumber: id, dob: d, mobile: m || null } };
 }
 
-async function storeIqama(root, file) {
+async function storeIqama(file) {
   if (!file) return null;
   if (file.mimeType !== "image/jpeg") throw AppError.validation([{ field: "iqama", message: "The picture could not be read — use JPG or PNG" }]);
-  const buf = await readFile(root, file.storageKey);
+  const buf = await readFile(file.storageKey);
   const size = W.jpegSize(buf);
   if (!size || !size.w || !size.h) throw AppError.validation([{ field: "iqama", message: "The picture could not be read — use JPG or PNG" }]);
   return { key: file.storageKey, w: size.w, h: size.h };
 }
 
-async function saveDriver(principal, root, id, fields, iqamaFile, requestId) {
+async function saveDriver(principal, id, fields, iqamaFile, requestId) {
   const chk = checkDriver(fields);
   if (chk.error) throw AppError.validation([chk.error]);
   const v = chk.value;
-  const pic = await storeIqama(root, iqamaFile);
+  const pic = await storeIqama(iqamaFile);
   if (!id && !pic) throw AppError.validation([{ field: "iqama", message: "Add the Iqama picture." }]);
   return db.withTransaction(async (c) => {
     const dup = (await c.query("SELECT id FROM wasl_drivers WHERE id_number = $1 AND removed_at IS NULL AND id IS DISTINCT FROM $2", [v.idNumber, id])).rows[0];
@@ -261,10 +253,10 @@ async function removeDriver(principal, id, requestId) {
   return { removed: true };
 }
 
-async function iqamaPicture(root, id) {
+async function iqamaPicture(id) {
   const r = (await db.query("SELECT iqama_storage_key FROM wasl_drivers WHERE id = $1 AND removed_at IS NULL", [id])).rows[0];
   if (!r || !r.iqama_storage_key) throw AppError.notFound("Iqama picture not found");
-  return resolveContainedPath(root, r.iqama_storage_key);
+  return fileStore.read(r.iqama_storage_key, "Iqama picture not found");
 }
 
 const DRIVER_HEADERS = ["Driver Name", "Driver ID Number", "Date of Birth", "Mobile Number"];
@@ -361,8 +353,8 @@ async function importDrivers(principal, { buffer, fileName }, requestId) {
 }
 
 /** Attach / replace a driver's Iqama picture (used by the import, pictures named with the ID number). */
-async function setIqama(principal, root, id, file, requestId) {
-  const pic = await storeIqama(root, file);
+async function setIqama(principal, id, file, requestId) {
+  const pic = await storeIqama(file);
   if (!pic) throw AppError.validation([{ field: "iqama", message: "Add the Iqama picture." }]);
   await db.withTransaction(async (c) => {
     const r = (await c.query("UPDATE wasl_drivers SET iqama_storage_key = $2, iqama_width = $3, iqama_height = $4, updated_by_user_id = $5, updated_at = now() WHERE id = $1 AND removed_at IS NULL RETURNING full_name, id_number", [id, pic.key, pic.w, pic.h, principal.userId])).rows[0];
@@ -389,7 +381,7 @@ async function formPreview(assetId) {
   };
 }
 
-async function exportForm(principal, root, { assetId, driverId }, istimaraFile, requestId) {
+async function exportForm(principal, { assetId, driverId }, istimaraFile, requestId) {
   const tpl = await currentTemplate();
   if (!tpl) throw AppError.conflict("Upload the WASL template first (WASL template tab).");
   const errors = [];
@@ -402,19 +394,19 @@ async function exportForm(principal, root, { assetId, driverId }, istimaraFile, 
   const d = (await db.query(`${DRIVER_SELECT} WHERE id = $1 AND removed_at IS NULL`, [driverId])).rows[0];
   if (!d) throw AppError.notFound("WASL driver not found");
   if (!d.iqama_storage_key) throw AppError.validation([{ field: "driverId", message: "add the driver's Iqama picture in WASL drivers" }]);
-  const istBuf = await readFile(root, istimaraFile.storageKey);
+  const istBuf = await readFile(istimaraFile.storageKey);
   const ist = W.jpegSize(istBuf);
   if (!ist) throw AppError.validation([{ field: "istimara", message: "The picture could not be read — use JPG or PNG" }]);
-  const iqBuf = await readFile(root, d.iqama_storage_key);
+  const iqBuf = await readFile(d.iqama_storage_key);
   const day = riyadhDay();
-  const built = W.buildWasl(await readFile(root, tpl.storageKey), {
+  const built = W.buildWasl(await readFile(tpl.storageKey), {
     day, assetNo: t.asset_no, serialReg: t.serial_registration_no || "", plateEn: t.plate_no_en || "", imei: t.gps_imei || "", use: t.use_text || "",
     driver: { name: d.full_name, id: d.id_number, dob: dobText(d.dob), mobile: d.mobile || "" },
     istimara: { jpeg: istBuf, w: ist.w, h: ist.h }, iqama: { jpeg: iqBuf, w: d.iqama_width, h: d.iqama_height },
   });
   const fileName = `WASL Form - ${t.asset_no} - ${day}.xlsx`;
-  const key = await saveFile(root, "wasl-forms", ".xlsx", built.buffer);
   const form = await db.withTransaction(async (c) => {
+    const key = await fileStore.saveNew("wasl-forms", ".xlsx", built.buffer, c);
     const seq = (await c.query("SELECT nextval('wasl_form_seq') AS n")).rows[0].n;
     const reference = `WF-${String(seq).padStart(4, "0")}`;
     // The filled values without the driver's ID number and birth date (they are in the file).
@@ -454,10 +446,10 @@ async function form(id) {
   )).rows;
   return { ...formDto(r), history: hist.map((h) => ({ status: h.status, remarks: h.remarks, at: h.changed_at, by: h.by })) };
 }
-async function formFile(root, id) {
+async function formFile(id) {
   const r = (await db.query("SELECT file_name, storage_key FROM wasl_forms WHERE id = $1", [id])).rows[0];
   if (!r) throw AppError.notFound("WASL form not found");
-  return { fileName: r.file_name, path: resolveContainedPath(root, r.storage_key) };
+  return { fileName: r.file_name, file: await fileStore.read(r.storage_key) };
 }
 
 async function setStatus(principal, id, { status, remarks }, requestId) {

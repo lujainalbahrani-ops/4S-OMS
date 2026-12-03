@@ -4,7 +4,7 @@ const express = require("express");
 const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
-const { resolveContainedPath } = require("../utils/uploadStorage");
+const fileStore = require("../services/files.service");
 const tx = require("../services/transactions.service");
 const approvals = require("../services/approvals.service");
 const fms = require("../services/fms.service");
@@ -16,9 +16,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * /api/admin/transactions: operations submitted by technicians (operations.view).
- * Photos are served from private storage only through this authenticated route.
+ * Photos (kept in the database) are served only through this authenticated route.
  */
-function createTransactionsRouter(config) {
+function createTransactionsRouter() {
   const r = express.Router();
   r.use(requirePermission(PERMISSIONS.OPERATIONS_VIEW));
   r.get("/", async (req, res) => {
@@ -42,12 +42,7 @@ function createTransactionsRouter(config) {
   r.get("/:id/photos/:photoId", async (req, res) => {
     if (!UUID.test(req.params.id) || !UUID.test(req.params.photoId)) throw AppError.notFound("Photo not found");
     const p = await tx.photo(req.params.id, req.params.photoId);
-    res.setHeader("Content-Type", p.mime_type);
-    res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("Content-Disposition", "inline");
-    res.sendFile(resolveContainedPath(config.uploads.root, p.storage_key), (err) => {
-      if (err && !res.headersSent) res.status(404).json({ success: false, code: "NOT_FOUND", message: "Photo not found" });
-    });
+    fileStore.send(res, await fileStore.read(p.storage_key, "Photo not found"));
   });
   return r;
 }

@@ -7,7 +7,7 @@ const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
-const { resolveContainedPath, removeQuietly } = require("../utils/uploadStorage");
+const fileStore = require("../services/files.service");
 const form = require("../services/technicianForm.service");
 const access = require("../services/technicianAccess.service");
 
@@ -22,7 +22,7 @@ const MAX_PHOTOS = 10;
  * carry only what the form needs.
  */
 function createTechnicianRouter(config) {
-  // Uploads stream to <UPLOADS_ROOT>/tmp first (private storage, never under src/public).
+  // Uploads stream to <UPLOADS_ROOT>/tmp while they are checked, then are kept in the database.
   fs.mkdirSync(path.join(config.uploads.root, "tmp"), { recursive: true });
   const r = express.Router();
   r.get("/session", async (req, res) => ok(res, await form.session()));
@@ -52,13 +52,13 @@ function createTechnicianRouter(config) {
         const result = await form.submit(req.technicianLink, req.body || {}, files, req.id);
         if (result.duplicate) {
           // Sent twice by the phone: the first submission stands; these copies of the photos are not needed.
-          await Promise.all(files.map((f) => removeQuietly(resolveContainedPath(config.uploads.root, f.storageKey))));
+          await fileStore.remove(files.map((f) => f.storageKey));
           return ok(res, result, 200);
         }
         ok(res, result, 201);
       } catch (err) {
         // Nothing was stored: delete the photos that were saved for this request.
-        await Promise.all(files.map((f) => removeQuietly(resolveContainedPath(config.uploads.root, f.storageKey))));
+        await fileStore.remove(files.map((f) => f.storageKey));
         throw err;
       }
     }

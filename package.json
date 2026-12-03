@@ -22,6 +22,7 @@
     "db:migrate": "node scripts/migrate.js up",
     "db:migrate:status": "node scripts/migrate.js status",
     "admin:create": "node scripts/create-admin.js",
+    "files:to-db": "node scripts/files-to-db.js",
     "assets:build": "node scripts/build-assets.js",
     "templates:build": "node scripts/build-templates.js"
   },

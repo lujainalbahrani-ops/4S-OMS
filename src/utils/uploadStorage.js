@@ -1,14 +1,11 @@
 "use strict";
 
 /**
- * Private local file storage helpers.
- *
- * Layout under UPLOADS_ROOT (never inside src/public, never served statically):
- *   tmp/                       in-flight uploads (*.part), removed on failure
- *   <category>/YYYY/MM/<uuid>.<ext>   committed files, e.g. operations/2026/11/...
- *
- * The database (Sprint 3+) stores only the relative storage key, the
- * sanitised original name, detected MIME type, size and SHA-256.
+ * Upload helpers. Files are kept in the database (stored_files, migration 022; see
+ * services/files.service.js) under a storage key "<category>/YYYY/MM/<uuid>.<ext>".
+ * The only folder on disk is UPLOADS_ROOT/tmp for in-flight uploads (*.part), which are
+ * removed as soon as the file is stored or refused. resolveContainedPath() is kept for the
+ * one-time copy of files written to disk before migration 022 (scripts/files-to-db.js).
  */
 
 const fs = require("node:fs/promises");
@@ -16,7 +13,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const CATEGORY_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
-const UPLOAD_CATEGORIES = Object.freeze(["operations"]);
+const UPLOAD_CATEGORIES = Object.freeze(["operations", "offline", "wasl", "wasl-templates", "wasl-forms"]);
 
 /**
  * Resolve a storage key to an absolute path, refusing anything that could
@@ -54,9 +51,9 @@ function buildStorageKey(category, ext, now = new Date()) {
   return `${category}/${yyyy}/${mm}/${crypto.randomUUID()}${ext}`;
 }
 
+/** Only the temp folder for in-flight uploads lives on disk. */
 async function ensureUploadDirectories(root) {
   await fs.mkdir(path.join(root, "tmp"), { recursive: true });
-  for (const category of UPLOAD_CATEGORIES) await fs.mkdir(path.join(root, category), { recursive: true });
 }
 
 async function removeQuietly(file) {

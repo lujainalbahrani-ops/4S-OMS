@@ -140,7 +140,9 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     assert.equal((await q("SELECT count(*)::int AS n FROM inventory_reservations WHERE released_at IS NULL"))[0].n, 2);
     const photos = await q("SELECT storage_key, mime_type FROM attachments");
     assert.equal(photos.length, 2);
-    assert.ok(fs.existsSync(path.join(uploads, photos[0].storage_key)), "photos are stored privately");
+    const stored = await q("SELECT mime_type, size_bytes FROM stored_files WHERE storage_key = $1", [photos[0].storage_key]);
+    assert.equal(stored.length, 1, "photos are kept privately in the database");
+    assert.ok(stored[0].size_bytes > 0);
     // Reserved items disappear from the pickers, and nothing changed on the asset yet.
     assert.deepEqual((await tech("get", "/stock?category=gps&kind=device").expect(200)).body.data.map((d) => d.label), [imei(4)]);
     assert.equal((await q("SELECT count(*)::int AS n FROM installations WHERE asset_id = $1", [ids["900-02-003"]]))[0].n, 0);
@@ -170,7 +172,7 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     const noPhoto = await submit({ assetId: ids["900-02-002"], category: "gps", operation: "mnt" }, { photos: 0 }).expect(400);
     assert.match(noPhoto.body.errors[0].message, /at least one photo/);
     assert.equal((await q("SELECT count(*)::int AS n FROM transactions"))[0].n, 1, "nothing stored by refused submissions");
-    assert.equal(fs.readdirSync(path.join(uploads, "operations"), { recursive: true }).filter((f) => /\.png$/.test(f)).length, 2, "photos of refused submissions are deleted");
+    assert.equal((await q("SELECT count(*)::int AS n FROM stored_files WHERE storage_key LIKE 'operations/%.png'"))[0].n, 2, "photos of refused submissions are deleted");
     await submit({ technicianId: (await q("SELECT id FROM technicians WHERE NOT is_active"))[0].id, assetId: ids["900-02-002"], category: "gps", operation: "mnt" }).expect(400);
   });
 

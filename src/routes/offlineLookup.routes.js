@@ -7,7 +7,7 @@ const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
-const { resolveContainedPath, removeQuietly } = require("../utils/uploadStorage");
+const fileStore = require("../services/files.service");
 const { buildWorkbook } = require("../utils/xlsxWriter");
 const offline = require("../services/offline.service");
 const lookup = require("../services/lookup.service");
@@ -67,12 +67,7 @@ function createOfflineRouter(config) {
   });
   r.get("/:id/proof", idParam("id", "Picture not found"), async (req, res) => {
     const p = await offline.proof(req.params.id);
-    res.setHeader("Content-Type", p.mimeType);
-    res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("Content-Disposition", "inline");
-    res.sendFile(resolveContainedPath(config.uploads.root, p.storageKey), (err) => {
-      if (err && !res.headersSent) res.status(404).json({ success: false, code: "NOT_FOUND", message: "Picture not found" });
-    });
+    fileStore.send(res, await fileStore.read(p.storageKey, "Picture not found"));
   });
   r.post("/import/preview", manage, excel, async (req, res) => ok(res, await offline.preview({ buffer: fileBody(req, "offline report") })));
   r.post("/import", manage, excel, async (req, res) => ok(res, await offline.apply(req.principal, { buffer: fileBody(req, "offline report"), fileName: fileName(req, "Offline report.xlsx") }, req.id), 201));
@@ -89,7 +84,7 @@ function createOfflineRouter(config) {
       try {
         ok(res, await offline.updateStatus(req.principal, req.params.id, req.body || {}, files[0] || null, req.id));
       } catch (err) {
-        await Promise.all(files.map((f) => removeQuietly(resolveContainedPath(config.uploads.root, f.storageKey))));
+        await fileStore.remove(files.map((f) => f.storageKey));
         throw err;
       }
     }

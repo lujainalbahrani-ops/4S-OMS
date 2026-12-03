@@ -3,18 +3,16 @@
 /**
  * Streaming multipart/form-data upload middleware (busboy).
  *
- * Replaces the DMS base64-in-JSON pattern: files stream straight to a private
- * temp file while being hashed and size-limited, then are type-checked by
- * magic bytes and moved to their final location. Nothing is buffered in memory
- * beyond the first few bytes needed for type detection.
+ * Replaces the DMS base64-in-JSON pattern: files stream to a private temp file
+ * (UPLOADS_ROOT/tmp) while being hashed and size-limited, are type-checked by
+ * magic bytes, then stored in the database (stored_files, migration 022) and the
+ * temp file is removed. Only one file at a time is read into memory.
  *
  * On success:
  *   req.body          text fields
  *   req.uploadedFiles [{ fieldName, originalName, storageKey, mimeType, sizeBytes, sha256 }]
- * On any failure every file written by the request is deleted.
- *
- * Not mounted on any route in Sprint 0. The Sprint 3 attachment endpoint will use:
- *   createUploadMiddleware(config, { category: "operations", fieldName: "photos" })
+ * On any failure every file stored by the request is deleted again. A route whose own
+ * work fails afterwards removes them with files.service remove().
  */
 
 const fs = require("node:fs");
@@ -26,7 +24,8 @@ const { pipeline } = require("node:stream/promises");
 const busboy = require("busboy");
 const AppError = require("../utils/AppError");
 const { detectFileType, SNIFF_BYTES } = require("../utils/fileSignatures");
-const { buildStorageKey, resolveContainedPath, sanitizeOriginalName, removeQuietly } = require("../utils/uploadStorage");
+const { buildStorageKey, sanitizeOriginalName, removeQuietly } = require("../utils/uploadStorage");
+const fileStore = require("../services/files.service");
 
 const MAX_FIELDS = 50;
 const MAX_FIELD_BYTES = 64 * 1024;
@@ -64,8 +63,7 @@ function createUploadMiddleware(config, options = {}) {
     minFiles = 1,
   } = options;
   const allowed = new Set(allowedTypes);
-  const root = config.uploads.root;
-  const tmpDir = path.join(root, "tmp");
+  const tmpDir = path.join(config.uploads.root, "tmp");
 
   return function uploadMiddleware(req, res, next) {
     if (!req.is("multipart/form-data")) {
@@ -86,7 +84,7 @@ function createUploadMiddleware(config, options = {}) {
     const fields = {};
     const pending = [];
     const tempFiles = new Set();
-    const finalFiles = new Set();
+    const storedKeys = new Set();
     let failure = null;
     let finished = false;
 
@@ -101,7 +99,8 @@ function createUploadMiddleware(config, options = {}) {
       const files = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
       if (!failure && files.length < minFiles) failure = AppError.badRequest("No file was uploaded");
       if (failure) {
-        await Promise.all([...tempFiles, ...finalFiles].map(removeQuietly));
+        await Promise.all([...tempFiles].map(removeQuietly));
+        await fileStore.remove([...storedKeys]);
         // Drain the rest of the request so the client receives the error response.
         req.unpipe(parser);
         req.resume();
@@ -156,11 +155,15 @@ function createUploadMiddleware(config, options = {}) {
             return null;
           }
           const storageKey = buildStorageKey(category, detected.ext);
-          const finalPath = resolveContainedPath(root, storageKey);
-          await fsp.mkdir(path.dirname(finalPath), { recursive: true });
-          await fsp.rename(tempPath, finalPath);
+          try {
+            await fileStore.save({ storageKey, mimeType: detected.mime, buffer: await fsp.readFile(tempPath), sha256 });
+          } catch (err) {
+            fail(new AppError(500, "FILE_NOT_STORED", "The file could not be stored", { cause: err }));
+            return null;
+          }
+          storedKeys.add(storageKey);
+          await removeQuietly(tempPath);
           tempFiles.delete(tempPath);
-          finalFiles.add(finalPath);
           return {
             fieldName: name,
             originalName: sanitizeOriginalName(info.filename),

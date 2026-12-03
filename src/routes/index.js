@@ -68,7 +68,7 @@ function createApiRouter(config, deps = {}) {
   admin.use("/devices", inventory.devices);
   admin.use("/installations", inventory.installations);
   admin.use("/technician-link", createTechnicianLinkRouter());
-  admin.use("/transactions", createTransactionsRouter(config));
+  admin.use("/transactions", createTransactionsRouter());
   admin.use("/fms", createFmsRouter());
   admin.use("/returns", createReturnsRouter());
   admin.use("/bq-fleet-links", createBqLinkRouter());

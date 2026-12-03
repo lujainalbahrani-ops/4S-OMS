@@ -7,7 +7,7 @@ const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
-const { resolveContainedPath, removeQuietly } = require("../utils/uploadStorage");
+const fileStore = require("../services/files.service");
 const wasl = require("../services/wasl.service");
 
 const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
@@ -32,7 +32,6 @@ function attachment(res, name) {
 /** /api/admin/wasl: WASL & TGA (wasl.manage; hidden from Operators, CR-9). */
 function createWaslRouter(config) {
   fs.mkdirSync(path.join(config.uploads.root, "tmp"), { recursive: true });
-  const root = config.uploads.root;
   const r = express.Router();
   r.use(requirePermission(PERMISSIONS.WASL_MANAGE));
   const picture = (field) => createUploadMiddleware(config, { category: "wasl", fieldName: field, maxFiles: 1, minFiles: 0 });
@@ -42,7 +41,7 @@ function createWaslRouter(config) {
     try {
       await fn(req, res, files[0] || null);
     } catch (err) {
-      await Promise.all(files.map((f) => removeQuietly(resolveContainedPath(root, f.storageKey))));
+      await fileStore.remove(files.map((f) => f.storageKey));
       throw err;
     }
   };
@@ -56,31 +55,28 @@ function createWaslRouter(config) {
   // ---- template
   r.get("/template", async (req, res) => ok(res, await wasl.currentTemplate().then((t) => t && { ...t, storageKey: undefined })));
   r.get("/template/file", async (req, res) => {
-    const t = await wasl.templateFile(root);
+    const t = await wasl.templateFile();
     res.setHeader("Content-Type", XLSX);
     res.setHeader("Cache-Control", "no-store");
     attachment(res, t.fileName);
     res.send(t.buffer);
   });
   r.post("/template", excel, async (req, res) => {
-    ok(res, (await wasl.replaceTemplate(req.principal, root, { buffer: Buffer.isBuffer(req.body) ? req.body : null, fileName: fileName(req, "WASL Form.xlsx") }, req.id)), 201);
+    ok(res, (await wasl.replaceTemplate(req.principal, { buffer: Buffer.isBuffer(req.body) ? req.body : null, fileName: fileName(req, "WASL Form.xlsx") }, req.id)), 201);
   });
 
   // ---- WASL drivers
   r.get("/drivers", async (req, res) => ok(res, await wasl.drivers()));
-  r.post("/drivers", picture("iqama"), withFiles(async (req, res, f) => ok(res, await wasl.saveDriver(req.principal, root, null, req.body || {}, f, req.id), 201)));
+  r.post("/drivers", picture("iqama"), withFiles(async (req, res, f) => ok(res, await wasl.saveDriver(req.principal, null, req.body || {}, f, req.id), 201)));
   r.post("/drivers/import", excel, async (req, res) => {
     ok(res, await wasl.importDrivers(req.principal, { buffer: Buffer.isBuffer(req.body) ? req.body : null, fileName: fileName(req, "WASL drivers.xlsx") }, req.id));
   });
   r.get("/drivers/:id", idParam("id", "WASL driver not found"), async (req, res) => ok(res, await wasl.driver(req.params.id, true)));
-  r.post("/drivers/:id", idParam("id", "WASL driver not found"), picture("iqama"), withFiles(async (req, res, f) => ok(res, await wasl.saveDriver(req.principal, root, req.params.id, req.body || {}, f, req.id))));
-  r.post("/drivers/:id/iqama", idParam("id", "WASL driver not found"), picture("iqama"), withFiles(async (req, res, f) => ok(res, await wasl.setIqama(req.principal, root, req.params.id, f, req.id))));
+  r.post("/drivers/:id", idParam("id", "WASL driver not found"), picture("iqama"), withFiles(async (req, res, f) => ok(res, await wasl.saveDriver(req.principal, req.params.id, req.body || {}, f, req.id))));
+  r.post("/drivers/:id/iqama", idParam("id", "WASL driver not found"), picture("iqama"), withFiles(async (req, res, f) => ok(res, await wasl.setIqama(req.principal, req.params.id, f, req.id))));
   r.delete("/drivers/:id", idParam("id", "WASL driver not found"), async (req, res) => ok(res, await wasl.removeDriver(req.principal, req.params.id, req.id)));
   r.get("/drivers/:id/iqama", idParam("id", "Picture not found"), async (req, res) => {
-    const file = await wasl.iqamaPicture(root, req.params.id);
-    res.setHeader("Content-Type", "image/jpeg");
-    res.setHeader("Cache-Control", "private, no-store");
-    res.sendFile(file, (err) => { if (err && !res.headersSent) res.status(404).json({ success: false, code: "NOT_FOUND", message: "Picture not found" }); });
+    fileStore.send(res, await wasl.iqamaPicture(req.params.id), { cacheControl: "private, no-store" });
   });
 
   // ---- WASL forms
@@ -88,19 +84,17 @@ function createWaslRouter(config) {
   r.post("/forms", picture("istimara"), async (req, res) => {
     const f = (req.uploadedFiles || [])[0] || null;
     try {
-      ok(res, await wasl.exportForm(req.principal, root, { assetId: req.body && req.body.assetId, driverId: req.body && req.body.driverId }, f, req.id), 201);
+      ok(res, await wasl.exportForm(req.principal, { assetId: req.body && req.body.assetId, driverId: req.body && req.body.driverId }, f, req.id), 201);
     } finally {
       // The Istimara is used for this form only: it is inside the exported file, not kept on its own.
-      if (f) await removeQuietly(resolveContainedPath(root, f.storageKey));
+      if (f) await fileStore.remove([f.storageKey]);
     }
   });
   r.get("/forms/:id", idParam("id", "WASL form not found"), async (req, res) => ok(res, await wasl.form(req.params.id)));
   r.get("/forms/:id/file", idParam("id", "WASL form not found"), async (req, res) => {
-    const f = await wasl.formFile(root, req.params.id);
-    res.setHeader("Content-Type", XLSX);
-    res.setHeader("Cache-Control", "no-store");
+    const f = await wasl.formFile(req.params.id);
     attachment(res, f.fileName);
-    res.sendFile(f.path, (err) => { if (err && !res.headersSent) res.status(404).json({ success: false, code: "NOT_FOUND", message: "File not found" }); });
+    fileStore.send(res, { ...f.file, mimeType: XLSX }, { cacheControl: "no-store", disposition: null });
   });
   r.post("/forms/:id/status", idParam("id", "WASL form not found"), async (req, res) => ok(res, await wasl.setStatus(req.principal, req.params.id, req.body || {}, req.id)));
   return r;
