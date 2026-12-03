@@ -3,7 +3,7 @@ body.tech { margin: 0; background: var(--color-surface-muted); color: var(--colo
 .tech [hidden] { display: none !important; }
 
 .tech-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3); padding-top: max(var(--space-4), env(safe-area-inset-top)); background: #1f2328; color: #fff; }
-.tech-head__logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--brand-gradient, #e0453a); font-weight: 800; letter-spacing: 0.02em; flex-shrink: 0; }
+.tech-head__logo { display: block; width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0; }
 .tech-head__title { margin: 0; font-size: 1.1rem; font-weight: 700; color: #fff; }
 .tech-head__sub { margin: 2px 0 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.72); }
 

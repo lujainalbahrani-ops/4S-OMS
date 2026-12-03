@@ -9,9 +9,9 @@
 
 importScripts("/t/outbox.js");
 
-var CACHE = "its-technician-v1";
+var CACHE = "its-technician-v2";
 var SHELL = [
-  "/t/", "/t/t.js", "/t/outbox.js", "/t/t.css", "/t/manifest.webmanifest",
+  "/t/", "/t/t.js", "/t/outbox.js", "/t/t.css", "/t/manifest.webmanifest", "/t/icon.svg", "/t/icon-192.png", "/t/apple-touch-icon.png",
   "/shared/css/tokens.css", "/shared/css/base.css", "/shared/img/icons.svg", "/shared/img/favicon.svg",
 ];
 

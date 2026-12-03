@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Field Pin — glassy deep red · 4S-OMS technician app</title>
+<style>
+  body { margin: 0; font-family: "Bahnschrift", "Segoe UI", sans-serif; background: #f6f5f2; color: #14171c; }
+  header { padding: 32px 40px 8px; } h1 { margin: 0; font-size: 26px; } header p { color: #5b616b; margin: 6px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px 40px; }
+  .tile { display: grid; place-items: center; gap: 10px; padding: 28px; border-radius: 8px; border: 1px solid #e2e0da; min-width: 220px; }
+  .tile small { font-size: 12px; color: #8a909a; }
+  .light { background: #fff; } .dark { background: #14171c; } .dark small { color: #9aa0a8; }
+  .wall { background: linear-gradient(160deg, #3c5a78, #9b7a5a); } .wall small { color: #fff; }
+  .sizes { display: flex; gap: 18px; align-items: end; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e85a4f"/><stop offset="0.45" stop-color="#c62828"/><stop offset="1" stop-color="#7f1714"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0.04"/></linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.2" r="0.7"><stop offset="0" stop-color="#ff9a8f" stop-opacity="0.55"/><stop offset="1" stop-color="#ff9a8f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.08"/><stop offset="1" stop-color="#fff" stop-opacity="0.35"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#3b0806" flood-opacity="0.45"/></filter>
+    <symbol id="logo" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="26" fill="url(#base)"/>
+      <rect width="120" height="120" rx="26" fill="url(#glow)"/>
+      <path d="M0 26A26 26 0 0 1 26 0h68a26 26 0 0 1 26 26v20C82 62 38 64 0 54z" fill="url(#gloss)"/>
+      <rect x="1" y="1" width="118" height="118" rx="25" fill="none" stroke="url(#rim)" stroke-width="2"/>
+      <g filter="url(#shadow)">
+        <path d="M60 22c-15 0-27 12-27 27 0 19 27 49 27 49s27-30 27-49c0-15-12-27-27-27z" fill="#fff"/>
+        <path d="M68 41a9 9 0 0 1-11.8 8.5L47 58.7a3.4 3.4 0 0 1-4.8-4.8l9.2-9.2A9 9 0 0 1 62.3 33l-5.4 5.4 2.2 4.6 4.6 2.2L69.1 40c-.1.3-.1.7-1.1 1z" fill="#1f2328"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+<header><h1>Field Pin — E, glassy deep red</h1><p>Glass treatment: light top highlight, soft inner glow, a thin light rim and a drop shadow under the pin. Red only — no orange.</p></header>
+<div class="row">
+  <div class="tile light"><svg width="160" height="160"><use href="#logo"/></svg><small>On light</small></div>
+  <div class="tile dark"><svg width="160" height="160"><use href="#logo"/></svg><small>On dark</small></div>
+  <div class="tile wall"><svg width="160" height="160"><use href="#logo"/></svg><small>On a phone wallpaper</small></div>
+  <div class="tile light"><div class="sizes"><svg width="96" height="96"><use href="#logo"/></svg><svg width="60" height="60"><use href="#logo"/></svg><svg width="32" height="32"><use href="#logo"/></svg><svg width="20" height="20"><use href="#logo"/></svg></div><small>96 · 60 (home screen) · 32 · 20 (favicon)</small></div>
+</div>
+</body>
+</html>
