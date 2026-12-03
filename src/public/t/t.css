@@ -81,3 +81,25 @@ textarea.tinput { min-height: 84px; resize: vertical; }
 .treceipt__ref { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; letter-spacing: 0.03em; padding: 8px 14px; border-radius: var(--radius-md); background: var(--color-surface-muted); user-select: all; }
 .tech-blocked .icon { width: 40px; height: 40px; color: var(--color-text-muted); }
 .tech-blocked p { margin: 0; color: var(--color-text-muted); max-width: 360px; }
+
+/* ---- Offline mode (3 Dec 2026): signal bar, operations kept on the phone */
+.tstatus { position: sticky; top: 72px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 8px var(--space-4); font-size: 0.8rem; background: var(--color-success-bg); color: var(--color-text); border-bottom: 1px solid var(--color-success-border); }
+.tstatus__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-success); flex-shrink: 0; }
+.tstatus__text { flex: 1; }
+.tstatus__btn { min-height: 32px; padding: 4px 10px; font: inherit; font-size: 0.78rem; font-weight: 600; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: 8px; cursor: pointer; }
+.tstatus--offline { background: var(--color-warning-bg); border-bottom-color: var(--color-warning-border); }
+.tstatus--offline .tstatus__dot { background: var(--color-warning); }
+.toutbox { margin-bottom: var(--space-4); padding: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.toutbox__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.toutbox__head h2 { margin: 0; font-size: 0.95rem; }
+.toutbox__item { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--color-border); font-size: 0.86rem; }
+.toutbox__item .taddform__row { grid-column: 1 / -1; }
+.toutbox__msg { margin-top: 4px; padding: 6px 8px; font-size: 0.8rem; background: var(--color-danger-bg); border-radius: 6px; }
+.tstate { align-self: start; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.tstate--wait { color: var(--color-warning); }
+.tstate--sent { color: var(--color-success); }
+.tstate--bad { color: var(--color-danger); }
+.tbtn--small { min-height: 36px; padding: 6px 12px; font-size: 0.82rem; }
+.tbadge--offline { background: var(--color-warning-bg); color: var(--color-text); }
+.tresults__offline { background: var(--color-warning-bg); }
+.treceipt__tick--saved { background: var(--color-warning-bg) !important; color: var(--color-warning) !important; }

@@ -21,6 +21,12 @@
         <p class="tech-head__sub">No sign-in needed · submissions go to approval</p>
       </div>
     </header>
+    <!-- Signal, and when the lists on this phone were saved (offline mode). -->
+    <div class="tstatus" data-status hidden>
+      <span class="tstatus__dot" aria-hidden="true"></span>
+      <span class="tstatus__text" data-status-text></span>
+      <button type="button" class="tstatus__btn" data-refresh hidden>Update lists</button>
+    </div>
 
     <main class="tech-main">
       <!-- Shown instead of the form when the link is missing, revoked or the form is switched off. -->
@@ -28,6 +34,15 @@
         <svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-lock"></use></svg>
         <h2 data-blocked-title>Open the technician link</h2>
         <p data-blocked-text>Open the technician link your administrator shared with you. Then add this page to your home screen.</p>
+      </section>
+
+      <!-- Operations recorded on this phone: waiting to send, needing attention, recently sent. -->
+      <section class="toutbox" data-outbox hidden>
+        <div class="toutbox__head">
+          <h2>On this phone</h2>
+          <button type="button" class="tbtn tbtn--small" data-send-now hidden>Send now</button>
+        </div>
+        <div data-outbox-list></div>
       </section>
 
       <form class="tech-form" data-form novalidate hidden>
@@ -92,14 +107,15 @@
       </form>
 
       <section class="treceipt" data-receipt hidden>
-        <div class="treceipt__tick" aria-hidden="true">✓</div>
-        <h2>Submitted for approval</h2>
-        <p class="tmuted">Keep this reference for your records.</p>
+        <div class="treceipt__tick" aria-hidden="true" data-receipt-tick>✓</div>
+        <h2 data-receipt-title>Submitted for approval</h2>
+        <p class="tmuted" data-receipt-text>Keep this reference for your records.</p>
         <div class="treceipt__ref" data-ref></div>
         <p class="tmuted" data-summary></p>
         <button type="button" class="tbtn" data-again>Submit another operation</button>
       </section>
     </main>
+    <script src="/t/outbox.js"></script>
     <script src="/t/t.js"></script>
   </body>
 </html>

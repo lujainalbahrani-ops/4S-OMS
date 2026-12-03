@@ -39,6 +39,8 @@ module.exports = defineConfig({
       HOST: "127.0.0.1",
       PORT: String(PORT),
       LOG_LEVEL: "warn",
+      // The technician form (mobile project) needs submissions switched on.
+      TECHNICIAN_SUBMISSION_ENABLED: "true",
     },
   },
 });

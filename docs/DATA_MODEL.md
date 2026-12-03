@@ -30,6 +30,7 @@ How to review: read §1 (what changed) and §8 (your decisions and their effect)
 | AI Lookup | **Added** `lookup_runs`, `lookup_differences` | CR-13 |
 | Files | **Changed** `attachments`: also holds offline-GPS proofs, WASL Istimara / exported forms and WASL driver Iqama pictures | CR-9, CR-14 |
 | Platform | **Added** `notifications`, `notification_reads`, `app_settings`, `technician_access_links` | CR-3, CR-8 notifications; allowances and low-stock threshold; R-02 technician access |
+| Technician offline mode | **Changed** `transactions`: `client_submission_id` (unique, made by the phone: an operation sent twice is stored once), `captured_offline` (migration 020) | Offline mode, 3 Dec 2026 |
 | Legacy data | **Added** legacy_import_runs, legacy_cancelled_sims, legacy_installation_dates (Sprint 8, migration 019: history from the old workbook that had no other home) | Go-live |
 | Removed | `configuration_events.resulting_status` (always Configured, CR-2) | CR-2 |
 

@@ -117,3 +117,46 @@ Checked in the browser on the fictional-data preview, then cleaned up:
 - check, import and the import log;
 - the Cancelled before 4S-OMS card;
 - no console errors.
+
+## Technician form: offline mode (added 3 Dec 2026, on request)
+
+Technicians can record operations **without signal**. They are kept on the phone and sent automatically when the signal comes back. Migration `020_technician_offline.sql`.
+
+| What | How it works |
+|---|---|
+| **Opening the form with no signal** | A service worker (`/t/sw.js`, scope `/t/`) keeps the form's own files on the phone. With signal, a newer version is fetched in the background, so the next opening gets updates. It never handles `/api/`. The phone has to open the form **once with signal** first |
+| **Lists on the phone** | `GET /api/technician/offline-pack` returns the technicians, PWAS models, every asset with what is installed and what is waiting, and the stock a technician may pick (≈ 1 MB for the current data). It is kept in IndexedDB and refreshed when online and older than 10 minutes, after sending, or with **Update lists**. Asset search uses the list on the phone. The stock picker and the asset state use the server when there is signal, and the phone's list otherwise (marked *From the list on this phone*) |
+| **Saving** | Every operation is first saved on the phone (IndexedDB, with its photos), then sent. With signal it goes straight through, and a refusal is shown in the form as before. Without signal the technician sees **Saved on this phone** and the operation waits |
+| **Sending later** | Sending is tried automatically: when the page loads, when the phone reports signal again, and every minute while the form is open. There is also a **Send now** button. Where the browser supports Background Sync (Chrome on Android), the service worker also sends with the form closed. Operations are sent oldest first, and sending stops at the first network problem |
+| **Sent twice** | Each operation carries an id made on the phone (`client_submission_id`, unique). If the same operation is sent again (for example the answer was lost), the server returns the first reference, stores nothing new and deletes the extra photos |
+| **Rules on the phone** | An operation waiting on the phone counts as *waiting for approval* for its asset and category. A device or SIM chosen in one saved operation is not offered for another |
+| **Conflicts** | The server checks everything again when an operation arrives. If the device or SIM was taken meanwhile, or the asset changed, the operation is marked **⚠ Not accepted** with the server's reason. **Fix and send again** reloads it into the form with its photos, and the technician can change it and send it again with the same id. **Delete** removes it from the phone |
+| **On this phone** list | Waiting, not accepted, and the receipts (TX-…) of operations sent in the last 7 days (up to 20). Photos are deleted from the phone once sent |
+| **Approver** | *Submitted* shows "(recorded offline on the phone, sent later)" (`captured_offline`). The approvers' bell notification says so too |
+| **Revoked link** | The key and the company lists are deleted from the phone. Saved operations stay, and are sent once the technician opens the new link |
+
+Things to know:
+- **Security:** with the shared link, the phone holds the list of assets with their installed IMEIs / ICCIDs, and of available stock. No drivers, departments or personal data. Before this change, the same data could be reached by searching. Revoking the link wipes the lists from the phone at its next contact.
+- **Storage:** the browser is asked to keep the data (`navigator.storage.persist()`). Clearing the browser's data deletes operations that are not sent yet; the saved-on-phone screen says so. Phone photos are already reduced to 1600 px before they are kept.
+- **Production:** service workers need HTTPS, which is already the plan. Nothing else changes on the server.
+
+Tests:
+- `test/integration/technicianOffline.test.js` (4):
+  - the lists need the link and carry no internal ids;
+  - a second send with the same id returns the first reference and deletes the extra photos;
+  - the offline flag reaches the approver and the notification;
+  - stock taken meanwhile is refused, then accepted once fixed;
+  - an invalid id is refused;
+  - the offline files are served.
+- E2E `test/e2e/technician.spec.js` (phone, Pixel 7). It uses the browser's real offline switch:
+  1. The form opens without signal.
+  2. An operation is saved on the phone.
+  3. It is sent by itself when the signal returns, and is stored as recorded offline.
+- The e2e server now runs with `TECHNICIAN_SUBMISSION_ENABLED=true`.
+- Checked by hand on the fictional preview, with the server stopped to stand in for no signal:
+  1. Two operations were saved.
+  2. The same asset was blocked while its first operation was waiting.
+  3. The used device was not offered again.
+  4. After restart, one was sent and the other refused (its device had been made defective).
+  5. *Fix and send again* with another device was accepted.
+  6. The approver saw the offline note.

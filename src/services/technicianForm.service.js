@@ -143,6 +143,71 @@ async function stock({ category, kind, q }) {
   }));
 }
 
+/**
+ * Everything the form needs to work without signal (offline mode, 3 Dec 2026): technicians,
+ * PWAS models, every asset with what is installed and what is waiting, and the stock a
+ * technician may pick. Kept on the phone and refreshed when there is signal. The server
+ * checks everything again when a queued operation is sent.
+ */
+async function offlinePack() {
+  const [base, assets, inst, ws, pwas, pending, devices, sims] = await Promise.all([
+    session(),
+    db.query("SELECT id, asset_no, description, maker, ownership FROM assets ORDER BY asset_no"),
+    db.query(
+      `SELECT i.asset_id, i.device_type, v.imei, v.serial_number, v.configuration_status, ai.serial_number AS ai_serial, s.iccid, s.msisdn, s.profile
+         FROM installations i JOIN devices v ON v.id = i.device_id
+         LEFT JOIN devices ai ON ai.id = i.ai_camera_id LEFT JOIN sim_cards s ON s.id = i.sim_card_id
+        WHERE i.removed_at IS NULL`
+    ),
+    db.query("SELECT DISTINCT asset_id FROM equipment_records WHERE equipment_type = 'weight_sensor' AND removed_at IS NULL"),
+    db.query("SELECT asset_no, model FROM pwas_units WHERE removed_at IS NULL"),
+    db.query("SELECT asset_id, reference, category, operation FROM transactions WHERE status = 'pending' AND asset_id IS NOT NULL ORDER BY submitted_at"),
+    db.query(`SELECT d.id, d.device_type, d.imei, d.serial_number, d.configuration_status FROM devices d WHERE d.device_type IN ('gps', 'dashcam', 'ai_camera') AND ${FREE_DEVICE} ORDER BY coalesce(d.imei, d.serial_number)`),
+    db.query(`SELECT s.id, s.sim_category, s.iccid, s.msisdn, s.provider_status FROM sim_cards s WHERE s.sim_category IN ('gps', 'dashcam') AND ${FREE_SIM} ORDER BY s.iccid`),
+  ]);
+  const key = (no) => String(no || "").replace(/\s+/g, "").toUpperCase();
+  const pub = (x) => x && { imei: x.imei, serialNumber: x.serial_number, configured: x.configuration_status === "configured", aiCamera: x.ai_serial, sim: x.iccid ? { iccid: x.iccid, msisdn: x.msisdn, profile: x.profile } : null };
+  const byAsset = new Map();
+  for (const x of inst.rows) {
+    if (!byAsset.has(x.asset_id)) byAsset.set(x.asset_id, {});
+    byAsset.get(x.asset_id)[x.device_type] = pub(x);
+  }
+  const wsSet = new Set(ws.rows.map((r) => r.asset_id));
+  const pwasBy = new Map(pwas.rows.map((r) => [key(r.asset_no), r.model]));
+  const pendingBy = new Map();
+  for (const p of pending.rows) {
+    if (!pendingBy.has(p.asset_id)) pendingBy.set(p.asset_id, []);
+    pendingBy.get(p.asset_id).push({ reference: p.reference, category: p.category, operation: p.operation });
+  }
+  const stock = { gps: { device: [], sim: [] }, dashcam: { device: [], sim: [], ai: [] } };
+  for (const d of devices.rows) {
+    const item = {
+      id: d.id,
+      label: d.imei || d.serial_number,
+      detail: d.device_type === "ai_camera" ? "AI camera" : [d.configuration_status === "configured" ? "Configured" : "Requires configuration", d.serial_number ? `Serial ${d.serial_number}` : null].filter(Boolean).join(" · "),
+      search: [d.imei, d.serial_number].filter(Boolean).join(" "),
+    };
+    if (d.device_type === "ai_camera") stock.dashcam.ai.push(item);
+    else stock[d.device_type].device.push(item);
+  }
+  for (const s of sims.rows) {
+    stock[s.sim_category].sim.push({ id: s.id, label: s.iccid, detail: [s.msisdn, s.provider_status === "active" ? "Active" : "Inactive"].filter(Boolean).join(" · "), search: [s.iccid, s.msisdn].filter(Boolean).join(" ") });
+  }
+  return {
+    ...base,
+    generatedAt: new Date().toISOString(),
+    assets: assets.rows.map((a) => {
+      const i = byAsset.get(a.id) || {};
+      const model = pwasBy.get(key(a.asset_no));
+      return {
+        id: a.id, assetNo: a.asset_no, description: [a.maker, a.description].filter(Boolean).join(" · ") || null, ownership: a.ownership,
+        gps: i.gps || null, dashcam: i.dashcam || null, weightSensor: wsSet.has(a.id), pwas: model ? { model } : null, pending: pendingBy.get(a.id) || [],
+      };
+    }),
+    stock,
+  };
+}
+
 // ------------------------------------------------------------------- submit
 function parse(fields) {
   const f = {
@@ -160,6 +225,8 @@ function parse(fields) {
     pwasModel: text(fields.pwasModel, 40),
     performedAt: text(fields.performedAt, 40),
     notes: text(fields.notes, 1000),
+    clientId: text(fields.clientId, 40),
+    capturedOffline: ["1", "true", "yes"].includes(String(fields.capturedOffline || "").toLowerCase()),
   };
   if (fields.newAssetNo) {
     f.newAsset = {
@@ -174,6 +241,7 @@ function parse(fields) {
 }
 
 const uuidOk = (v) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Check one submission against the rules and what is in the system, inside the
@@ -309,10 +377,34 @@ async function check(c, f) {
  * Store a submission with its photos. files: [{ storageKey, originalName, mimeType, sizeBytes, sha256 }]
  * (already saved privately by the upload middleware; the caller deletes them if this fails).
  */
+const summaryText = (cat, op, assetLabel) =>
+  `${cat === "pwas" && op === "new" ? "Install" : cat === "weight_sensor" && op === "new" ? "Installation" : OP_LABEL[op]} · ${CAT_LABEL[cat]} · Asset ${assetLabel}`;
+
+/** An operation already stored with this phone-made id (sent twice): its receipt, or null. */
+async function earlierSubmission(c, clientId) {
+  const r = (await c.query(
+    `SELECT t.reference, t.category, t.operation, coalesce(a.asset_no, t.new_asset_no || ' (new asset)') AS asset_label
+       FROM transactions t LEFT JOIN assets a ON a.id = t.asset_id WHERE t.client_submission_id = $1`,
+    [clientId]
+  )).rows[0];
+  return r ? { reference: r.reference, summary: summaryText(r.category, r.operation, r.asset_label), duplicate: true } : null;
+}
+
 async function submit(link, fields, files, requestId) {
-  if (!files || !files.length) throw bad("Add at least one photo", "photos");
   const f = parse(fields);
+  if (f.clientId && !UUID_RE.test(f.clientId)) throw bad("The operation id from the phone is not valid", "clientId");
+  // Sent again by the phone (e.g. the first answer was lost): return the first receipt, store nothing.
+  if (f.clientId) {
+    const earlier = await earlierSubmission(db, f.clientId);
+    if (earlier) return earlier;
+  }
+  if (!files || !files.length) throw bad("Add at least one photo", "photos");
   return db.withTransaction(async (c) => {
+    if (f.clientId) {
+      await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [f.clientId]);
+      const earlier = await earlierSubmission(c, f.clientId);
+      if (earlier) return earlier;
+    }
     const v = await check(c, f);
     const year = new Date().getFullYear();
     const seq = (await c.query("SELECT nextval('transaction_reference_seq') AS n")).rows[0].n;
@@ -324,8 +416,9 @@ async function submit(link, fields, files, requestId) {
       `INSERT INTO transactions (reference, technician_id, technician_name, ownership, asset_id,
               new_asset_reason, new_asset_no, new_asset_type, new_asset_chassis5, new_asset_plate,
               category, operation, new_device_id, new_sim_card_id, new_ai_camera_id,
-              old_device_goes_to, old_sim_becomes, old_ai_goes_to, pwas_model, before_state, performed_at, notes, access_link_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+              old_device_goes_to, old_sim_becomes, old_ai_goes_to, pwas_model, before_state, performed_at, notes, access_link_id,
+              client_submission_id, captured_offline)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
        RETURNING id`,
       [
         reference, v.tech.id, v.tech.display_name, f.ownership, v.newAsset ? null : s.id,
@@ -334,6 +427,7 @@ async function submit(link, fields, files, requestId) {
         v.cat, v.op, v.store.newDeviceId || null, v.store.newSimId || null, v.store.newAiId || null,
         v.store.oldDeviceGoesTo || null, v.store.oldSimBecomes || null, v.store.oldAiGoesTo || null, v.store.pwasModel || null,
         before, v.performed.toISOString(), f.notes, link ? link.id : null,
+        f.clientId || null, f.capturedOffline,
       ]
     );
     const txId = rows[0].id;
@@ -350,18 +444,15 @@ async function submit(link, fields, files, requestId) {
     const assetLabel = s.assetNo || `${v.newAsset.no} (new asset)`;
     await audit.record(c, {
       actor: { userId: null, label: `Technician ${v.tech.display_name}` }, action: "transaction.submitted", entityType: "transaction", entityId: txId,
-      entityLabel: reference, after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, reserved: v.reserve.length }, requestId,
+      entityLabel: reference, after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, reserved: v.reserve.length, capturedOffline: f.capturedOffline }, requestId,
     });
     await notifications.create(c, {
       type: "operation.submitted", permission: "operations.approve", link: `/admin/approvals.html?tx=${txId}`, entityType: "transaction", entityId: txId,
       title: `New operation to review: ${OP_LABEL[v.op]} · ${CAT_LABEL[v.cat]} · ${assetLabel}`,
-      body: `${reference} submitted by ${v.tech.display_name}.`,
+      body: `${reference} submitted by ${v.tech.display_name}${f.capturedOffline ? " (recorded offline, sent later)" : ""}.`,
     });
-    return {
-      reference,
-      summary: `${v.cat === "pwas" && v.op === "new" ? "Install" : v.cat === "weight_sensor" && v.op === "new" ? "Installation" : OP_LABEL[v.op]} · ${CAT_LABEL[v.cat]} · Asset ${assetLabel}`,
-    };
+    return { reference, summary: summaryText(v.cat, v.op, assetLabel) };
   });
 }
 
-module.exports = { session, searchAssets, assetState, stock, submit, loadState, OPS_BY_CATEGORY };
+module.exports = { session, searchAssets, assetState, stock, offlinePack, submit, loadState, OPS_BY_CATEGORY };

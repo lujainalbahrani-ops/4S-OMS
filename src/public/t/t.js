@@ -19,7 +19,11 @@
   var MAX_PHOTOS = 10;
 
   var $ = function (sel) { return document.querySelector(sel); };
-  var state = { session: null, ownership: "company", asset: null, newAsset: null, category: "gps", op: null, pick: {}, disp: {}, pwasModel: "", photos: [] };
+  var Outbox = global.ItsOutbox;
+  var PACK_MAX_AGE_MS = 10 * 60 * 1000; // refresh the lists kept on the phone when older than this and online
+  // pack: lists kept on the phone for offline use; outbox: operations recorded on this phone;
+  // editing: the clientId of a saved operation loaded back into the form to fix it.
+  var state = { session: null, ownership: "company", asset: null, newAsset: null, category: "gps", op: null, pick: {}, disp: {}, pwasModel: "", photos: [], pack: null, outbox: [], online: global.navigator.onLine !== false, editing: null };
 
   function el(tag, attrs, children) {
     var n = document.createElement(tag);
@@ -45,6 +49,16 @@
     }
     try { return global.localStorage.getItem(KEY_STORE) || state.memKey || null; } catch (e) { return state.memKey || null; }
   }
+  /** The link was revoked: forget the key and the company lists on this phone; queued operations stay. */
+  async function linkRevoked() {
+    try { global.localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ }
+    state.pack = null;
+    try { await Outbox.linkRevoked(); } catch (e) { /* ignore */ }
+    var waiting = (state.outbox || []).filter(function (x) { return x.status !== "sent"; }).length;
+    blocked("This link no longer works", "Ask your administrator for the current technician link, then open it on this phone." +
+      (waiting ? " " + waiting + " operation" + (waiting === 1 ? " is" : "s are") + " saved on this phone and will be sent once you open the new link." : ""));
+    throw new Error("link");
+  }
   function blocked(title, text) {
     $("[data-form]").hidden = true;
     $("[data-receipt]").hidden = true;
@@ -59,14 +73,19 @@
     try {
       res = await fetch("/api/technician" + path, { method: o.method || "GET", headers: headers, body: o.body, credentials: "omit", cache: "no-store" });
     } catch (e) {
-      throw new Error("No connection. Check the network and try again.");
+      var ne = new Error("No connection. Check the network and try again.");
+      ne.network = true;
+      setOnline(false);
+      throw ne;
     }
+    setOnline(true);
     var data = null;
     try { data = await res.json(); } catch (e) { /* not JSON */ }
-    if (res.status === 401) {
-      try { global.localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ }
-      blocked("This link no longer works", "Ask your administrator for the current technician link, then open it on this phone.");
-      throw new Error("link");
+    if (res.status === 401) return linkRevoked();
+    if (res.status === 429 || res.status >= 502) {
+      var busy = new Error("The server is busy or not reachable. Try again in a moment.");
+      busy.network = true;
+      throw busy;
     }
     if (res.status === 503) {
       blocked("The form is switched off", "Technician submissions are not open at the moment. Ask your administrator.");
@@ -105,7 +124,8 @@
     assetTimer = setTimeout(async function () {
       var box = $("[data-asset-results]");
       try {
-        var items = await api("/assets?ownership=" + state.ownership + "&q=" + encodeURIComponent(q));
+        // The list on the phone answers at once, with or without signal; the server only when there is no list yet.
+        var items = state.pack ? packAssets(q) : await api("/assets?ownership=" + state.ownership + "&q=" + encodeURIComponent(q));
         clear(box);
         if (!items.length) box.appendChild(el("div", { className: "tresults__none", text: "No " + (state.ownership === "rental" ? "rental" : "company") + " asset matches" + (q ? " “" + q + "”." : ".") }));
         items.forEach(function (a) {
@@ -115,8 +135,48 @@
         });
         box.appendChild(el("button", { type: "button", className: "tresults__add", onmousedown: function (e) { e.preventDefault(); showAddAsset(); }, text: "＋ Add asset (not in the list)" }));
         box.hidden = false;
-      } catch (e) { /* handled by api() */ }
+      } catch (e) {
+        if (e.network) { clear(box); box.appendChild(el("div", { className: "tresults__none", text: "No signal, and the lists are not on this phone yet. Open the form once with signal." })); box.hidden = false; }
+      }
     }, 200);
+  }
+  /** Search the assets kept on the phone (same matching as the server). */
+  function packAssets(q) {
+    var k = String(q || "").replace(/\s+/g, "").toUpperCase();
+    var t = String(q || "").trim().toLowerCase();
+    var list = state.pack.assets.filter(function (a) {
+      if (a.ownership !== state.ownership) return false;
+      if (!k) return true;
+      return a.assetNo.replace(/\s+/g, "").toUpperCase().indexOf(k) !== -1 || (a.description || "").toLowerCase().indexOf(t) !== -1;
+    });
+    list.sort(function (x, y) {
+      var sx = x.assetNo.replace(/\s+/g, "").toUpperCase().indexOf(k) === 0 ? 0 : 1;
+      var sy = y.assetNo.replace(/\s+/g, "").toUpperCase().indexOf(k) === 0 ? 0 : 1;
+      return sx - sy || (x.assetNo < y.assetNo ? -1 : 1);
+    });
+    return list.slice(0, 15);
+  }
+  function packAsset(id) {
+    var a = state.pack && state.pack.assets.filter(function (x) { return x.id === id; })[0];
+    return a ? JSON.parse(JSON.stringify(a)) : null;
+  }
+  /** Operations saved on this phone but not sent yet count as "waiting" for the rules (one per asset and category). */
+  function withQueued(a) {
+    if (!a) return a;
+    state.outbox.forEach(function (e) {
+      if (e.status === "sent" || e.clientId === state.editing || !e.form || e.form.assetId !== a.id) return;
+      a.pending = (a.pending || []).concat([{ reference: "saved on this phone, not sent yet", category: e.form.category, operation: e.form.op }]);
+    });
+    return a;
+  }
+  async function loadAssetState(id) {
+    if (state.online || !state.pack) {
+      try { return withQueued(await api("/assets/" + id)); } catch (e) { if (!e.network || !state.pack) throw e; }
+    }
+    var a = packAsset(id);
+    if (!a) throw new Error("This asset is not in the list saved on this phone.");
+    a.fromPack = true;
+    return withQueued(a);
   }
   async function chooseAsset(a) {
     $("[data-asset-results]").hidden = true;
@@ -124,7 +184,7 @@
     state.newAsset = null;
     clear($("[data-add-asset]"));
     try {
-      state.asset = await api("/assets/" + a.id);
+      state.asset = await loadAssetState(a.id);
     } catch (e) {
       if (e.message !== "link" && e.message !== "off") showErrors([e.message]);
       return;
@@ -140,7 +200,8 @@
     var label = state.asset ? state.asset.assetNo : state.newAsset.no;
     var desc = state.asset ? state.asset.description : state.newAsset.type || "Type not given";
     box.appendChild(el("div", { className: "tchip" }, [
-      el("span", {}, [el("b", { className: "mono", text: label }), desc ? " · " + desc : "", state.newAsset ? el("span", { className: "tbadge", text: "New asset · created when approved" }) : null, (state.asset ? state.asset.ownership : state.ownership) === "rental" ? el("span", { className: "tbadge", text: "Rental" }) : null]),
+      el("span", {}, [el("b", { className: "mono", text: label }), desc ? " · " + desc : "", state.newAsset ? el("span", { className: "tbadge", text: "New asset · created when approved" }) : null, (state.asset ? state.asset.ownership : state.ownership) === "rental" ? el("span", { className: "tbadge", text: "Rental" }) : null,
+        state.asset && state.asset.fromPack ? el("span", { className: "tbadge tbadge--offline", text: "From the list on this phone (" + ago(state.pack.generatedAt) + ")" }) : null]),
       el("button", { type: "button", className: "tchip__x", "aria-label": "Change asset", text: "×", onclick: function () { state.asset = null; state.newAsset = null; resetOperation(); renderAsset(); render(); $("[data-asset-q]").focus(); } }),
     ]));
     render();
@@ -269,8 +330,18 @@
       clearTimeout(timer);
       timer = setTimeout(async function () {
         try {
-          var items = await api("/stock?category=" + state.category + "&kind=" + kind + "&q=" + encodeURIComponent(input.value.trim()));
+          var fromPack = false;
+          var items;
+          if (state.online || !state.pack) {
+            try {
+              items = await api("/stock?category=" + state.category + "&kind=" + kind + "&q=" + encodeURIComponent(input.value.trim()));
+            } catch (e) {
+              if (!e.network || !state.pack) throw e;
+            }
+          }
+          if (!items) { items = packStock(kind, input.value); fromPack = true; }
           clear(results);
+          if (fromPack) results.appendChild(el("div", { className: "tresults__none tresults__offline", text: "No signal: from the list saved on this phone (" + ago(state.pack.generatedAt) + "). Checked again when the operation is sent." }));
           if (!items.length) results.appendChild(el("div", { className: "tresults__none", text: "Nothing available matches. Only Available, unreserved items are listed." }));
           items.forEach(function (it) {
             results.appendChild(el("button", { type: "button", onmousedown: function (e) { e.preventDefault(); state.pick[key] = it; render(); } }, [
@@ -278,7 +349,9 @@
             ]));
           });
           results.hidden = false;
-        } catch (e) { /* handled by api() */ }
+        } catch (e) {
+          if (e.network) { clear(results); results.appendChild(el("div", { className: "tresults__none", text: e.message })); results.hidden = false; }
+        }
       }, 200);
     }
     input.addEventListener("input", search);
@@ -299,6 +372,28 @@
     return disposition("sim", label, SIM_BECOMES);
   }
   var short = function (x) { return "…" + String(x).slice(-4); };
+
+  /** Stock kept on the phone, without the items already chosen in operations saved on this phone. */
+  function packStock(kind, q) {
+    var list = ((state.pack.stock[state.category] || {})[kind]) || [];
+    var used = {};
+    state.outbox.forEach(function (e) {
+      if (e.status === "sent" || e.clientId === state.editing || !e.fields) return;
+      [e.fields.newDeviceId, e.fields.newSimId, e.fields.newAiId].forEach(function (id) { if (id) used[id] = true; });
+    });
+    var d = String(q || "").replace(/[\s%_]/g, "").toLowerCase();
+    return list.filter(function (it) { return !used[it.id] && (!d || String(it.search || it.label).toLowerCase().indexOf(d) !== -1); }).slice(0, 20);
+  }
+  function ago(iso) {
+    if (!iso) return "never";
+    var m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (m < 1) return "just now";
+    if (m < 60) return m + " min ago";
+    var h = Math.round(m / 60);
+    if (h < 24) return h + " h ago";
+    var dd = Math.round(h / 24);
+    return dd + " day" + (dd === 1 ? "" : "s") + " ago";
+  }
 
   function renderDyn() {
     var box = clear($("[data-dyn]"));
@@ -442,14 +537,18 @@
     if (!state.photos.length) errs.push("Add at least one photo");
     return errs;
   }
-  async function submit(e) {
-    e.preventDefault();
-    $("[data-error]").hidden = true;
-    document.querySelectorAll(".tinput--bad").forEach(function (x) { x.classList.remove("tinput--bad"); });
-    var errs = validate();
-    if (errs.length) return showErrors(errs);
-    var fd = new FormData();
-    var add = function (k, v) { if (v !== undefined && v !== null && v !== "") fd.append(k, v); };
+  function newClientId() {
+    if (global.crypto && global.crypto.randomUUID) return global.crypto.randomUUID();
+    var b = global.crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  }
+
+  /** The operation as it is kept on the phone and sent (same fields as before offline mode). */
+  function buildEntry() {
+    var f = {};
+    var add = function (k, v) { if (v !== undefined && v !== null && v !== "") f[k] = String(v); };
     add("technicianId", $("[data-tech]").value);
     add("ownership", state.ownership);
     if (state.asset) add("assetId", state.asset.id);
@@ -468,22 +567,90 @@
     if (state.category === "pwas") add("pwasModel", state.pwasModel);
     add("performedAt", new Date($("[data-date]").value).toISOString());
     add("notes", $("[data-notes]").value.trim());
-    state.photos.forEach(function (p) { fd.append("photos", p.file, p.file.name || "photo.jpg"); });
+    var techSel = $("[data-tech]");
+    var opLabel = state.category === "pwas" ? (state.op === "new" ? "Install" : "Remove") : state.category === "weight_sensor" && state.op === "new" ? "Installation" : OP_LABEL[state.op];
+    return {
+      clientId: state.editing || newClientId(),
+      createdAt: new Date().toISOString(),
+      status: "waiting",
+      capturedOffline: false,
+      fields: f,
+      photos: state.photos.map(function (p) { return { blob: p.file, name: p.file.name || "photo.jpg" }; }),
+      view: {
+        assetNo: state.asset ? state.asset.assetNo : state.newAsset.no + " (new)",
+        what: opLabel + " · " + CAT_LABEL[state.category],
+        technician: techSel.options[techSel.selectedIndex] ? techSel.options[techSel.selectedIndex].text : "",
+        performedAt: f.performedAt,
+      },
+      // To load it back into the form if the server refuses it.
+      form: {
+        technicianId: techSel.value, ownership: state.ownership, assetId: state.asset ? state.asset.id : null, newAsset: state.newAsset,
+        category: state.category, op: state.op, pick: state.pick, disp: state.disp, pwasModel: state.pwasModel,
+        date: $("[data-date]").value, notes: $("[data-notes]").value,
+      },
+    };
+  }
+
+  function showReceipt(kind, r) {
+    $("[data-form]").hidden = true;
+    var sent = kind === "sent";
+    $("[data-receipt-tick]").textContent = sent ? "✓" : "⏳";
+    $("[data-receipt-tick]").className = "treceipt__tick" + (sent ? "" : " treceipt__tick--saved");
+    $("[data-receipt-title]").textContent = sent ? "Submitted for approval" : "Saved on this phone";
+    $("[data-receipt-text]").textContent = sent
+      ? "Keep this reference for your records."
+      : "There is no signal. It will be sent by itself when the phone has signal again: keep the form open, or open it again when you have signal. Do not clear the browser data.";
+    $("[data-ref]").textContent = sent ? r.reference : "";
+    $("[data-ref]").hidden = !sent;
+    $("[data-summary]").textContent = sent ? r.summary : r.view.what + " · Asset " + r.view.assetNo;
+    $("[data-receipt]").hidden = false;
+    global.scrollTo(0, 0);
+  }
+
+  /**
+   * Every operation is first kept on the phone, then sent. With signal it goes straight through
+   * (a refusal is shown in the form as before); without signal it waits and is sent later.
+   */
+  async function submit(e) {
+    e.preventDefault();
+    $("[data-error]").hidden = true;
+    document.querySelectorAll(".tinput--bad").forEach(function (x) { x.classList.remove("tinput--bad"); });
+    var errs = validate();
+    if (errs.length) return showErrors(errs);
+    var entry = buildEntry();
     var btn = $("[data-submit]");
     btn.disabled = true;
     btn.textContent = "Submitting…";
+    var kept = false;
     try {
-      var r = await api("/operations", { method: "POST", body: fd });
-      $("[data-form]").hidden = true;
-      $("[data-ref]").textContent = r.reference;
-      $("[data-summary]").textContent = r.summary;
-      $("[data-receipt]").hidden = false;
-      global.scrollTo(0, 0);
-    } catch (err) {
-      if (err.message === "link" || err.message === "off") return;
-      showErrors(err.errors && err.errors.length ? err.errors.map(function (x) { return x.message; }) : [err.message]);
+      try {
+        await Outbox.put(entry);
+        kept = true;
+      } catch (x) {
+        if (!state.online) return showErrors(["This operation could not be saved on the phone (" + (x && x.message ? x.message : "storage full or blocked") + "). Free some space or send it when you have signal."]);
+      }
+      var r = state.online ? await Outbox.sendOne(entry, state.key) : { status: "network" };
+      if (r.status === "sent") {
+        if (kept) await Outbox.put(Object.assign(entry, { status: "sent", reference: r.reference, summary: r.summary, sentAt: new Date().toISOString(), photos: [], form: null }));
+        state.editing = null;
+        await refreshOutbox();
+        return showReceipt("sent", r);
+      }
+      if (r.status === "network" || r.status === "off") {
+        setOnline(r.status === "off");
+        if (!kept) return showErrors(["No connection, and this phone could not keep the operation. Try again when you have signal."]);
+        await Outbox.put(Object.assign(entry, { capturedOffline: true }));
+        state.editing = null;
+        await refreshOutbox();
+        askBackgroundSend();
+        return showReceipt("saved", entry);
+      }
+      if (kept) await Outbox.remove(entry.clientId);
+      state.editing = r.status === "rejected" ? entry.clientId : null;
+      if (r.status === "link") return void (await linkRevoked().catch(function () { /* shown */ }));
+      showErrors(r.errors && r.errors.length ? r.errors.map(function (x) { return x.message; }) : [r.message]);
       // The asset may have changed meanwhile (e.g. a device was taken): refresh what the form knows.
-      if (state.asset) { try { state.asset = await api("/assets/" + state.asset.id); state.pick = {}; render(); } catch (x) { /* ignore */ } }
+      if (state.asset) { try { state.asset = await loadAssetState(state.asset.id); state.pick = {}; render(); } catch (x) { /* ignore */ } }
     } finally {
       btn.disabled = false;
       btn.textContent = "Submit for approval";
@@ -491,6 +658,7 @@
   }
   function resetForm() {
     var tech = $("[data-tech]").value; // keep the technician's name for the next operation
+    state.editing = null;
     state.asset = null; state.newAsset = null; resetOperation();
     state.photos.forEach(function (p) { URL.revokeObjectURL(p.url); });
     state.photos = [];
@@ -505,19 +673,154 @@
     global.scrollTo(0, 0);
   }
 
+  // ------------------------------------------------------- offline mode
+  function setOnline(v) {
+    if (state.online === v) return;
+    state.online = v;
+    renderStatus();
+  }
+  function renderStatus() {
+    var bar = $("[data-status]");
+    if (!bar || !state.key) return;
+    bar.hidden = false;
+    bar.classList.toggle("tstatus--offline", !state.online);
+    var lists = state.pack ? "Lists on this phone: " + ago(state.pack.generatedAt) : "Lists not saved on this phone yet";
+    $("[data-status-text]").textContent = (state.online ? "Online" : "No signal: operations are saved on this phone and sent later") + " · " + lists;
+    $("[data-refresh]").hidden = !state.online;
+  }
+  /** Lists for offline use: refreshed when online and older than 10 minutes (or when asked). */
+  async function refreshPack(force) {
+    if (!state.online) return;
+    if (!force && state.pack && Date.now() - new Date(state.pack.generatedAt).getTime() < PACK_MAX_AGE_MS) return;
+    var btn = $("[data-refresh]");
+    btn.disabled = true;
+    btn.textContent = "Updating…";
+    try {
+      var pack = await api("/offline-pack");
+      state.pack = pack;
+      try { await Outbox.setMeta("pack", pack); } catch (e) { /* not enough space: lists only for this visit */ }
+    } catch (e) {
+      /* keep the lists already on the phone */
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Update lists";
+      renderStatus();
+    }
+  }
+
+  async function refreshOutbox() {
+    try { state.outbox = await Outbox.all(); } catch (e) { state.outbox = []; }
+    renderOutbox();
+  }
+  function renderOutbox() {
+    var box = $("[data-outbox]");
+    var list = clear($("[data-outbox-list]"));
+    var items = state.outbox.slice().reverse();
+    box.hidden = !items.length;
+    var waiting = items.filter(function (x) { return x.status === "waiting"; }).length;
+    $("[data-send-now]").hidden = !waiting;
+    items.forEach(function (x) {
+      var v = x.view || {};
+      var status = x.status === "sent"
+        ? el("span", { className: "tstate tstate--sent", text: "✓ Sent · " + x.reference })
+        : x.status === "attention"
+          ? el("span", { className: "tstate tstate--bad", text: "⚠ Not accepted" })
+          : el("span", { className: "tstate tstate--wait", text: "⏳ Waiting to send" });
+      var row = el("div", { className: "toutbox__item", "data-outbox-item": x.status }, [
+        el("div", { className: "toutbox__main" }, [
+          el("b", { className: "mono", text: v.assetNo || "" }), " · " + (v.what || ""),
+          el("div", { className: "tnote", text: (v.technician ? v.technician + " · " : "") + "performed " + (v.performedAt ? new Date(v.performedAt).toLocaleString() : "") }),
+          x.status === "attention" ? el("div", { className: "toutbox__msg", text: x.message || "" }) : null,
+        ]),
+        status,
+      ]);
+      if (x.status === "attention") {
+        row.appendChild(el("div", { className: "taddform__row" }, [
+          el("button", { type: "button", className: "tbtn tbtn--small", text: "Delete", onclick: function () { deleteEntry(x); } }),
+          el("button", { type: "button", className: "tbtn tbtn--small tbtn--primary", text: "Fix and send again", onclick: function () { fixEntry(x); } }),
+        ]));
+      }
+      list.appendChild(row);
+    });
+  }
+  async function deleteEntry(x) {
+    if (!global.confirm("Delete this operation from the phone? It was not accepted, so it is not in the system.")) return;
+    await Outbox.remove(x.clientId);
+    await refreshOutbox();
+  }
+  /** Load a refused operation back into the form, with its photos, to fix it. */
+  async function fixEntry(x) {
+    var f = x.form || {};
+    resetForm();
+    state.editing = x.clientId;
+    $("[data-tech]").value = f.technicianId || "";
+    state.ownership = f.ownership || "company";
+    document.querySelectorAll("[data-ownership] button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-value") === state.ownership)); });
+    state.category = f.category || "gps";
+    document.querySelectorAll("[data-category] button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-value") === state.category)); });
+    if (f.newAsset) state.newAsset = f.newAsset;
+    else if (f.assetId) {
+      try { state.asset = await loadAssetState(f.assetId); } catch (e) { state.asset = null; }
+    }
+    state.op = f.op || null;
+    state.pick = f.pick || {};
+    state.disp = f.disp || {};
+    state.pwasModel = f.pwasModel || "";
+    $("[data-date]").value = f.date || localDateValue(new Date());
+    $("[data-notes]").value = f.notes || "";
+    state.photos = (x.photos || []).map(function (p) {
+      var file = p.blob instanceof File ? p.blob : new File([p.blob], p.name || "photo.jpg", { type: p.blob.type || "image/jpeg" });
+      return { file: file, url: URL.createObjectURL(file) };
+    });
+    renderAsset(); renderPhotos(); render();
+    showErrors(["Not accepted when it was sent: " + (x.message || "") + " Fix it and press Submit for approval."]);
+  }
+
+  /** Send what is waiting (page open). Also asked of the service worker for when the page is closed. */
+  async function sendQueued() {
+    if (!state.key || !state.outbox.some(function (x) { return x.status === "waiting"; })) return;
+    var r = await Outbox.sendAll();
+    // The phone may say it has a network while nothing gets through (weak signal): go by the result.
+    setOnline(r.stopped !== "network");
+    if (r.stopped === "link") return void (await linkRevoked().catch(function () { /* shown */ }));
+    await refreshOutbox();
+    if (r.sent) refreshPack(true);
+  }
+  function askBackgroundSend() {
+    if (!("serviceWorker" in global.navigator)) return;
+    global.navigator.serviceWorker.ready.then(function (reg) {
+      if (reg.sync && reg.sync.register) return reg.sync.register("its-outbox");
+    }).catch(function () { /* the page sends it when it is open */ });
+  }
+
   // ----------------------------------------------------------------- start
   async function start() {
+    if ("serviceWorker" in global.navigator) {
+      global.navigator.serviceWorker.register("/t/sw.js", { scope: "/t/" }).catch(function () { /* the form still works online */ });
+      global.navigator.serviceWorker.addEventListener("message", function (ev) { if (ev.data && ev.data.type === "outbox-changed") refreshOutbox(); });
+    }
+    if (global.navigator.storage && global.navigator.storage.persist) global.navigator.storage.persist().catch(function () { /* best effort */ });
     state.key = readKey();
+    try {
+      if (state.key) await Outbox.setMeta("key", state.key);
+      else state.key = (await Outbox.getMeta("key")) || null;
+      state.pack = (await Outbox.getMeta("pack")) || null;
+    } catch (e) { /* storage blocked: online only */ }
+    await refreshOutbox();
     if (!state.key) return blocked("Open the technician link", "Open the technician link your administrator shared with you. Then add this page to your home screen.");
     try {
       state.session = await api("/session");
     } catch (e) {
-      if (e.message !== "link" && e.message !== "off") blocked("Cannot load the form", e.message);
-      return;
+      if (e.message === "link" || e.message === "off") return;
+      if (!e.network || !state.pack) return blocked("Cannot load the form", e.network ? "No signal. The first time, open the form with signal so it can save the lists on this phone; after that it also works without signal." : e.message);
+      state.session = { technicians: state.pack.technicians, pwasModels: state.pack.pwasModels };
     }
     var sel = $("[data-tech]");
     state.session.technicians.forEach(function (t) { sel.appendChild(el("option", { value: t.id, text: t.name })); });
-    sel.addEventListener("change", function () { sel.classList.remove("tinput--bad"); });
+    sel.addEventListener("change", function () {
+      sel.classList.remove("tinput--bad");
+      try { global.localStorage.setItem("its.technicianId", sel.value); } catch (e) { /* ignore */ }
+    });
     bindSeg($("[data-ownership]"), function (v) {
       state.ownership = v; state.asset = null; state.newAsset = null; resetOperation(); clear($("[data-add-asset]"));
       $("[data-asset-q]").placeholder = v === "rental" ? "Type to search rental assets…" : "Type to search asset number or type…";
@@ -539,8 +842,18 @@
     });
     $("[data-form]").addEventListener("submit", submit);
     $("[data-again]").addEventListener("click", resetForm);
+    $("[data-refresh]").addEventListener("click", function () { refreshPack(true); });
+    $("[data-send-now]").addEventListener("click", function () { sendQueued(); });
+    global.addEventListener("online", function () { setOnline(true); sendQueued(); refreshPack(false); });
+    global.addEventListener("offline", function () { setOnline(false); });
+    // While the form is open: try the waiting operations every minute.
+    setInterval(function () { if (global.navigator.onLine !== false) sendQueued(); }, 60000);
     $("[data-form]").hidden = false;
     resetForm();
+    try { var last = global.localStorage.getItem("its.technicianId"); if (last && !sel.value) sel.value = last; } catch (e) { /* ignore */ }
+    renderStatus();
+    await sendQueued();
+    await refreshPack(!state.pack);
   }
 
   start();

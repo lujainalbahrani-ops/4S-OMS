@@ -53,6 +53,8 @@ function summary(r) {
     technician: r.technician_name,
     submittedAt: r.submitted_at,
     performedAt: r.performed_at,
+    // Recorded on the phone without signal and sent later (offline mode).
+    capturedOffline: Boolean(r.captured_offline),
     photos: r.photo_count,
     // Returned by an Operator and waiting for the approver's decision / reversed at least once (CR-5).
     returned: Boolean(r.is_returned),

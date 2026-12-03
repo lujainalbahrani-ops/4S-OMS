@@ -148,7 +148,7 @@ The database and the uploads must be restored **together**: the database holds t
 
 1. Server administrator approvals (§2) and the pre-deployment checklist (§9).
 2. Create the database, roles, folders and env file. `npm run preflight -- --env-file …` must show no errors.
-3. First release (§5). This creates the schema through all migrations (001–019).
+3. First release (§5). This creates the schema through all migrations (001–020).
 4. Create the System Administrator accounts (`node scripts/create-admin.js`, at least two people).
 5. Load the master data, in this order, each with its own exception report:
    1. Departments.
@@ -189,6 +189,7 @@ Checked locally on 3 Dec 2026. No external scan was run: `npm audit` contacts th
 - Antivirus scanning of uploads (not present in DMS either).
 - Log rotation (`pm2-logrotate`).
 - The technician access mechanism (the no-login surface stays off until then).
+- Technician offline mode: the phone keeps the asset and stock lists (no personal data) while the link is valid. Decide whether that is acceptable for the chosen access mechanism. Service workers need HTTPS, which is already planned.
 - A dependency scan from an approved machine.
 
 ## 9. Pre-deployment checklist

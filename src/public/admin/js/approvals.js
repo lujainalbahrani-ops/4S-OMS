@@ -94,7 +94,7 @@
       ])]));
     }
     // Asset = the asset number (links to the profile); its model is shown on its own row.
-    var facts = [["Technician", t.technician], ["Asset", t.assetNo], ["Performed", ui.formatDateTime(t.performedAt)], ["Submitted", ui.formatDateTime(t.submittedAt)], ["Ownership", t.ownership === "rental" ? "Rental asset" : "Company asset"]];
+    var facts = [["Technician", t.technician], ["Asset", t.assetNo], ["Performed", ui.formatDateTime(t.performedAt)], ["Submitted", ui.formatDateTime(t.submittedAt) + (t.capturedOffline ? " (recorded offline on the phone, sent later)" : "")], ["Ownership", t.ownership === "rental" ? "Rental asset" : "Company asset"]];
     if (t.asset && t.asset.description) facts.splice(2, 0, ["Asset model", t.asset.description]);
     body.appendChild(kv(facts, t));
     if (t.newAssetInfo) {
