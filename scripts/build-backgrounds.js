@@ -303,6 +303,8 @@ const rules = (t, m) => {
   const pre = t ? 'html[data-theme="dark"] ' : "";
   return [
     `${pre}body[data-page="home"] { --page-art: ${art("home" + t, m)}; --hero-art: ${art("home-hero", m)}; }`,
+    // The Dashboard banner shares the Home banner's line art (it is dark in both themes).
+    ...(t ? [] : [`body[data-page="dashboard"] { --hero-art: ${art("home-hero", m)}; }`]),
     ...Object.entries(PAGE_SCENE).map(([p, scene]) => `${pre}body[data-page="${p}"] { --page-art: ${art(scene + t, m)}; }`),
     `${pre}body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="true"]), ${pre}body[data-page="devices"]:has(.tabs__tab[data-type="ai_camera"][aria-selected="true"]) { --page-art: ${art("dashcam" + t, m)}; }`,
   ];
@@ -318,7 +320,7 @@ const css = [
   "/* Home: a wider scene at the end of the page (not fixed), and line art inside the welcome banner. */",
   'body[data-page="home"] .main::before { position: absolute; top: auto; left: 0; height: 620px; -webkit-mask-image: none; mask-image: none; }',
   'body[data-page="home"] .content { padding-bottom: 300px; }',
-  'body[data-page="home"] .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--hero-art) right center / auto 100% no-repeat; }',
+  'body[data-page="home"] .hero::before, body[data-page="dashboard"] .page-header::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--hero-art) right center / auto 100% no-repeat; }',
   ...rules("", ""),
   "/* Dark theme (the default): drawings made for dark pages. */",
   ...rules("-dark", ""),

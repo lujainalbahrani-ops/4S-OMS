@@ -8,8 +8,9 @@
 /* Home: a wider scene at the end of the page (not fixed), and line art inside the welcome banner. */
 body[data-page="home"] .main::before { position: absolute; top: auto; left: 0; height: 620px; -webkit-mask-image: none; mask-image: none; }
 body[data-page="home"] .content { padding-bottom: 300px; }
-body[data-page="home"] .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--hero-art) right center / auto 100% no-repeat; }
+body[data-page="home"] .hero::before, body[data-page="dashboard"] .page-header::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--hero-art) right center / auto 100% no-repeat; }
 body[data-page="home"] { --page-art: url("/shared/img/bg/home.svg"); --hero-art: url("/shared/img/bg/home-hero.svg"); }
+body[data-page="dashboard"] { --hero-art: url("/shared/img/bg/home-hero.svg"); }
 body[data-page="assets"] { --page-art: url("/shared/img/bg/assets.svg"); }
 body[data-page="drivers"] { --page-art: url("/shared/img/bg/drivers.svg"); }
 body[data-page="employees"] { --page-art: url("/shared/img/bg/drivers.svg"); }
@@ -57,6 +58,7 @@ html[data-theme="dark"] body[data-page="devices"]:has(.tabs__tab[data-type="dash
 /* Reduced motion: the same drawings without the moving route dots and pulses. */
 @media (prefers-reduced-motion: reduce) {
   body[data-page="home"] { --page-art: url("/shared/img/bg/home-still.svg"); --hero-art: url("/shared/img/bg/home-hero-still.svg"); }
+  body[data-page="dashboard"] { --hero-art: url("/shared/img/bg/home-hero-still.svg"); }
   body[data-page="assets"] { --page-art: url("/shared/img/bg/assets-still.svg"); }
   body[data-page="drivers"] { --page-art: url("/shared/img/bg/drivers-still.svg"); }
   body[data-page="employees"] { --page-art: url("/shared/img/bg/drivers-still.svg"); }
