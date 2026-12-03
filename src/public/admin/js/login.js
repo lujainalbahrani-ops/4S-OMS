@@ -7,8 +7,17 @@
   var loginForm = document.querySelector("[data-login-form]");
   var changeForm = document.querySelector("[data-change-form]");
 
-  function safeNext() {
-    var next = params.get("next") || "/admin/";
+  /** First page after sign-in: Home for System Administrators, the Dashboard for everyone else
+      (same rule as ItsLandingPage in shell.js), unless the sign-in page was opened for another page. */
+  function landing(principal) {
+    var p = principal || {};
+    if ((p.roles || []).indexOf("system_administrator") !== -1) return "/admin/";
+    return (p.permissions || []).indexOf("dashboard.view") !== -1 ? "/admin/dashboard.html" : "/admin/";
+  }
+
+  function safeNext(principal) {
+    var asked = params.get("next");
+    var next = asked && asked !== "/admin/" ? asked : landing(principal);
     // Only same-site admin paths; never an external URL.
     if (!/^\/admin\/[A-Za-z0-9_\-./?=&%]*$/.test(next) || next.indexOf("//") !== -1 || next.indexOf("login.html") !== -1) return "/admin/";
     return next;
@@ -46,7 +55,7 @@
       });
       loginForm.password.value = "";
       if (principal.mustChangePassword) return showChange(true);
-      global.location.href = safeNext();
+      global.location.href = safeNext(principal);
     } catch (err) {
       loginForm.password.value = "";
       showError(error, err);
@@ -67,11 +76,11 @@
     var button = changeForm.querySelector('[type="submit"]');
     button.disabled = true;
     try {
-      await global.ItsApi.post("/api/auth/password", {
+      var updated = await global.ItsApi.post("/api/auth/password", {
         currentPassword: changeForm.currentPassword.value,
         newPassword: changeForm.newPassword.value,
       });
-      global.location.href = safeNext();
+      global.location.href = safeNext(updated);
     } catch (err) {
       if (err.status === 401) {
         changeForm.hidden = true;
@@ -84,8 +93,9 @@
     }
   });
 
+  var signedIn = null; // the signed-in user, when the page opened for a password change
   document.querySelector("[data-change-cancel]").addEventListener("click", function () {
-    global.location.href = safeNext();
+    global.location.href = safeNext(signedIn);
   });
 
   async function init() {
@@ -95,8 +105,9 @@
     } catch (err) {
       me = null;
     }
+    signedIn = me;
     if (me && (me.mustChangePassword || params.get("change") === "1")) return showChange(Boolean(me.mustChangePassword));
-    if (me) return void (global.location.href = safeNext());
+    if (me) return void (global.location.href = safeNext(me));
     loginForm.email.focus();
   }
 

@@ -25,6 +25,7 @@ async function signIn(page) {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/admin\/$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
 }
 
 test.beforeEach(() => {
@@ -37,6 +38,35 @@ test("signed-out visitors are sent to the sign-in page, without script or CSP er
   await expect(page).toHaveURL(/\/admin\/login\.html\?next=%2Fadmin%2F$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test("Home is for System Administrators only: an Operator starts on the Dashboard", async ({ page, browser }) => {
+  await signIn(page); // the administrator lands on Home, with System status
+  await expect(page.locator("[data-system-status]")).toBeVisible();
+  const roles = (await (await page.request.get("/api/admin/roles")).json()).data;
+  const operator = (Array.isArray(roles) ? roles : roles.items).find((r) => r.code === "operator");
+  const email = `e2e-operator-${Date.now()}@test.local`;
+  const created = await page.request.post("/api/admin/users", { data: { email, displayName: "E2E Operator", roleIds: [operator.id] } });
+  const temporary = (await created.json()).data.temporaryPassword;
+  const password = "E2e-operator-pass-" + Date.now() + "!";
+  const ctx = await browser.newContext();
+  await ctx.request.post("/api/auth/login", { data: { email, password: temporary } });
+  await ctx.request.post("/api/auth/password", { data: { currentPassword: temporary, newPassword: password } });
+  await ctx.request.post("/api/auth/logout");
+  const op = await ctx.newPage();
+  // Sign-in goes straight to the Dashboard.
+  await op.goto("/admin/login.html");
+  await op.getByLabel("Email").fill(email);
+  await op.getByLabel("Password", { exact: true }).fill(password);
+  await op.getByRole("button", { name: "Sign in" }).click();
+  await expect(op).toHaveURL(/\/admin\/dashboard\.html$/);
+  await expect(op.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
+  await expect(op.locator('[data-nav-id="home"]')).toHaveCount(0);
+  // Opening Home directly also leads to the Dashboard.
+  await op.goto("/admin/");
+  await expect(op).toHaveURL(/\/admin\/dashboard\.html$/);
+  await expect(op.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
+  await ctx.close();
 });
 
 test("a wrong password shows a generic message", async ({ page }) => {
@@ -74,18 +104,21 @@ test("Users & Roles, Technician List and Audit Log work end to end", async ({ pa
   await signIn(page);
 
   await page.goto("/admin/users.html");
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.locator(`[data-user-row="${EMAIL}"]`)).toBeVisible();
   await page.getByRole("tab", { name: "Roles (user types)" }).click();
   await expect(page.locator('[data-role-row="operator"]')).toBeVisible();
 
   const name = "E2E Tech " + Date.now().toString(36);
   await page.goto("/admin/technicians.html");
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await page.getByRole("button", { name: "Add technician" }).click();
   await page.getByLabel("Name as shown in the technician form").fill(name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator(`[data-technician-row="${name}"]`)).toBeVisible();
 
   await page.goto("/admin/audit.html");
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   // Desktop and mobile runs add technicians at the same time: look for this run's entry.
   await expect(page.locator('[data-audit-row="technician.created"]', { hasText: name })).toBeVisible();
   expect(problems).toEqual([]);
@@ -112,6 +145,7 @@ test("Sprint 8: Legacy Data checks a workbook without importing; no legacy card 
   await signIn(page);
   await page.locator("a.nav__item", { hasText: "Legacy Data" }).click();
   await expect(page).toHaveURL(/\/admin\/legacy\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page).toHaveTitle(/Legacy Data · 4S-OMS/);
   await expect(page.locator("[data-check]")).toBeDisabled();
   const n = null;

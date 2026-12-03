@@ -10,7 +10,8 @@
     {
       heading: "Overview",
       items: [
-        { id: "home", label: "Home", icon: "house", href: "/admin/", available: true },
+        // Home (system status, every module) is for System Administrators only; everyone else starts on the Dashboard.
+        { id: "home", label: "Home", icon: "house", href: "/admin/", available: true, role: "system_administrator" },
         { id: "dashboard", label: "Dashboard", icon: "layout-dashboard", href: "/admin/dashboard.html", permission: "dashboard.view", available: true, desc: "Fleet-wide figures, warnings and charts per department." },
       ],
     },

@@ -1,5 +1,6 @@
-/* Home page: greeting, technical system status (/api/health/ready) and the
-   modules the signed-in user may open, plus the modules planned next. */
+/* Home page (the first page after sign-in for every user): welcome banner, the
+   modules the signed-in user may open, the modules planned next, and, for System
+   Administrators only, the technical system status (/api/health/ready). */
 (function (global, document) {
   "use strict";
 
@@ -89,14 +90,13 @@
     var h = document.querySelector("[data-greeting]");
     if (h) h.textContent = greeting(e.detail.displayName);
     renderModules(e.detail);
+    // System status is for System Administrators only; other users never see or load it.
+    var status = document.querySelector("[data-system-status]");
+    if (status && (e.detail.roles || []).indexOf("system_administrator") !== -1) {
+      status.hidden = false;
+      var refresh = document.querySelector("[data-refresh-status]");
+      if (refresh) refresh.addEventListener("click", loadStatus);
+      loadStatus();
+    }
   });
-
-  function init() {
-    var refresh = document.querySelector("[data-refresh-status]");
-    if (refresh) refresh.addEventListener("click", loadStatus);
-    loadStatus();
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
 })(window, document);

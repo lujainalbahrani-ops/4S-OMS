@@ -96,3 +96,11 @@ from `theme.js`). The choice is saved in this browser. Files: `shared/js/theme.j
 A browser that has never chosen a theme opens the app in dark mode (`shared/js/theme.js`). Anyone who
 switches to light (top-bar sun / moon button or the user menu) keeps light in that browser. The sign-in
 page is dark in both themes. The technician phone form (`/t/`) is not affected.
+
+### First page per role (3 Dec 2026)
+
+- **System Administrators** land on **Home** (welcome banner, System status, every module). System status is shown and checked for System Administrators only.
+- **Everyone else** lands on the **Dashboard**, which now opens with the welcome ("Good afternoon, <first name>") above "Fleet installation overview". Home is not in their menu, and opening `/admin/` takes them to the Dashboard (or, without Dashboard access, to the first screen they may open). Files: `shared/js/nav-registry.js` (Home `role`), `shared/js/shell.js` (`ItsLandingPage`, Home guard), `admin/js/login.js`, `admin/js/home.js`, `admin/index.html`, `admin/dashboard.html`, `admin/js/dashboard.js`.
+- The Dashboard banner sentence is now only "Approved installations only; pending submissions do not change these figures."
+- Fixed: users without WASL & TGA access saw the word "null" in the Dashboard's Needs attention row.
+- Browser tests: the shell marks the page with `data-app-ready` once every page script has started; the tests wait for it before clicking (this removed random failures). New test: an Operator starts on the Dashboard and never sees Home.

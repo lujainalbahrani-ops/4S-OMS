@@ -39,13 +39,16 @@
             <h1 data-greeting>Welcome back</h1>
             <p>GPS, Dashcam, AI camera, PWAS and SIM installations across the Bin Quraya fleet, from the technician's submission to approval, FMS update and audit.</p>
           </section>
-          <div class="section-title"><span>System status</span><button class="btn btn--secondary btn--small" type="button" data-refresh-status><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-refresh-cw"></use></svg> Refresh</button></div>
-          <div class="stats">
-            <div class="stat"><span class="stat__icon stat__icon--green"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-activity"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="api">Checking…</span></div><div class="stat__label">API</div></div></div>
-            <div class="stat"><span class="stat__icon stat__icon--slate"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-database"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="database">Checking…</span></div><div class="stat__label">Database</div></div></div>
-            <div class="stat"><span class="stat__icon stat__icon--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-layers"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="migrations">Checking…</span></div><div class="stat__label">Migrations</div></div></div>
-            <div class="stat"><span class="stat__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-clock"></use></svg></span><div><div class="stat__value"><span class="small" data-checked-at>–</span></div><div class="stat__label">Last checked</div></div></div>
-          </div>
+          <!-- Technical status: System Administrators only (shown by home.js). -->
+          <section data-system-status hidden>
+            <div class="section-title"><span>System status</span><button class="btn btn--secondary btn--small" type="button" data-refresh-status><svg class="icon icon--sm" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-refresh-cw"></use></svg> Refresh</button></div>
+            <div class="stats">
+              <div class="stat"><span class="stat__icon stat__icon--green"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-activity"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="api">Checking…</span></div><div class="stat__label">API</div></div></div>
+              <div class="stat"><span class="stat__icon stat__icon--slate"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-database"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="database">Checking…</span></div><div class="stat__label">Database</div></div></div>
+              <div class="stat"><span class="stat__icon stat__icon--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-layers"></use></svg></span><div><div class="stat__value"><span class="badge badge--neutral" data-status="migrations">Checking…</span></div><div class="stat__label">Migrations</div></div></div>
+              <div class="stat"><span class="stat__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-clock"></use></svg></span><div><div class="stat__value"><span class="small" data-checked-at>–</span></div><div class="stat__label">Last checked</div></div></div>
+            </div>
+          </section>
           <div class="section-title"><span>Your modules</span></div>
           <div class="modules" data-modules></div>
           <div class="section-title" data-planned-title><span>Coming in the next sprints</span></div>

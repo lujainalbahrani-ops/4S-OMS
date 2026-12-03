@@ -23,6 +23,7 @@ async function signIn(page) {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/admin\/$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
 }
 
 test.beforeEach(() => {
@@ -35,6 +36,7 @@ test("Assets, Employees and Google Sheets Sync open from the navigation without 
 
   await page.locator("a.nav__item", { hasText: "Assets" }).click();
   await expect(page).toHaveURL(/\/admin\/assets\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Assets", exact: true })).toBeVisible();
   await expect(page.locator("[data-count]")).toContainText("assets");
 
@@ -53,6 +55,7 @@ test("SIM Cards opens and the import dialog offers the SIM template", async ({ p
   await signIn(page);
   await page.locator("a.nav__item", { hasText: "SIM Cards" }).click();
   await expect(page).toHaveURL(/\/admin\/sims\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "SIM Cards", exact: true })).toBeVisible();
   await expect(page.locator("[data-count]")).toContainText("SIM");
   await page.getByRole("tab", { name: /Dashcam SIMs/ }).click();
@@ -84,6 +87,7 @@ test("Devices: GPS / Dashcam / AI camera tabs with filters, and PWAS with Curren
   await signIn(page);
   await page.locator("a.nav__item", { hasText: "Devices" }).click();
   await expect(page).toHaveURL(/\/admin\/devices\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("tab", { name: /GPS/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("[data-head]")).toContainText("Configuration");
   await page.getByRole("tab", { name: /Dashcam/ }).click();
@@ -113,6 +117,7 @@ test("Sprints 3-4: technician link with QR code, Approvals tabs, Operations, FMS
   const problems = collectProblems(page);
   await signIn(page);
   await page.goto("/admin/technicians.html");
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   const create = page.locator("[data-link-create], [data-link-replace]").first();
   page.once("dialog", (d) => d.accept());
   await create.click();
@@ -121,6 +126,7 @@ test("Sprints 3-4: technician link with QR code, Approvals tabs, Operations, FMS
 
   await page.locator("a.nav__item", { hasText: "Approvals" }).click();
   await expect(page).toHaveURL(/\/admin\/approvals\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Approvals", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: /Waiting for review/ })).toHaveAttribute("aria-selected", "true");
 
@@ -133,6 +139,7 @@ test("Sprints 3-4: technician link with QR code, Approvals tabs, Operations, FMS
 
   await page.locator("a.nav__item", { hasText: "Operations" }).last().click();
   await expect(page).toHaveURL(/\/admin\/operations\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Operations", exact: true })).toBeVisible();
   await expect(page.locator("[data-kpis] .stat")).toHaveCount(4);
   await expect(page.getByRole("button", { name: "This month" })).toHaveAttribute("aria-pressed", "true");
@@ -140,6 +147,7 @@ test("Sprints 3-4: technician link with QR code, Approvals tabs, Operations, FMS
 
   await page.locator("a.nav__item", { hasText: "FMS Updates" }).click();
   await expect(page).toHaveURL(/\/admin\/fms\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "FMS Updates", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Waiting", exact: true })).toHaveAttribute("aria-pressed", "true");
 
@@ -155,6 +163,7 @@ test("Sprint 5: SIM Consumption (analysis and imports) and Cancellation Batches 
   await signIn(page);
   await page.locator("a.nav__item", { hasText: "SIM Consumption" }).click();
   await expect(page).toHaveURL(/\/admin\/consumption\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "SIM Consumption", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /Imports/ }).click();
   await expect(page.locator('[data-panel="imports"]')).toBeVisible();
@@ -165,6 +174,7 @@ test("Sprint 5: SIM Consumption (analysis and imports) and Cancellation Batches 
 
   await page.locator("a.nav__item", { hasText: "Cancellation Batches" }).click();
   await expect(page).toHaveURL(/\/admin\/cancellation\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Cancellation Batches", exact: true })).toBeVisible();
   await expect(page.locator("[data-stats] .stat")).toHaveCount(4);
   await expect(page.locator("[data-new]")).toContainText("waiting");
@@ -175,6 +185,7 @@ test("Sprint 6: Dashboard with the department filter, Duplicate Drivers tabs and
   await signIn(page);
   await page.locator("a.nav__item", { hasText: "Dashboard" }).click();
   await expect(page).toHaveURL(/\/admin\/dashboard\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Fleet installation overview" })).toBeVisible();
   await expect(page.locator("[data-installed] .dash-tile")).toHaveCount(5);
   await expect(page.locator('[data-tile="gps"]')).toContainText("Installed GPS");
@@ -190,6 +201,7 @@ test("Sprint 6: Dashboard with the department filter, Duplicate Drivers tabs and
 
   await page.locator("a.nav__item", { hasText: "Duplicate Drivers" }).click();
   await expect(page).toHaveURL(/\/admin\/drivers\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Duplicate Drivers", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /No Driver/ }).click();
   await expect(page.locator('[data-panel="nodriver"]')).toBeVisible();
@@ -201,6 +213,7 @@ test("Sprint 6 part 2: Offline GPS (tabs, import dialog) and AI Lookup (Departme
   await signIn(page);
   await page.locator("a.nav__item", { hasText: "Offline GPS" }).click();
   await expect(page).toHaveURL(/\/admin\/offline\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "Offline GPS devices" })).toBeVisible();
   await expect(page.locator("[data-stats] .stat")).toHaveCount(6);
   await page.getByRole("tab", { name: /Completed/ }).click();
@@ -212,6 +225,7 @@ test("Sprint 6 part 2: Offline GPS (tabs, import dialog) and AI Lookup (Departme
 
   await page.locator("a.nav__item", { hasText: "AI Lookup" }).click();
   await expect(page).toHaveURL(/\/admin\/lookup\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.getByRole("heading", { name: "AI Lookup" })).toBeVisible();
   await expect(page.locator("[data-import]")).toContainText("Import department file");
   await page.getByRole("tab", { name: "Driver Lookup" }).click();
@@ -225,6 +239,7 @@ test("Sprint 7: WASL & TGA tabs, the template check and the 4S-OMS name", async 
   await expect(page.locator(".sidebar__name")).toContainText("4S-OMS");
   await page.locator("a.nav__item", { hasText: "WASL & TGA" }).click();
   await expect(page).toHaveURL(/\/admin\/wasl\.html$/);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page).toHaveTitle(/WASL & TGA · 4S-OMS/);
   await expect(page.getByRole("heading", { name: "WASL & TGA" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /New GPS installations/ })).toHaveAttribute("aria-selected", "true");
@@ -250,6 +265,7 @@ test("a department / project can be added", async ({ page }) => {
   await signIn(page);
   const name = "E2E Project " + Date.now().toString(36);
   await page.goto("/admin/departments.html");
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
   await expect(page.locator('[data-department-row="4S"]')).toBeVisible();
   await page.getByRole("button", { name: "Add department / project" }).click();
   await page.getByLabel("Name").fill(name);

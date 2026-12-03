@@ -6,6 +6,8 @@
      open (the server enforces permissions; this only mirrors them).
    - Top bar: breadcrumb, environment chip and the user menu (theme, change
      password, sign out). In a narrow window the user menu is in the sidebar.
+   - Home is for System Administrators only: anyone else opening it goes to their
+     first page (the Dashboard), see ItsLandingPage.
    - When ready, sets window.ItsSession and fires "its:ready" for page scripts.
    No inline scripts are used, so the strict Content-Security-Policy holds. */
 (function (global, document) {
@@ -20,8 +22,24 @@
   }
 
   function canSee(item, principal) {
+    if (item.role && (principal.roles || []).indexOf(item.role) === -1) return false;
     return !item.permission || principal.permissions.indexOf(item.permission) !== -1;
   }
+
+  /** The first page for this user: Home for System Administrators, otherwise the Dashboard
+      (or, without Dashboard access, the first screen they may open). */
+  function landingPage(principal) {
+    var first = null;
+    (global.ItsNavRegistry || []).forEach(function (section) {
+      section.items.forEach(function (item) {
+        if (!first && item.available && canSee(item, principal)) first = item.href;
+      });
+    });
+    if ((principal.roles || []).indexOf("system_administrator") !== -1) return "/admin/";
+    if (principal.permissions.indexOf("dashboard.view") !== -1) return "/admin/dashboard.html";
+    return first || "/admin/dashboard.html";
+  }
+  global.ItsLandingPage = landingPage;
 
   function findCurrent(currentId) {
     var found = null;
@@ -299,6 +317,9 @@
     if (principal.mustChangePassword) return void (global.location.href = loginUrl("change=1"));
 
     var page = document.body.getAttribute("data-page");
+    if (page === "home" && (principal.roles || []).indexOf("system_administrator") === -1) {
+      return void global.location.replace(landingPage(principal));
+    }
     renderNav(nav, page, principal);
     nav.querySelectorAll(".nav__item").forEach(function (a) {
       var name = a.querySelector(".nav__label");
@@ -326,6 +347,8 @@
       can: function (permission) { return principal.permissions.indexOf(permission) !== -1; },
     };
     global.dispatchEvent(new CustomEvent("its:ready", { detail: principal }));
+    // Every page script has now attached its handlers (they run during the event above).
+    document.documentElement.setAttribute("data-app-ready", "");
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

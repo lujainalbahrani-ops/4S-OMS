@@ -38,6 +38,7 @@ test("offline mode: the form opens without signal, keeps the operation on the ph
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/admin\/$/);
+    await expect(page.locator("html")).toHaveAttribute("data-app-ready", ""); // page scripts are ready
     const link = await page.request.post("/api/admin/technician-link", { data: {} });
     expect(link.ok()).toBe(true);
     const key = (await link.json()).data.key;

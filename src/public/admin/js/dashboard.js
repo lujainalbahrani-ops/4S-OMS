@@ -12,6 +12,14 @@
 
   function can(p) { return global.ItsSession.can(p); }
 
+  /** Welcome line in the banner (the Dashboard is the first page for everyone except System Administrators). */
+  function greeting(name) {
+    var h = new Date().getHours();
+    var part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    var first = String(name || "").trim().split(/\s+/)[0];
+    return first ? part + ", " + first : part;
+  }
+
   /** A tile; a link when the user may open the screen behind it. */
   function tile(label, value, sub, opts) {
     var o = opts || {};
@@ -25,6 +33,11 @@
     else children.push(el("span", { className: "dash-tile__value" + (o.tone ? " dash-tile__value--" + o.tone : ""), text: value }));
     if (sub) children.push(el("span", { className: "dash-tile__sub", text: sub }));
     return el(link ? "a" : "div", { className: "dash-tile" + (o.muted ? " dash-tile--muted" : ""), href: link ? o.href : null, "data-tile": o.id || null }, children);
+  }
+
+  /** Appends the given nodes, skipping tiles this user does not get (null), so "null" is never printed. */
+  function appendAll(node) {
+    Array.prototype.slice.call(arguments, 1).forEach(function (child) { if (child) node.appendChild(child); });
   }
 
   function hbar(label, segments, max, value) {
@@ -59,7 +72,7 @@
     var a = d.attention;
     var u = a.usage;
     var oc = d.wasl && d.wasl.operationCards;
-    ui.clear(document.querySelector("[data-attention]")).append(
+    appendAll(ui.clear(document.querySelector("[data-attention]")),
       oc ? tile("Operation cards · 007- trucks", null, oc.total ? "trucks 20 years or older do not need one" : "No 007- trucks in this department.", {
         href: "/admin/wasl.html?tab=exp", permission: "wasl.manage", id: "operation-cards", icon: "id-card",
         mini: [[oc.total, "total", null], [oc.valid, "valid", null], [oc.expiring, "expiring ≤ 30 days", oc.expiring ? "warn" : null], [oc.expired, "expired", oc.expired ? "bad" : null]],
@@ -151,7 +164,9 @@
   }
   function reload() { load().catch(function (err) { ui.toast(ui.errorText(err), "danger"); }); }
 
-  global.addEventListener("its:ready", async function () {
+  global.addEventListener("its:ready", async function (e) {
+    var welcome = document.querySelector("[data-greeting]");
+    if (welcome) welcome.textContent = greeting(e.detail && e.detail.displayName);
     var sel = document.querySelector("[data-dept]");
     try {
       (await global.ItsApi.get("/api/admin/departments")).filter(function (x) { return x.isActive !== false; }).forEach(function (x) { sel.appendChild(el("option", { value: x.id, text: x.name })); });
