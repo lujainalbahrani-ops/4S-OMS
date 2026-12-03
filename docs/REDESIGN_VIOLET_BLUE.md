@@ -63,8 +63,8 @@ harness and antenna, windscreen dashcam, ISO SIM cards, lattice mast, technician
   `src/public/shared/img/bg/*.svg`, a still copy of each (`*-still.svg`, used when the system asks for
   reduced motion) and `src/public/shared/css/backgrounds.css` (imported by `shell.css`). Edit the script,
   not the generated files.
-- The layer is fixed behind the content and fades out towards the top; it follows the collapsed sidebar
-  and is dimmer in the dark theme. Home gets extra empty space at the end of the page for its scene.
+- The layer is fixed behind the content and fades out towards the top; it follows the collapsed sidebar.
+  Each scene also has a dark-theme version (`*-dark.svg`: brighter lavender lines, deep violet fills, no glow). Home gets extra empty space at the end of the page for its scene.
 - Ambient motion: route dots move slowly and pins pulse (SVG animation, no JavaScript).
 
 ### Sign-in page
@@ -90,3 +90,9 @@ A moon / sun button in the top bar, next to the notification bell, switches the 
 (the user menu keeps its Dark theme / Light theme option; both stay in sync through the `its:theme` event
 from `theme.js`). The choice is saved in this browser. Files: `shared/js/theme.js`, `shared/js/shell.js`,
 `shared/css/shell.css`.
+
+### Dark is the default theme
+
+A browser that has never chosen a theme opens the app in dark mode (`shared/js/theme.js`). Anyone who
+switches to light (top-bar sun / moon button or the user menu) keeps light in that browser. The sign-in
+page is dark in both themes. The technician phone form (`/t/`) is not affected.

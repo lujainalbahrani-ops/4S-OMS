@@ -3,7 +3,7 @@
    The --brand-red-* / --brand-orange-* names are kept so every component keeps working;
    they now hold violet and blue. Fonts are self-hosted (CSP allows same-origin fonts only):
    Fira Sans for text, Fira Code for identifiers (SIL Open Font License 1.1).
-   Light theme by default; [data-theme="dark"] on <html> switches to dark. */
+   Light values are the base; [data-theme="dark"] on <html> (the default, set by theme.js) switches to dark. */
 
 @font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("/shared/fonts/fira-sans-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Fira Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("/shared/fonts/fira-sans-latin-500-normal.woff2") format("woff2"); }

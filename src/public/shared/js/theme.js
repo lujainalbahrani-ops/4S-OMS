@@ -1,12 +1,13 @@
 /* Applies the saved light/dark theme before the page paints (loaded in <head>).
-   The choice is stored in this browser only (localStorage "its-theme"). */
+   Dark is the default (3 Dec 2026); a user who switches to light keeps light. The choice is
+   stored in this browser only (localStorage "its-theme"). */
 (function (root) {
   "use strict";
-  var theme = "light";
+  var theme = "dark";
   try {
-    theme = root.localStorage.getItem("its-theme") === "dark" ? "dark" : "light";
+    theme = root.localStorage.getItem("its-theme") === "light" ? "light" : "dark";
   } catch (e) {
-    /* storage unavailable: keep light */
+    /* storage unavailable: keep the default (dark) */
   }
   root.document.documentElement.setAttribute("data-theme", theme);
   // Desktop sidebar: expanded or collapsed to icons (localStorage "its-sidebar").
@@ -17,7 +18,7 @@
   }
   root.ItsTheme = {
     get: function () {
-      return root.document.documentElement.getAttribute("data-theme") || "light";
+      return root.document.documentElement.getAttribute("data-theme") || "dark";
     },
     set: function (value) {
       var v = value === "dark" ? "dark" : "light";

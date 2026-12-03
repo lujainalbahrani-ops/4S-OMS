@@ -5,7 +5,6 @@
 .main::before { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: var(--sidebar-width); z-index: -1; pointer-events: none; background: var(--page-art, none) right bottom / 100% 100% no-repeat; -webkit-mask-image: linear-gradient(to top, #000 0, #000 34%, transparent 72%); mask-image: linear-gradient(to top, #000 0, #000 34%, transparent 72%); }
 @media (min-width: 901px) { html[data-sidebar="collapsed"] .main::before { left: 76px; } }
 @media (max-width: 900px) { .main::before { left: 0; } }
-html[data-theme="dark"] .main::before { opacity: 0.45; }
 /* Home: a wider scene at the end of the page (not fixed), and line art inside the welcome banner. */
 body[data-page="home"] .main::before { position: absolute; top: auto; left: 0; height: 620px; -webkit-mask-image: none; mask-image: none; }
 body[data-page="home"] .content { padding-bottom: 300px; }
@@ -32,6 +31,29 @@ body[data-page="audit"] { --page-art: url("/shared/img/bg/reports.svg"); }
 body[data-page="users"] { --page-art: url("/shared/img/bg/people.svg"); }
 body[data-page="departments"] { --page-art: url("/shared/img/bg/people.svg"); }
 body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="true"]), body[data-page="devices"]:has(.tabs__tab[data-type="ai_camera"][aria-selected="true"]) { --page-art: url("/shared/img/bg/dashcam.svg"); }
+/* Dark theme (the default): drawings made for dark pages. */
+html[data-theme="dark"] body[data-page="home"] { --page-art: url("/shared/img/bg/home-dark.svg"); --hero-art: url("/shared/img/bg/home-hero.svg"); }
+html[data-theme="dark"] body[data-page="assets"] { --page-art: url("/shared/img/bg/assets-dark.svg"); }
+html[data-theme="dark"] body[data-page="drivers"] { --page-art: url("/shared/img/bg/drivers-dark.svg"); }
+html[data-theme="dark"] body[data-page="employees"] { --page-art: url("/shared/img/bg/drivers-dark.svg"); }
+html[data-theme="dark"] body[data-page="wasl"] { --page-art: url("/shared/img/bg/wasl-dark.svg"); }
+html[data-theme="dark"] body[data-page="devices"] { --page-art: url("/shared/img/bg/gps-dark.svg"); }
+html[data-theme="dark"] body[data-page="offline"] { --page-art: url("/shared/img/bg/gps-dark.svg"); }
+html[data-theme="dark"] body[data-page="sims"] { --page-art: url("/shared/img/bg/sims-dark.svg"); }
+html[data-theme="dark"] body[data-page="cancellation"] { --page-art: url("/shared/img/bg/sims-dark.svg"); }
+html[data-theme="dark"] body[data-page="consumption"] { --page-art: url("/shared/img/bg/consumption-dark.svg"); }
+html[data-theme="dark"] body[data-page="operations"] { --page-art: url("/shared/img/bg/operations-dark.svg"); }
+html[data-theme="dark"] body[data-page="approvals"] { --page-art: url("/shared/img/bg/operations-dark.svg"); }
+html[data-theme="dark"] body[data-page="fms"] { --page-art: url("/shared/img/bg/operations-dark.svg"); }
+html[data-theme="dark"] body[data-page="technicians"] { --page-art: url("/shared/img/bg/operations-dark.svg"); }
+html[data-theme="dark"] body[data-page="integrations"] { --page-art: url("/shared/img/bg/config-dark.svg"); }
+html[data-theme="dark"] body[data-page="legacy"] { --page-art: url("/shared/img/bg/config-dark.svg"); }
+html[data-theme="dark"] body[data-page="lookup"] { --page-art: url("/shared/img/bg/config-dark.svg"); }
+html[data-theme="dark"] body[data-page="dashboard"] { --page-art: url("/shared/img/bg/reports-dark.svg"); }
+html[data-theme="dark"] body[data-page="audit"] { --page-art: url("/shared/img/bg/reports-dark.svg"); }
+html[data-theme="dark"] body[data-page="users"] { --page-art: url("/shared/img/bg/people-dark.svg"); }
+html[data-theme="dark"] body[data-page="departments"] { --page-art: url("/shared/img/bg/people-dark.svg"); }
+html[data-theme="dark"] body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="true"]), html[data-theme="dark"] body[data-page="devices"]:has(.tabs__tab[data-type="ai_camera"][aria-selected="true"]) { --page-art: url("/shared/img/bg/dashcam-dark.svg"); }
 /* Reduced motion: the same drawings without the moving route dots and pulses. */
 @media (prefers-reduced-motion: reduce) {
   body[data-page="home"] { --page-art: url("/shared/img/bg/home-still.svg"); --hero-art: url("/shared/img/bg/home-hero-still.svg"); }
@@ -56,4 +78,26 @@ body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="tru
   body[data-page="users"] { --page-art: url("/shared/img/bg/people-still.svg"); }
   body[data-page="departments"] { --page-art: url("/shared/img/bg/people-still.svg"); }
   body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="true"]), body[data-page="devices"]:has(.tabs__tab[data-type="ai_camera"][aria-selected="true"]) { --page-art: url("/shared/img/bg/dashcam-still.svg"); }
+  html[data-theme="dark"] body[data-page="home"] { --page-art: url("/shared/img/bg/home-dark-still.svg"); --hero-art: url("/shared/img/bg/home-hero-still.svg"); }
+  html[data-theme="dark"] body[data-page="assets"] { --page-art: url("/shared/img/bg/assets-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="drivers"] { --page-art: url("/shared/img/bg/drivers-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="employees"] { --page-art: url("/shared/img/bg/drivers-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="wasl"] { --page-art: url("/shared/img/bg/wasl-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="devices"] { --page-art: url("/shared/img/bg/gps-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="offline"] { --page-art: url("/shared/img/bg/gps-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="sims"] { --page-art: url("/shared/img/bg/sims-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="cancellation"] { --page-art: url("/shared/img/bg/sims-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="consumption"] { --page-art: url("/shared/img/bg/consumption-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="operations"] { --page-art: url("/shared/img/bg/operations-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="approvals"] { --page-art: url("/shared/img/bg/operations-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="fms"] { --page-art: url("/shared/img/bg/operations-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="technicians"] { --page-art: url("/shared/img/bg/operations-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="integrations"] { --page-art: url("/shared/img/bg/config-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="legacy"] { --page-art: url("/shared/img/bg/config-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="lookup"] { --page-art: url("/shared/img/bg/config-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="dashboard"] { --page-art: url("/shared/img/bg/reports-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="audit"] { --page-art: url("/shared/img/bg/reports-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="users"] { --page-art: url("/shared/img/bg/people-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="departments"] { --page-art: url("/shared/img/bg/people-dark-still.svg"); }
+  html[data-theme="dark"] body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="true"]), html[data-theme="dark"] body[data-page="devices"]:has(.tabs__tab[data-type="ai_camera"][aria-selected="true"]) { --page-art: url("/shared/img/bg/dashcam-dark-still.svg"); }
 }
