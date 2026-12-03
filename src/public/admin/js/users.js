@@ -16,7 +16,7 @@
 
   /** Password + Repeat password chosen by the administrator (policy checked again by the server). */
   function passwordFields(label) {
-    var MIN = 12;
+    var MIN = 8;
     var pw = el("input", { className: "input", type: "password", maxlength: "128", autocomplete: "new-password", required: true });
     var repeat = el("input", { className: "input", type: "password", maxlength: "128", autocomplete: "new-password", required: true });
     var show = el("input", { type: "checkbox" });

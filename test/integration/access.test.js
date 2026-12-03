@@ -165,6 +165,10 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       await admin.post("/api/admin/users").send(base).expect(400);
       const short = await admin.post("/api/admin/users").send({ ...base, password: "short" }).expect(400);
       assert.equal(short.body.errors[0].field, "password");
+      // The minimum is 8 characters (decision 3 Dec 2026): 7 is refused, 8 is accepted.
+      await admin.post("/api/admin/users").send({ ...base, email: "seven@test.local", password: "Ab1-xyz" }).expect(400);
+      await admin.post("/api/admin/users").send({ ...base, email: "eight@test.local", password: "Ab1-wxyz" }).expect(201);
+      assert.equal((await signIn("eight@test.local", "Ab1-wxyz")).res.status, 200);
 
       const created = await admin.post("/api/admin/users").send({ ...base, password: OTHER_PW }).expect(201);
       assert.equal(created.body.data.user.email, "sara@test.local");
