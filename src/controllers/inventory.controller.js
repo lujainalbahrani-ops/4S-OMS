@@ -96,6 +96,12 @@ module.exports = {
   async createDevice(req, res) {
     ok(res, await inventory.createDevice(req.principal, req.body, req.id), 201);
   },
+  async moveDevices(req, res) {
+    ok(res, await inventory.moveDevices(req.principal, req.body, req.id));
+  },
+  async deviceLocations(req, res) {
+    ok(res, await inventory.deviceLocations());
+  },
   async updateDeviceStatus(req, res) {
     ok(res, await inventory.updateDeviceStatus(req.principal, req.validated.params.id, req.body, req.id));
   },

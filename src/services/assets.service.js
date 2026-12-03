@@ -105,7 +105,10 @@ async function list({ q, departmentId, noDepartment, scope = "installed", presen
   return { total: total.rows[0].n, page, pageSize, stats: stats.rows[0], items: rows.map(summaryDto) };
 }
 
-async function get(id) {
+const maskTail = (v, keep = 4) => (v ? `${"•".repeat(Math.max(0, String(v).length - keep))}${String(v).slice(-keep)}` : null);
+
+/** The asset profile. principal: to show the driver's ID / mobile (employees.personal), masked otherwise. */
+async function get(id, principal = null) {
   const { rows } = await db.query(`${LIST_SELECT} WHERE a.id = $1`, [id]);
   const r = rows[0];
   if (!r) throw AppError.notFound("Asset not found");
@@ -126,13 +129,22 @@ async function get(id) {
     ),
     db.query("SELECT old_asset_no, new_asset_no, changed_at, reason FROM asset_number_changes WHERE asset_id = $1 ORDER BY changed_at DESC", [id]),
   ]);
+  // The current driver's details for the Driver card (personal data masked without employees.personal).
+  const personal = Boolean(principal && (principal.permissions || []).includes("employees.personal"));
+  const drv = (await db.query(
+    `SELECT e.position, e.mobile, e.id_number, e.source_present FROM driver_assignments da JOIN employees e ON e.id = da.employee_id
+      WHERE da.asset_id = $1 AND da.ended_at IS NULL`,
+    [id]
+  )).rows[0];
   const [installs, weight, pwas, ops, legacyDates] = await Promise.all([
     db.query(
       `SELECT i.id, i.device_type, to_char(i.installed_on, 'YYYY-MM-DD') AS installed_on, i.technician_name, i.source, i.removed_at, to_char(i.removed_on, 'YYYY-MM-DD') AS removed_on, i.removal_reason,
               v.imei, v.serial_number, v.configuration_status, ai.serial_number AS ai_serial,
-              s.iccid, s.msisdn, s.profile, s.provider_status, s.sim_category, cu.usage_mb, cu.usage_till
+              s.iccid, s.msisdn, s.profile, s.status AS sim_status, s.provider_status, s.sim_category, cu.usage_mb, cu.usage_till,
+              itx.reference AS installed_tx
          FROM installations i JOIN devices v ON v.id = i.device_id
          LEFT JOIN devices ai ON ai.id = i.ai_camera_id LEFT JOIN sim_cards s ON s.id = i.sim_card_id
+         LEFT JOIN transactions itx ON itx.id = i.installed_by_transaction_id
          ${consumption.LATEST_USAGE_SQL}
         WHERE i.asset_id = $1 ORDER BY i.removed_at IS NULL DESC, i.created_at DESC`,
       [id]
@@ -158,8 +170,9 @@ async function get(id) {
     serialNumber: x.serial_number,
     configurationStatus: x.configuration_status,
     aiCamera: x.ai_serial,
-    sim: x.iccid ? { iccid: x.iccid, msisdn: x.msisdn, profile: x.profile, providerStatus: x.provider_status, usage: consumption.usageDto(x, x.sim_category) } : null,
+    sim: x.iccid ? { iccid: x.iccid, msisdn: x.msisdn, profile: x.profile, status: x.sim_status, providerStatus: x.provider_status, usage: consumption.usageDto(x, x.sim_category) } : null,
     installedOn: x.installed_on,
+    installedBy: x.installed_tx || null,
     technician: x.technician_name,
     source: x.source,
     removedOn: x.removed_on,
@@ -189,6 +202,7 @@ async function get(id) {
       .sort((x, y) => order[x.document_type] - order[y.document_type])
       .map((d) => ({ type: d.document_type, month: d.exp_month, year: d.exp_year, expiryDate: d.expiry_date, expiryHijri: d.expiry_hijri, dateSource: d.date_source })),
     departmentHistory: deptHistory.rows.map((h) => ({ name: h.name, from: h.valid_from, to: h.valid_to, source: h.source, by: h.by_name })),
+    driverDetails: drv ? { position: drv.position || null, mobile: personal ? drv.mobile : maskTail(drv.mobile), idNumber: personal ? drv.id_number : maskTail(drv.id_number), personal, fromBqEmp: drv.source_present } : null,
     driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
     assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),
     equipment,
@@ -247,7 +261,7 @@ async function setDepartment(principal, id, { departmentId }, requestId, opts = 
       actor: { userId: principal.userId, label: `Changed by ${actor.label}${how}` },
     });
     return null;
-  }).then(() => get(id));
+  }).then(() => get(id, principal));
 }
 
 /**
@@ -314,7 +328,7 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
     return { unchanged: false };
   });
   void result;
-  return get(id);
+  return get(id, principal);
 }
 
 /** End the current driver assignment. endReason "duplicate_cancelled" when done from Duplicate Drivers (CR-11). */
@@ -331,7 +345,7 @@ async function unassignDriver(principal, id, requestId, { endReason = "unassigne
     const prev = `${cur.rows[0].full_name} (${cur.rows[0].badge})`;
     await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → No driver${note}`, before: [["Driver", prev]], after: [["Driver", "No driver"]], actor: { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` } });
   });
-  return get(id);
+  return get(id, principal);
 }
 
 module.exports = { list, get, setDepartment, assignDriver, unassignDriver };

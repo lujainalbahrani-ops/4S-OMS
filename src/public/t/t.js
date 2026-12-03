@@ -39,6 +39,18 @@
     return n;
   }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  /** The label with the typed part highlighted (any digits in any position, e.g. the last 5 of an IMEI). */
+  function marked(label, q) {
+    var text = String(label || "");
+    var needle = String(q || "").replace(/[\s-]/g, "");
+    var b = el("b", { className: "mono" });
+    var at = needle ? text.toLowerCase().indexOf(needle.toLowerCase()) : -1;
+    if (at === -1) { b.textContent = text; return b; }
+    b.appendChild(document.createTextNode(text.slice(0, at)));
+    b.appendChild(el("mark", { className: "tmark", text: text.slice(at, at + needle.length) }));
+    b.appendChild(document.createTextNode(text.slice(at + needle.length)));
+    return b;
+  }
 
   // ------------------------------------------------------------ link & API
   function readKey() {
@@ -130,7 +142,7 @@
         if (!items.length) box.appendChild(el("div", { className: "tresults__none", text: "No " + (state.ownership === "rental" ? "rental" : "company") + " asset matches" + (q ? " “" + q + "”." : ".") }));
         items.forEach(function (a) {
           box.appendChild(el("button", { type: "button", onmousedown: function (e) { e.preventDefault(); chooseAsset(a); } }, [
-            el("b", { className: "mono", text: a.assetNo }), a.description ? el("span", { className: "tresults__sub", text: a.description }) : null,
+            marked(a.assetNo, q), a.description ? el("span", { className: "tresults__sub", text: a.description }) : null,
           ]));
         });
         box.appendChild(el("button", { type: "button", className: "tresults__add", onmousedown: function (e) { e.preventDefault(); showAddAsset(); }, text: "＋ Add asset (not in the list)" }));
@@ -264,8 +276,20 @@
   /** The asset as the rules see it (a new asset has nothing installed). */
   function assetState() {
     if (state.asset) return state.asset;
-    if (state.newAsset) return { assetNo: state.newAsset.no, gps: null, dashcam: null, weightSensor: false, pwas: null, pending: [], isNew: true };
+    if (state.newAsset) {
+      // A new asset exists only after approval: what is waiting comes from this visit and from this phone.
+      var pending = (state.newAsset.pending || []).slice();
+      state.outbox.forEach(function (e) {
+        if (e.status === "sent" || e.clientId === state.editing || !e.form || !e.form.newAsset || e.form.newAsset.no !== state.newAsset.no) return;
+        if (!pending.some(function (p) { return p.category === e.form.category; })) pending.push({ reference: "saved on this phone, not sent yet", category: e.form.category, operation: e.form.op });
+      });
+      return { assetNo: state.newAsset.no, gps: null, dashcam: null, weightSensor: false, pwas: null, pending: pending, isNew: true };
+    }
     return null;
+  }
+  /** The GPS New installation waiting on this asset (approved first; a Dashcam or weight sensor may follow it). */
+  function gpsNewWaiting(a) {
+    return (a.pending || []).filter(function (p) { return p.category === "gps" && p.operation === "new"; })[0] || null;
   }
 
   /** Returns a reason the operation cannot be done, or null (same rules as the server). */
@@ -273,10 +297,11 @@
     var name = a.assetNo;
     var waiting = (a.pending || []).filter(function (p) { return p.category === cat; })[0];
     if (waiting) return CAT_LABEL[cat] + " on " + name + " already has an operation waiting for approval (" + waiting.reference + "). Wait until it is approved or rejected.";
-    if (a.isNew && !(op === "new" && (cat === "gps" || cat === "pwas"))) return "A new asset has nothing installed yet: start with a GPS New installation (or a PWAS Install).";
+    var follows = op === "new" && (cat === "dashcam" || cat === "weight_sensor") && gpsNewWaiting(a);
+    if (a.isNew && !follows && !(op === "new" && (cat === "gps" || cat === "pwas"))) return "A new asset has nothing installed yet: start with a GPS New installation (or a PWAS Install).";
     if (cat === "weight_sensor") {
       if (op === "new" && a.weightSensor) return name + " already has a weight sensor. Use Removal if it has been taken off.";
-      if (op === "new" && !a.gps) return name + " has no GPS installed. A weight sensor can only be recorded on an asset that already has an active GPS. Install the GPS first (category GPS → New installation).";
+      if (op === "new" && !a.gps && !follows) return name + " has no GPS installed. A weight sensor can only be recorded on an asset that has a GPS. Submit the GPS New installation first; the weight sensor can then be submitted straight after it.";
       if ((op === "rem" || op === "mnt") && !a.weightSensor) return name + " has no weight sensor recorded." + (op === "rem" ? " Use Installation instead." : " Maintenance needs an installed weight sensor.");
       return null;
     }
@@ -288,10 +313,8 @@
     var cur = a[cat];
     if (op === "new" && cur) return name + " already has a " + CAT_LABEL[cat] + " installed (" + cur.imei + "). An asset can only have one active " + CAT_LABEL[cat] + ". Use Device replacement or Removal instead.";
     if (op !== "new" && !cur) return "No " + CAT_LABEL[cat] + " is installed on " + name + ". " + OP_LABEL[op] + " needs an installed " + CAT_LABEL[cat] + ". Use New installation instead.";
-    if (cat === "dashcam" && op === "new" && !a.gps) {
-      var gpsWaiting = (a.pending || []).filter(function (p) { return p.category === "gps"; })[0];
-      return name + " has no GPS installed. A Dashcam can only be installed on an asset that already has an active GPS. " +
-        (gpsWaiting ? "The GPS installation " + gpsWaiting.reference + " is waiting for approval; add the Dashcam after it is approved." : "Install the GPS first; the Dashcam can be added after that installation is approved.");
+    if (cat === "dashcam" && op === "new" && !a.gps && !follows) {
+      return name + " has no GPS installed. A Dashcam can only be installed on an asset that has a GPS. Submit the GPS New installation first; the Dashcam can then be submitted straight after it (the GPS is approved first).";
     }
     if (cat === "gps" && op === "rem" && a.dashcam) return name + " also has a Dashcam installed. A Dashcam cannot stay on an asset without a GPS. Remove the Dashcam first, or use Device replacement to swap the GPS.";
     if (cat === "gps" && op === "rem" && a.weightSensor) return name + " also has a weight sensor recorded. A weight sensor cannot stay on an asset without a GPS. Remove the weight sensor first, or use Device replacement to swap the GPS.";
@@ -345,7 +368,7 @@
           if (!items.length) results.appendChild(el("div", { className: "tresults__none", text: "Nothing available matches. Only Available, unreserved items are listed." }));
           items.forEach(function (it) {
             results.appendChild(el("button", { type: "button", onmousedown: function (e) { e.preventDefault(); state.pick[key] = it; render(); } }, [
-              el("b", { className: "mono", text: it.label }), it.detail ? el("span", { className: "tresults__sub", text: it.detail }) : null,
+              marked(it.label, input.value), it.detail ? el("span", { className: "tresults__sub", text: it.detail }) : null,
             ]));
           });
           results.hidden = false;
@@ -417,7 +440,7 @@
     }
     var name = a.assetNo;
     if (cat === "weight_sensor") {
-      var ws = op === "new" ? "After approval, " + name + " will be recorded as having a weight sensor." : op === "rem" ? "After approval, " + name + " will be recorded as having no weight sensor." : "Maintenance on the weight sensor of " + name + ". Nothing changes on the asset; the work is recorded after approval.";
+      var ws = op === "new" ? "After approval, " + name + " will be recorded as having a weight sensor." + (!a.gps && gpsNewWaiting(a) ? " Installed together with the GPS (" + gpsNewWaiting(a).reference + "), which is approved first." : "") : op === "rem" ? "After approval, " + name + " will be recorded as having no weight sensor." : "Maintenance on the weight sensor of " + name + ". Nothing changes on the asset; the work is recorded after approval.";
       box.appendChild(field("Weight sensor", el("div", { className: "tcard tcard--solid" }, [ws, el("div", { className: "tnote", text: "No serial number, inventory item or SIM card is needed." })])));
       return;
     }
@@ -435,21 +458,22 @@
     }
     var cur = a[cat];
     var C = CAT_LABEL[cat];
+    if (op === "new" && cat === "dashcam" && !a.gps && gpsNewWaiting(a)) box.appendChild(el("div", { className: "tnote tnote--info", text: "Installed together with the GPS (" + gpsNewWaiting(a).reference + "). The GPS installation is approved first, then this Dashcam." }));
     if (op === "new") {
-      box.appendChild(picker("device", "device", "New " + C + " device", "Type IMEI digits to search"));
-      box.appendChild(picker("sim", "sim", "New " + C + " SIM", "Type ICCID or number digits"));
+      box.appendChild(picker("device", "device", "New " + C + " device", "Type any digits of the IMEI, e.g. the last 5"));
+      box.appendChild(picker("sim", "sim", "New " + C + " SIM", "Type any digits of the ICCID or SIM number"));
       if (cat === "dashcam") box.appendChild(picker("ai", "ai", "AI camera fitted with this Dashcam (if any)", "Type the AI camera number"));
       box.appendChild(el("div", { className: "tnote", text: "Only Available, unreserved " + C + " items are listed." }));
     }
     if (op === "sim") {
       box.appendChild(currentCard(cur));
-      box.appendChild(picker("sim", "sim", "New " + C + " SIM", "Type ICCID or number digits"));
+      box.appendChild(picker("sim", "sim", "New " + C + " SIM", "Type any digits of the ICCID or SIM number"));
       box.appendChild(simDisposition(cur, "Old SIM" + (cur.sim ? " (" + short(cur.sim.iccid) + ")" : "") + " becomes"));
     }
     if (op === "dev") {
       box.appendChild(currentCard(cur));
-      box.appendChild(picker("device", "device", "New " + C + " device", "Type IMEI digits to search"));
-      box.appendChild(picker("sim", "sim", "New " + C + " SIM", "Type ICCID or number digits"));
+      box.appendChild(picker("device", "device", "New " + C + " device", "Type any digits of the IMEI, e.g. the last 5"));
+      box.appendChild(picker("sim", "sim", "New " + C + " SIM", "Type any digits of the ICCID or SIM number"));
       box.appendChild(disposition("dev", "Old device (" + short(cur.imei) + ") goes to", DEVICE_GOES_TO));
       box.appendChild(simDisposition(cur, "Old SIM" + (cur.sim ? " (" + short(cur.sim.iccid) + ")" : "") + " becomes"));
     }
@@ -591,8 +615,43 @@
     };
   }
 
+  /** Remember the asset just used, for "Add another operation on …" (e.g. the Dashcam after the GPS). */
+  function rememberLast(reference) {
+    state.last = {
+      assetId: state.asset ? state.asset.id : null,
+      assetNo: state.asset ? state.asset.assetNo : state.newAsset.no,
+      newAsset: state.newAsset ? JSON.parse(JSON.stringify(state.newAsset)) : null,
+      ownership: state.ownership, category: state.category, op: state.op, reference: reference,
+    };
+  }
+  function setSegValue(sel, value) {
+    document.querySelectorAll(sel + " button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-value") === value)); });
+  }
+  /** Same asset, next operation: after a GPS New installation the Dashcam is offered (installed together). */
+  async function sameAsset() {
+    var last = state.last;
+    if (!last) return resetForm();
+    resetForm();
+    state.ownership = last.ownership;
+    setSegValue("[data-ownership]", state.ownership);
+    if (last.newAsset) {
+      state.newAsset = last.newAsset;
+      state.newAsset.pending = (state.newAsset.pending || []).filter(function (p) { return p.category !== last.category; });
+      if (last.reference) state.newAsset.pending.push({ reference: last.reference, category: last.category, operation: last.op });
+    } else {
+      try { state.asset = await loadAssetState(last.assetId); } catch (e) { if (e.message !== "link" && e.message !== "off") showErrors([e.message]); return; }
+    }
+    state.category = last.category === "gps" && last.op === "new" ? "dashcam" : last.category;
+    setSegValue("[data-category]", state.category);
+    renderAsset();
+    render();
+  }
+
   function showReceipt(kind, r) {
     $("[data-form]").hidden = true;
+    var again = $("[data-same-asset]");
+    again.hidden = !state.last;
+    if (state.last) again.textContent = "Add another operation on " + state.last.assetNo + (state.last.category === "gps" && state.last.op === "new" ? " (Dashcam, weight sensor…)" : "");
     var sent = kind === "sent";
     $("[data-receipt-tick]").textContent = sent ? "✓" : "⏳";
     $("[data-receipt-tick]").className = "treceipt__tick" + (sent ? "" : " treceipt__tick--saved");
@@ -633,6 +692,7 @@
       if (r.status === "sent") {
         if (kept) await Outbox.put(Object.assign(entry, { status: "sent", reference: r.reference, summary: r.summary, sentAt: new Date().toISOString(), photos: [], form: null }));
         state.editing = null;
+        rememberLast(r.reference);
         await refreshOutbox();
         return showReceipt("sent", r);
       }
@@ -641,6 +701,7 @@
         if (!kept) return showErrors(["No connection, and this phone could not keep the operation. Try again when you have signal."]);
         await Outbox.put(Object.assign(entry, { capturedOffline: true }));
         state.editing = null;
+        rememberLast(null); // the saved operation itself counts as waiting (from the phone)
         await refreshOutbox();
         askBackgroundSend();
         return showReceipt("saved", entry);
@@ -841,7 +902,8 @@
       renderPhotos();
     });
     $("[data-form]").addEventListener("submit", submit);
-    $("[data-again]").addEventListener("click", resetForm);
+    $("[data-again]").addEventListener("click", function () { state.last = null; resetForm(); });
+    $("[data-same-asset]").addEventListener("click", sameAsset);
     $("[data-refresh]").addEventListener("click", function () { refreshPack(true); });
     $("[data-send-now]").addEventListener("click", function () { sendQueued(); });
     global.addEventListener("online", function () { setOnline(true); sendQueued(); refreshPack(false); });

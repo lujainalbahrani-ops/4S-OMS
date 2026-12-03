@@ -156,7 +156,8 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     assert.match(await msg({ assetId: ids["900-02-001"], category: "gps", operation: "new", newDeviceId: ids.gpsFree2, newSimId: ids.simFree2 }), /already has a GPS installed/);
     assert.match(await msg({ assetId: ids["900-02-001"], category: "gps", operation: "rem", oldDeviceGoesTo: "available" }), /also has a Dashcam installed/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "dashcam", operation: "cfg" }), /No Dashcam is installed/);
-    assert.match(await msg({ assetId: ids["900-02-003"], category: "weight_sensor", operation: "new" }), /waiting|no GPS installed/);
+    // A new asset without a GPS installation cannot start with a weight sensor (one after a waiting GPS is tested in technicianTogether.test.js).
+    assert.match(await msg({ newAssetNo: "NEW-0009", newAssetReason: "new_asset", newAssetChassis5: "AB123", category: "weight_sensor", operation: "new" }), /start with a GPS New installation/);
     assert.match(await msg({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "new" }), /already has a weight sensor/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "gps", operation: "dev", newDeviceId: ids.gpsDefective, newSimId: ids.simFree2, oldDeviceGoesTo: "available", oldSimBecomes: "available" }), /no longer available/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "gps", operation: "sim", newSimId: ids.simPublicFree, oldSimBecomes: "available" }), /no longer available/);

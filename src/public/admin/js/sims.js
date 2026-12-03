@@ -109,7 +109,7 @@
   ];
   var TYPE_NOTE = {
     m2mlight: "Status will be Available. An M2MLight SIM is Available or Defective; a GPS SIM fits only a GPS device, a Dashcam SIM only a Dashcam.",
-    public: "Status will be Public (fixed by the type). Public SIMs are not installed.",
+    public: "Status will be Public (fixed by the profile). Public SIMs are not installed.",
     private_individual: "Status will be Private. It must be converted to M2MLight before technicians can install it.",
   };
   var today = function () {
@@ -125,6 +125,11 @@
     var msisdn = el("input", { className: "input mono", inputmode: "numeric", maxlength: "20", placeholder: "9668XXXXXXXXXXX", autocomplete: "off", "data-field": "msisdn" });
     var imsi = el("input", { className: "input mono", inputmode: "numeric", maxlength: "20", placeholder: "If available", autocomplete: "off", "data-field": "imsi" });
     var type = select(TYPE_OPTIONS, v.profile);
+    type.setAttribute("data-field", "profile");
+    // SIM type (GPS / Dashcam) and SIM profile are dropdown lists (as in the mockup's Add SIM form).
+    var category = select([{ value: "gps", label: "GPS SIM" }, { value: "dashcam", label: "Dashcam SIM" }], v.category);
+    category.setAttribute("data-field", "category");
+    category.addEventListener("change", function () { v.category = category.value; });
     var date = el("input", { className: "input", type: "date", max: today(), "data-field": "activationDate" });
     var location = el("input", { className: "input", maxlength: "120", placeholder: "e.g. Dammam warehouse", "data-field": "location" });
     var note = el("p", { className: "field__hint" });
@@ -141,6 +146,7 @@
       iccid.classList.toggle("input--bad", !!err);
     }
     [iccid, type].forEach(function (x) { x.addEventListener("input", refresh); });
+    type.addEventListener("change", refresh);
 
     var d = ui.openDialog({
       title: "Add SIM card to inventory",
@@ -162,8 +168,8 @@
         else reload();
       },
     });
-    d.body.appendChild(labelled("SIM", true, segmented([{ value: "gps", label: "GPS SIM" }, { value: "dashcam", label: "Dashcam SIM" }], v.category, function (x) { v.category = x; })));
-    d.body.appendChild(el("div", { className: "form-row" }, [labelled("ICCID", true, iccid, iccidErr), labelled("SIM type", true, type)]));
+    d.body.appendChild(el("div", { className: "form-row" }, [labelled("SIM type", true, category), labelled("SIM profile", true, type)]));
+    d.body.appendChild(labelled("ICCID", true, iccid, iccidErr));
     d.body.appendChild(el("div", { className: "form-row" }, [labelled("MSISDN", false, msisdn), labelled("IMSI", false, imsi)]));
     d.body.appendChild(el("div", { className: "form-row" }, [
       labelled("SIM Status", true, segmented([{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }], v.providerStatus, function (x) { v.providerStatus = x; refresh(); })),
@@ -203,7 +209,7 @@
       }
       if (v.profile !== s.profile) {
         out.profile = v.profile;
-        list.push("SIM type: " + PROFILE[s.profile] + " → " + PROFILE[v.profile]);
+        list.push("SIM profile: " + PROFILE[s.profile] + " → " + PROFILE[v.profile]);
       }
       var ns = nextStatus();
       if (ns !== s.status) {
@@ -221,11 +227,11 @@
       dateHint.textContent = date.disabled ? "An Inactive SIM keeps the date it was activated on." : "Optional — leave empty if you do not have it yet.";
       ui.clear(statusBox);
       if (v.profile !== s.profile) {
-        statusBox.appendChild(el("div", { className: "fixed-value", text: STATUS[nextStatus()][0] + " — set by the new SIM type." }));
+        statusBox.appendChild(el("div", { className: "fixed-value", text: STATUS[nextStatus()][0] + " — set by the new SIM profile." }));
       } else if (s.profile === "m2mlight") {
         statusBox.appendChild(segmented([{ value: "available", label: "Available" }, { value: "defective", label: "Defective" }], v.status, function (x) { v.status = x; refresh(); }));
       } else {
-        statusBox.appendChild(el("div", { className: "fixed-value", text: s.profile === "public" ? "Public — fixed by the Public type." : "Private — convert it to M2MLight (SIM type) before use." }));
+        statusBox.appendChild(el("div", { className: "fixed-value", text: s.profile === "public" ? "Public — fixed by the Public type." : "Private — convert it to M2MLight (SIM profile) before use." }));
       }
       var c = changes();
       summary.textContent = c.list.length ? c.list.join("  ·  ") : "No changes yet.";
@@ -254,7 +260,7 @@
       labelled("SIM Status", false, segmented([{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }], v.providerStatus, function (x) { v.providerStatus = x; refresh(); })),
       labelled("Activation date", false, date, dateHint),
     ]));
-    d.body.appendChild(el("div", { className: "form-row" }, [labelled("SIM type", false, type), labelled("Status", false, statusBox)]));
+    d.body.appendChild(el("div", { className: "form-row" }, [labelled("SIM profile", false, type), labelled("Status", false, statusBox)]));
     d.body.appendChild(labelled("Location", false, location));
     d.body.appendChild(summary);
     refresh();

@@ -241,6 +241,8 @@ function parse(fields) {
 }
 
 const uuidOk = (v) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+/** The GPS New installation waiting for approval on this asset, if any (Dashcam / weight sensor may follow it). */
+const gpsNewWaiting = (state) => state.pending.find((p) => p.category === "gps" && p.operation === "new") || null;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -268,13 +270,19 @@ async function check(c, f) {
     if (!/^[A-Z0-9]{5}$/.test(a.chassis5)) throw bad("Chassis — last 5: exactly 5 letters or digits", "newAssetChassis5");
     const exists = (await c.query("SELECT asset_no FROM assets WHERE upper(replace(asset_no, ' ', '')) = $1", [a.no])).rows[0];
     if (exists) throw bad(`Asset ${exists.asset_no} already exists — select it from the list`, "newAssetNo");
-    const waiting = (await c.query("SELECT reference FROM transactions WHERE status = 'pending' AND new_asset_no = $1", [a.no])).rows[0];
-    if (waiting) throw bad(`Asset ${a.no} is already waiting for approval (${waiting.reference})`, "newAssetNo");
-    if (!(f.operation === "new" && (f.category === "gps" || f.category === "pwas"))) {
+    // Operations already waiting on this new asset (it is created when its first operation is approved).
+    const waiting = (await c.query("SELECT reference, category, operation FROM transactions WHERE status = 'pending' AND new_asset_no = $1 ORDER BY submitted_at", [a.no])).rows;
+    const gpsWaiting = waiting.find((w) => w.category === "gps" && w.operation === "new");
+    // Installed together: a Dashcam or weight sensor may follow the GPS installation that is waiting for approval.
+    const follows = gpsWaiting && f.operation === "new" && (f.category === "dashcam" || f.category === "weight_sensor");
+    if (waiting.length && !follows && !waiting.some((w) => w.category === f.category)) {
+      throw bad(`Asset ${a.no} is already waiting for approval (${waiting[0].reference}). Only a Dashcam or weight sensor installation can be added after its GPS installation.`, "newAssetNo");
+    }
+    if (!waiting.length && !(f.operation === "new" && (f.category === "gps" || f.category === "pwas"))) {
       throw bad("A new asset has nothing installed yet: start with a GPS New installation (or a PWAS Install)", "operation");
     }
     newAsset = a;
-    state = { gps: null, dashcam: null, weightSensor: false, pwas: null, pending: [] };
+    state = { gps: null, dashcam: null, weightSensor: false, pwas: null, pending: waiting.map((w) => ({ reference: w.reference, category: w.category, operation: w.operation })) };
   } else {
     if (!uuidOk(f.assetId)) throw bad("Select the asset (or add it)", "assetId");
     await c.query("SELECT id FROM assets WHERE id = $1 FOR UPDATE", [f.assetId]);
@@ -292,7 +300,7 @@ async function check(c, f) {
   // Weight sensor and PWAS: installed / not installed only.
   if (cat === "weight_sensor") {
     if (op === "new" && state.weightSensor) throw bad(`${name} already has a weight sensor. Use Removal if it has been taken off.`);
-    if (op === "new" && !state.gps) throw bad(`${name} has no GPS installed. A weight sensor can only be recorded on an asset that already has an active GPS.`);
+    if (op === "new" && !state.gps && !gpsNewWaiting(state)) throw bad(`${name} has no GPS installed. A weight sensor can only be recorded on an asset that has a GPS (installed, or its GPS installation waiting for approval).`);
     if ((op === "rem" || op === "mnt") && !state.weightSensor) throw bad(`${name} has no weight sensor recorded.`);
     return out;
   }
@@ -310,9 +318,9 @@ async function check(c, f) {
   const cur = state[cat];
   if (op === "new" && cur) throw bad(`${name} already has a ${CAT_LABEL[cat]} installed (${cur.imei}). Use Device replacement or Removal instead.`);
   if (op !== "new" && !cur) throw bad(`No ${CAT_LABEL[cat]} is installed on ${name}. ${OP_LABEL[op]} needs an installed ${CAT_LABEL[cat]}.`);
-  if (cat === "dashcam" && op === "new" && !state.gps) {
+  if (cat === "dashcam" && op === "new" && !state.gps && !gpsNewWaiting(state)) {
     const gpsWaiting = state.pending.find((p) => p.category === "gps");
-    throw bad(`${name} has no GPS installed. A Dashcam can only be installed on an asset that already has an active GPS${gpsWaiting ? ` (the GPS installation ${gpsWaiting.reference} is waiting for approval)` : ""}.`);
+    throw bad(`${name} has no GPS installed. A Dashcam can only be installed on an asset that has a GPS (installed, or its GPS installation waiting for approval)${gpsWaiting ? `; the waiting GPS operation ${gpsWaiting.reference} is not a New installation` : ""}.`);
   }
   if (cat === "gps" && op === "rem" && state.dashcam) throw bad(`${name} also has a Dashcam installed. A Dashcam cannot stay on an asset without a GPS. Remove the Dashcam first, or use Device replacement to swap the GPS.`);
   if (cat === "gps" && op === "rem" && state.weightSensor) throw bad(`${name} also has a weight sensor recorded. A weight sensor cannot stay on an asset without a GPS. Remove the weight sensor first, or use Device replacement to swap the GPS.`);

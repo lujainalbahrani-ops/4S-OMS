@@ -160,3 +160,33 @@ Tests:
   4. After restart, one was sent and the other refused (its device had been made defective).
   5. *Fix and send again* with another device was accepted.
   6. The approver saw the offline note.
+## Changes requested on 3 Dec 2026 (after offline mode)
+
+| Request | What changed |
+|---|---|
+| **Technician search by any digits** | Already supported by the server: any part of the IMEI / serial, or of the ICCID / SIM number, e.g. the last 5 digits. The list filters as you type, online and offline. Now the typed digits are **highlighted** in each result, and the hint says "Type any digits of the IMEI, e.g. the last 5" |
+| **Add SIM: dropdowns** | **SIM type** (GPS SIM / Dashcam SIM) and **SIM profile** (M2MLight / Public / Private individual) are both dropdown lists, side by side as in the mockup. "SIM type" in the update dialog is now called "SIM profile" |
+| **Asset profile, mockup layout** | Fleet details with **Department / Project** and **Driver** beside it. **GPS** (left) and **Dashcam** (right), each in its own card. Then **Weight sensor & PWAS** (installed / not installed), then **Operations history** next to **Devices history** |
+| **Department / Driver** | The separate history cards are removed. Each card shows the current one, "assigned <date> by <name>" and "Previously: … (until <date>)". The Driver card shows badge, position, ID / Iqama and mobile: masked unless `employees.personal`, with **Show** / **Hide** for those who have it. It also shows the BQ EMP badge |
+| **GPS / Dashcam cards** | IMEI, (Dashcam) serial and AI camera, SIM ICCID, MSISDN, SIM profile, SIM status (Public flagged "replace with an M2MLight SIM"), installed date · technician · TX reference (or "installation sheet"), usage this month, and Configured / Requires configuration |
+| **Operations history** | A timeline as in the mockup, newest first: "GPS New installation — approved", then technician · date · approved by · TX · Open. Waiting and rejected operations have their own dot colour. Installation-sheet and old-workbook dates appear as "migrated record" |
+| **Devices history** | Every device installed on the asset: Type · Device (and AI camera) · SIM ICCID (…last 4) · From · To (Active for the current ones; removal date and reason for the others), plus the old workbook's earlier installation dates |
+| **Device location without status** | Devices page: tick the devices (not installed ones) and **Change location (n)**, or **Location** on a row. Only the location changes, the status stays. It suggests the locations already used and the department / project names (e.g. Yanbu Project, MGS Project). There is an optional note, and one audit entry per device (`device.location_changed`). Installed devices are skipped. In *Update status*, the location of a reserved device can now be changed too |
+| **Dashcam / weight sensor with the GPS** | A technician can submit a Dashcam or weight sensor **installation right after the GPS New installation**, while the GPS is still waiting for approval, on an existing asset or a new one. After submitting, the receipt offers **"Add another operation on <asset> (Dashcam, weight sensor…)"**, which keeps the asset and selects Dashcam. Approvals take the **GPS first**: approving the Dashcam / weight sensor before it says "Approve the GPS installation TX-… first". When a new asset's GPS is approved, its waiting Dashcam / weight sensor operations are linked to the new asset. Still one waiting operation per asset and category. This works offline too: operations are sent in order, GPS first |
+
+Tests:
+- `test/integration/technicianTogether.test.js` (5):
+  - search by last digits and middle digits;
+  - existing asset: Dashcam and weight sensor after a waiting GPS, the GPS approved first;
+  - new asset: the Dashcam follows its GPS and is linked on approval;
+  - moving devices, with installed ones skipped, audited, and Operators refused;
+  - asset profile driver details, masked without the permission.
+- The Sprint 3 rule test was updated: a weight sensor after a waiting GPS is now allowed.
+- Results:
+  - unit + integration: 181 tests, 180 pass, 0 fail, 1 not run;
+  - e2e: 17 / 17 pass.
+- Checked by hand on the fictional preview, then cleaned up:
+  - the asset page at desktop width;
+  - moving two devices to Yanbu Project;
+  - the Add SIM dropdowns;
+  - on a phone: digit highlight, GPS submit, then "Add another operation" with Dashcam selected and the note.

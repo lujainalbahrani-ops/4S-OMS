@@ -39,9 +39,24 @@ async function approve(principal, id, requestId) {
     if (t.status !== "pending") throw AppError.conflict(`This operation was already ${t.status}`);
     const performedDay = (await c.query("SELECT ($1::timestamptz AT TIME ZONE 'Asia/Riyadh')::date AS d", [t.performed_at])).rows[0].d;
 
+    // ---- installed together (Dashcam / weight sensor submitted after a GPS installation still waiting):
+    //      the GPS installation is approved first.
+    if (t.operation === "new" && (t.category === "dashcam" || t.category === "weight_sensor")) {
+      const gpsFirst = (await c.query(
+        `SELECT reference FROM transactions WHERE status = 'pending' AND category = 'gps' AND operation = 'new' AND id <> $1
+            AND (($2::uuid IS NOT NULL AND asset_id = $2) OR ($3::text IS NOT NULL AND new_asset_no = $3))
+          ORDER BY submitted_at LIMIT 1`,
+        [t.id, t.asset_id, t.new_asset_no]
+      )).rows[0];
+      if (gpsFirst) throw new AppError(409, "GPS_FIRST", `Approve the GPS installation ${gpsFirst.reference} first: this ${tx.CAT_LABEL[t.category]} was installed with it.`);
+    }
+
     // ---- the asset (created now if the technician added it)
     let assetId = t.asset_id;
     if (!assetId) {
+      if (!(t.operation === "new" && (t.category === "gps" || t.category === "pwas"))) {
+        throw changed(`Asset ${t.new_asset_no} does not exist: its GPS installation was not approved.`);
+      }
       const exists = (await c.query("SELECT asset_no FROM assets WHERE upper(replace(asset_no, ' ', '')) = $1", [t.new_asset_no])).rows[0];
       if (exists) throw changed(`Asset ${exists.asset_no} now exists already.`);
       const rental = t.new_asset_reason === "rental_asset";
@@ -54,6 +69,12 @@ async function approve(principal, id, requestId) {
       await c.query("UPDATE transactions SET asset_id = $2, new_asset_reason = NULL, new_asset_no = NULL, new_asset_type = NULL, new_asset_chassis5 = NULL, new_asset_plate = NULL WHERE id = $1", [t.id, assetId]);
       // Keep what the technician entered in the snapshot (the columns above are cleared by the check constraint rule).
       await c.query("UPDATE transactions SET before_state = before_state || $2::jsonb WHERE id = $1", [t.id, JSON.stringify({ newAsset: { reason: t.new_asset_reason, assetNo: t.new_asset_no, type: t.new_asset_type, chassisLast5: t.new_asset_chassis5, plate: t.new_asset_plate } })]);
+      // Operations installed together on this new asset (Dashcam, weight sensor) now point to it.
+      await c.query(
+        `UPDATE transactions SET asset_id = $2, new_asset_reason = NULL, new_asset_no = NULL, new_asset_type = NULL, new_asset_chassis5 = NULL, new_asset_plate = NULL
+          WHERE status = 'pending' AND new_asset_no = $1 AND id <> $3`,
+        [t.new_asset_no, assetId, t.id]
+      );
     }
     await c.query("SELECT id FROM assets WHERE id = $1 FOR UPDATE", [assetId]);
     const s = await loadState(c, assetId);

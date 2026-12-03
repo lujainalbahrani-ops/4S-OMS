@@ -90,7 +90,15 @@ const deviceStatusUpdate = Joi.object({
   reason: Joi.string().trim().max(300).allow(""),
 }).min(1);
 
+/** Move devices to another location (not installed ones only): one or many at once. */
+const deviceLocationMove = Joi.object({
+  ids: Joi.array().items(Joi.string().guid()).min(1).max(500).unique().required(),
+  location: Joi.string().trim().min(2).max(120).required(),
+  note: Joi.string().trim().max(300).allow("", null),
+});
+
 module.exports = {
+  deviceLocationMove,
   simQuery, simExportQuery, simCreate, simStatusUpdate, pwasQuery, pwasRemove,
   deviceQuery, deviceExportQuery, deviceTypeParam, deviceImportsQuery, deviceCreate, deviceStatusUpdate,
 };

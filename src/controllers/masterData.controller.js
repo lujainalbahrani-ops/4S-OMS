@@ -81,7 +81,7 @@ module.exports = {
     res.send("﻿" + lines.join("\r\n") + "\r\n");
   },
   async getAsset(req, res) {
-    ok(res, await assets.get(req.validated.params.id));
+    ok(res, await assets.get(req.validated.params.id, req.principal));
   },
   async setAssetDepartment(req, res) {
     ok(res, await assets.setDepartment(req.principal, req.validated.params.id, req.body, req.id));

@@ -5,7 +5,6 @@
   var ui = global.ItsUi;
   var el = ui.el;
   var DOC_LABEL = { registration: "Registration", mvpi: "MVPI", operation_card: "Operation card" };
-  var END_REASON = { replaced: "Replaced", duplicate_cancelled: "Moved to another asset", unassigned: "Removed", ai_lookup: "Changed by lookup", import: "Changed by the installation sheet" };
   var id = new URLSearchParams(global.location.search).get("id");
   var canManage = false;
   var asset = null;
@@ -16,20 +15,6 @@
       el("div", { className: "card__head" }, [el("div", { className: "card__title" }, [ui.icon(iconName), title]), headExtra || null]),
       el("div", { className: "card__body" }, bodyChildren),
     ]);
-  }
-
-  function timeline(items, emptyText) {
-    if (!items.length) return el("p", { className: "timeline__empty", text: emptyText });
-    return el("ol", { className: "timeline" }, items.map(function (t) {
-      return el("li", { className: "timeline__item" + (t.current ? " timeline__item--current" : "") }, [
-        el("div", { className: "timeline__title", text: t.title }),
-        el("div", { className: "timeline__meta", text: t.meta }),
-      ]);
-    }));
-  }
-
-  function period(from, to) {
-    return ui.formatDateTime(from) + " → " + (to ? ui.formatDateTime(to) : "now");
   }
 
   // ---- Fleet details card (approved mockup): details in two columns, documents in one table.
@@ -101,91 +86,192 @@
     ]);
   }
 
-  // ---- Installed equipment: GPS (+ SIM), Dashcam (+ AI camera, SIM), weight sensor, PWAS.
+  // ---- Installed equipment (mockup): GPS on the left, Dashcam on the right, each with all its details.
   var PROFILE = { m2mlight: "M2MLight", public: "Public", private_individual: "Private individual" };
-  function simText(s) {
-    if (!s) return el("span", { className: "muted", text: "No SIM linked" });
-    return el("span", {}, [
-      el("span", { className: "mono", text: s.iccid }),
-      s.msisdn ? el("span", { className: "cell-sub mono", text: s.msisdn }) : null,
-      el("span", { className: "cell-sub", text: [PROFILE[s.profile], s.providerStatus === "active" ? "Active" : "Inactive"].filter(Boolean).join(" · ") }),
-      s.usage ? el("span", { className: "cell-sub" + (s.usage.pct >= 100 ? " usage--over" : s.usage.pct >= 80 ? " usage--high" : ""), text: "Used this month: " + s.usage.pct + " % (" + ui.mb(s.usage.mb) + ")" }) : null,
-    ]);
+  var CAT = { gps: "GPS", dashcam: "Dashcam" };
+  function tag(kind) {
+    return el("span", { className: "eq-tag eq-tag--" + kind, text: kind === "gps" ? "GPS" : kind === "dashcam" ? "Dashcam" : kind === "ws" ? "Weight sensor" : "PWAS" });
   }
-  function equipmentCard(a) {
+  function kvRows(rows) {
+    var dl = el("dl", { className: "kv-list" });
+    rows.forEach(function (r) {
+      if (!r) return;
+      dl.appendChild(el("dt", { text: r[0] }));
+      dl.appendChild(el("dd", { className: r[2] || null }, [r[1] === null || r[1] === undefined || r[1] === "" ? el("span", { className: "muted", text: "—" }) : r[1]]));
+    });
+    return dl;
+  }
+  function installedWhen(x) {
+    var parts = [x.installedOn ? ui.formatDate(x.installedOn) : "Date not recorded"];
+    if (x.technician) parts.push(x.technician);
+    parts.push(x.installedBy ? x.installedBy : x.source === "import" ? "installation sheet" : null);
+    return parts.filter(Boolean).join(" · ");
+  }
+  function deviceCard(kind, x, a) {
+    var headExtra = x ? (x.configurationStatus === "configured" ? el("span", { className: "dot-badge dot-badge--ok", text: "Configured" }) : el("span", { className: "dot-badge dot-badge--soon", text: "Requires configuration" })) : null;
+    var title = el("span", { className: "eq-title" }, [tag(kind), " Active installation"]);
+    var body;
+    if (!x) {
+      body = [el("div", { className: "eq-empty" }, [
+        el("strong", { text: "No " + CAT[kind] + " installed" }),
+        el("p", { className: "muted", text: kind === "gps"
+          ? "A GPS is added through the technician app (GPS → New installation)."
+          : a.equipment.gps ? "A Dashcam can be added through the technician app (Dashcam → New installation). This asset already has the GPS it needs." : "A Dashcam needs a GPS on the asset first (it can be submitted together with the GPS installation)." }),
+      ])];
+    } else {
+      var s = x.sim;
+      var simStatus = !s ? null : s.profile === "public"
+        ? el("span", {}, [ui.badge("Public", "warning"), el("span", { className: "cell-sub", text: "replace with an M2MLight SIM" })])
+        : el("span", {}, [ui.badge(s.providerStatus === "active" ? "Active" : "Inactive", s.providerStatus === "active" ? "success" : "neutral")]);
+      var usage = s && s.usage ? el("span", { className: s.usage.pct >= 100 ? "usage--over" : s.usage.pct >= 80 ? "usage--high" : null, text: s.usage.pct + " % of the monthly allowance (" + ui.mb(s.usage.mb) + ")" }) : null;
+      body = [kvRows([
+        ["IMEI", x.imei, "mono"],
+        kind === "dashcam" ? ["Serial", x.serialNumber || (x.serialNeedsReview ? "to review" : null), "mono"] : null,
+        kind === "dashcam" ? ["AI camera no.", x.aiCamera, "mono"] : null,
+        ["SIM ICCID", s ? s.iccid : el("span", { className: "muted", text: "No SIM linked" }), "mono"],
+        ["MSISDN", s ? s.msisdn : null, "mono"],
+        ["SIM profile", s ? PROFILE[s.profile] || s.profile : null],
+        ["SIM status", simStatus],
+        ["Installed", installedWhen(x)],
+        ["Usage this month", usage],
+      ])];
+    }
+    var c = card(kind === "gps" ? "satellite-dish" : "camera", title, body, headExtra);
+    c.setAttribute("data-device-card", kind);
+    return c;
+  }
+  function wsPwasCard(a) {
     var e = a.equipment || {};
-    // Device column: the device when installed, "Installed" for equipment without a number, "Not installed" otherwise.
-    var row = function (label, installed, ident, sim, when) {
-      var device = !installed ? el("span", { className: "dot-badge dot-badge--none", text: "Not installed" }) : ident || el("span", { className: "dot-badge dot-badge--ok", text: "Installed" });
-      return el("tr", { "data-equipment": label }, [
-        el("td", { text: label }),
-        el("td", {}, [device]),
-        el("td", {}, sim === undefined ? [el("span", { className: "muted", text: "—" })] : [sim]),
-        el("td", {}, when ? [when] : [el("span", { className: "muted", text: "—" })]),
+    var line = function (kind, on, detail) {
+      return el("div", { className: "eq-line", "data-equipment": kind }, [
+        el("span", {}, [tag(kind), detail ? el("span", { className: "muted", text: " " + detail }) : null]),
+        on ? el("span", { className: "dot-badge dot-badge--ok", text: "Installed" }) : el("span", { className: "dot-badge dot-badge--none", text: "Not installed" }),
       ]);
     };
-    var gps = e.gps;
-    var dc = e.dashcam;
-    var installedText = function (x) {
-      if (!x) return null;
-      return el("span", {}, [
-        el("span", { className: "nowrap", text: x.installedOn ? ui.formatDate(x.installedOn) : "Date not recorded" }),
-        x.technician ? el("span", { className: "cell-sub", text: x.technician }) : null,
-      ]);
-    };
-    var rows = [
-      row("GPS", !!gps, gps ? el("span", { className: "mono", text: gps.imei }) : null, gps ? simText(gps.sim) : undefined, installedText(gps)),
-      row("Dashcam", !!dc, dc ? el("span", {}, [el("span", { className: "mono", text: dc.imei }), el("span", { className: "cell-sub mono", text: dc.serialNumber ? "Serial " + dc.serialNumber : "Serial to review" })]) : null, dc ? simText(dc.sim) : undefined, installedText(dc)),
-      row("AI camera", !!(dc && dc.aiCamera), dc && dc.aiCamera ? el("span", { className: "mono", text: dc.aiCamera }) : null, undefined, dc && dc.aiCamera ? installedText(dc) : null),
-      row("Weight sensor", !!e.weightSensor, null, undefined, null),
-      row("PWAS", !!e.pwas, e.pwas ? el("span", { className: "mono", text: e.pwas.model }) : null, undefined, e.pwas ? el("span", { className: "nowrap", text: ui.formatDate(String(e.pwas.installedAt).slice(0, 10)) }) : null),
-    ];
-    var body = [
-      el("div", { className: "table-wrap equip-table-wrap" }, [el("table", { className: "table equip-table" }, [
-        el("thead", {}, [el("tr", {}, ["Equipment", "Device", "SIM", "Installed"].map(function (t) { return el("th", { text: t }); }))]),
-        el("tbody", {}, rows),
-      ])]),
-    ];
-    if (e.history && e.history.length) {
-      body.push(el("div", { className: "dialog__section", text: "Earlier installations" }));
-      body.push(timeline(e.history.map(function (h) {
-        return { title: (h.type === "gps" ? "GPS " : "Dashcam ") + (h.imei || ""), meta: (h.installedOn ? ui.formatDate(h.installedOn) : "?") + " → " + (h.removedOn ? ui.formatDate(h.removedOn) : "?") + (h.removalReason ? " · " + h.removalReason : "") };
-      }), ""));
-    }
-    if (e.legacyDates && e.legacyDates.length) {
-      var ORD = ["", "1st", "2nd", "3rd"];
-      body.push(el("div", { className: "dialog__section", text: "Earlier GPS installation dates (old workbook)" }));
-      body.push(el("ul", { className: "legacy-dates", "data-legacy-dates": "" }, e.legacyDates.map(function (x) {
-        return el("li", {}, [el("span", { className: "muted", text: (ORD[x.seq] || x.seq + "th") + " " + (x.type === "gps" ? "GPS" : "Dashcam") + " installation" }), el("span", { className: "nowrap", text: ui.formatDate(x.installedOn) })]);
-      })));
-    }
-    body.push(el("p", { className: "card__foot", text: "From the installation sheet and, later, approved installation operations." }));
-    return card("cpu", "Installed equipment", body);
+    var c = el("section", { className: "card eq-wide" }, [
+      el("div", { className: "card__head" }, [el("div", { className: "card__title", text: "Weight sensor & PWAS" }), el("span", { className: "muted eq-note", text: "installed / not installed only" })]),
+      line("ws", !!e.weightSensor),
+      line("pwas", !!e.pwas, e.pwas ? e.pwas.model + " · since " + ui.formatDate(String(e.pwas.installedAt).slice(0, 10)) : null),
+    ]);
+    return c;
   }
 
-  // ---- Operations history: technician operations on this asset, newest first (technician's name shown).
-  var OP_STATUS = { pending: ["Waiting for review", "warning"], approved: ["Approved", "success"], rejected: ["Rejected", "danger"] };
+  // ---- Operations history (mockup): a timeline, newest first, with the technician's name.
+  var OP_STATUS = { pending: "waiting for approval", approved: "approved", rejected: "rejected" };
   function operationsCard(a) {
-    var ops = a.operations || [];
     var canOpen = global.ItsSession.can("operations.approve");
-    var body = !ops.length
-      ? [el("p", { className: "timeline__empty", text: "No technician operations yet." })]
-      : [el("ol", { className: "timeline" }, ops.map(function (o) {
-        var st = OP_STATUS[o.status];
-        var meta = "Performed " + ui.formatDateTime(o.performedAt) + " · " + o.technician;
-        if (o.status !== "pending" && o.decidedBy) meta += " · " + (o.status === "approved" ? "approved" : "rejected") + " by " + o.decidedBy;
-        if (o.status === "rejected" && o.decisionReason) meta += " — “" + o.decisionReason + "”";
-        return el("li", { className: "timeline__item" + (o.status === "pending" ? " timeline__item--current" : ""), "data-asset-op": o.reference }, [
-          el("div", { className: "timeline__title" }, [
-            o.categoryLabel + " · " + o.operationLabel + " ",
-            ui.badge(st[0], st[1]),
-            o.returned ? ui.badge("Returned", "info") : null,
-            o.reversed && o.status === "pending" ? ui.badge("Reversed", "info") : null,
-          ]),
-          el("div", { className: "timeline__meta" }, [meta, canOpen ? " · " : null, canOpen ? el("a", { className: "link", href: "/admin/approvals.html?tx=" + encodeURIComponent(o.id), text: "Open" }) : null]),
+    var items = (a.operations || []).map(function (o) {
+      var meta = [o.technician, ui.formatDate(String(o.performedAt).slice(0, 10))];
+      if (o.status !== "pending" && o.decidedBy) meta.push((o.status === "approved" ? "approved by " : "rejected by ") + o.decidedBy);
+      return {
+        at: String(o.performedAt), kind: o.status, ref: o.reference, id: o.id,
+        title: o.categoryLabel + " " + o.operationLabel + " — " + OP_STATUS[o.status] + (o.returned ? " (returned)" : ""),
+        meta: meta.join(" · ") + (o.status === "rejected" && o.decisionReason ? " — “" + o.decisionReason + "”" : ""),
+      };
+    });
+    // Installations brought in from the installation sheet and earlier dates from the old workbook.
+    var e = a.equipment || {};
+    [e.gps, e.dashcam].concat(e.history || []).forEach(function (x) {
+      if (!x || x.source !== "import") return;
+      items.push({ at: x.installedOn || "", kind: "migrated", title: CAT[x.type] + " installation — migrated record", meta: "Installation sheet · installed " + (x.installedOn ? ui.formatDate(x.installedOn) : "date not recorded") });
+    });
+    (e.legacyDates || []).forEach(function (x) {
+      items.push({ at: x.installedOn, kind: "migrated", title: CAT[x.type] + " installation — migrated record", meta: "Old workbook · installed " + ui.formatDate(x.installedOn) });
+    });
+    items.sort(function (x, y) { return x.at < y.at ? 1 : x.at > y.at ? -1 : 0; });
+    var body = !items.length
+      ? [el("p", { className: "timeline__empty", text: "No operations yet." })]
+      : [el("ol", { className: "op-timeline" }, items.map(function (i) {
+        return el("li", { className: "op-timeline__ev op-timeline__ev--" + i.kind, "data-asset-op": i.ref || "migrated" }, [
+          el("div", { className: "op-timeline__h", text: i.title }),
+          el("div", { className: "op-timeline__d" }, [i.meta, i.ref ? " · " + i.ref : null, i.ref && canOpen ? " · " : null, i.ref && canOpen ? el("a", { className: "link", href: "/admin/approvals.html?tx=" + encodeURIComponent(i.id), text: "Open" }) : null]),
         ]);
       }))];
     return card("clipboard-check", "Operations history", body);
+  }
+
+  // ---- Devices history (mockup "Installations history"): every device on this asset, from – to.
+  function devicesHistoryCard(a) {
+    var e = a.equipment || {};
+    var rows = [];
+    [e.gps, e.dashcam].forEach(function (x) { if (x) rows.push({ x: x, current: true }); });
+    (e.history || []).forEach(function (x) { rows.push({ x: x, current: false }); });
+    rows.sort(function (p, q) { return (p.current === q.current ? 0 : p.current ? -1 : 1) || String(q.x.installedOn || "").localeCompare(String(p.x.installedOn || "")); });
+    var trs = rows.map(function (r) {
+      var x = r.x;
+      return el("tr", { "data-device-history": x.imei }, [
+        el("td", {}, [tag(x.type)]),
+        el("td", { className: "mono" }, [x.imei, x.aiCamera ? el("span", { className: "cell-sub", text: "AI " + x.aiCamera }) : null]),
+        el("td", { className: "mono", title: x.sim ? x.sim.iccid : null, text: x.sim ? "…" + x.sim.iccid.slice(-4) : "—" }),
+        el("td", { className: "nowrap", text: x.installedOn ? ui.formatDate(x.installedOn) : "—" }),
+        el("td", {}, r.current ? [ui.badge("Active", "success")] : [el("span", { className: "nowrap", text: x.removedOn ? ui.formatDate(x.removedOn) : "—" }), x.removalReason ? el("span", { className: "cell-sub", text: x.removalReason }) : null]),
+      ]);
+    });
+    (e.legacyDates || []).forEach(function (d) {
+      trs.push(el("tr", { "data-device-history": "legacy" }, [
+        el("td", {}, [tag(d.type)]), el("td", { className: "muted", text: "Old workbook (" + d.seq + (d.seq === 1 ? "st" : d.seq === 2 ? "nd" : d.seq === 3 ? "rd" : "th") + " installation)" }),
+        el("td", { className: "muted", text: "—" }), el("td", { className: "nowrap", text: ui.formatDate(d.installedOn) }), el("td", { className: "muted", text: "—" }),
+      ]));
+    });
+    var table = el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact" }, [
+      el("thead", {}, [el("tr", {}, ["Type", "Device", "SIM ICCID", "From", "To"].map(function (h) { return el("th", { text: h }); }))]),
+      el("tbody", {}, trs.length ? trs : [ui.emptyState("cpu", "No device has been installed on this asset yet.", 5)]),
+    ])]);
+    var c = el("section", { className: "card" }, [
+      el("div", { className: "card__head" }, [el("div", { className: "card__title" }, [ui.icon("history"), "Devices history"]), el("span", { className: "muted eq-note", text: "closed rows are kept, never overwritten" })]),
+      table,
+    ]);
+    return c;
+  }
+
+  // ---- Department / project and driver (mockup): the current one, who set it, and the previous one.
+  function assignedBy(h) {
+    if (!h) return null;
+    return el("div", { className: "assigned-by" }, ["assigned " + ui.formatDate(String(h.from).slice(0, 10)) + (h.by ? " by " : " (imported)"), h.by ? el("strong", { text: h.by }) : null]);
+  }
+  function previously(text, until) {
+    return el("div", { className: "previously", text: "Previously: " + text + (until ? " (until " + ui.formatDate(String(until).slice(0, 10)) + ")" : "") });
+  }
+  function departmentCard(a) {
+    var hist = a.departmentHistory || [];
+    var cur = hist[0] && !hist[0].to ? hist[0] : null;
+    var prev = cur ? hist[1] : hist[0];
+    var body = a.department
+      ? [el("div", { className: "dept-big" }, [el("span", { className: "dept-big__ic", text: a.department.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() }), el("strong", { text: a.department.name })]), assignedBy(cur)]
+      : [el("div", { className: "assignee__empty" }, [ui.icon("building-2"), "No department / project set yet"])];
+    if (prev) body.push(previously(prev.name, prev.to));
+    var edit = canManage ? ui.iconButton("pencil", "Edit", "btn btn--secondary btn--small", changeDepartment, { "data-change-department": "" }) : null;
+    return card("building-2", "Department / project", body, edit);
+  }
+  var showId = false;
+  function driverCard(a) {
+    var hist = a.driverHistory || [];
+    var cur = hist[0] && !hist[0].to ? hist[0] : null;
+    var prev = cur ? hist[1] : hist[0];
+    var body;
+    if (a.driver) {
+      var dd = a.driverDetails || {};
+      var idText = dd.idNumber ? (dd.personal && !showId ? "••••••" + String(dd.idNumber).slice(-4) : dd.idNumber) : null;
+      var toggle = dd.personal && dd.idNumber ? el("button", { type: "button", className: "link-btn", text: showId ? "Hide" : "Show", onclick: function () { showId = !showId; render(); } }) : null;
+      body = [
+        el("div", { className: "drv" }, [ui.avatar(a.driver.fullName), el("div", {}, [el("strong", { text: a.driver.fullName }), el("span", { className: "muted drv__pos", text: dd.position || "Driver" })])]),
+        kvRows([
+          ["Badge No.", a.driver.badge, "mono"],
+          ["ID / Iqama", idText ? el("span", {}, [el("span", { className: "mono", text: idText }), toggle]) : null],
+          ["Mobile No.", dd.mobile, "mono"],
+        ]),
+        el("div", {}, [ui.badge(dd.fromBqEmp === false ? "No longer in BQ EMP" : "From employee list (BQ EMP)", dd.fromBqEmp === false ? "warning" : "info")]),
+        assignedBy(cur),
+      ];
+    } else {
+      body = [el("div", { className: "assignee__empty" }, [ui.icon("steering-wheel"), "No driver assigned"])];
+    }
+    if (prev) body.push(previously(prev.fullName + " (" + prev.badge + ")", prev.to));
+    var actions = canManage ? el("span", { className: "card__actions" }, [
+      ui.iconButton("pencil", a.driver ? "Edit" : "Assign driver", "btn btn--secondary btn--small", assignDriver, { "data-assign-driver": "" }),
+      a.driver ? ui.iconButton("unlink", "Remove", "btn btn--ghost btn--small", removeDriver) : null,
+    ]) : null;
+    return card("steering-wheel", "Driver", body, actions);
   }
 
   function render() {
@@ -196,12 +282,18 @@
     var box = ui.clear(document.querySelector("[data-profile]"));
 
     // ---- header
+    var e = a.equipment || {};
+    var pendingOps = (a.operations || []).filter(function (o) { return o.status === "pending"; }).length;
     var badges = [
       a.inBqFleet ? ui.badge("In BQ FLEET", "success") : ui.badge("Not in BQ FLEET", "warning"),
+      e.gps ? tag("gps") : null,
+      e.dashcam ? tag("dashcam") : ui.badge("No Dashcam", "neutral"),
+      e.weightSensor ? tag("ws") : null,
+      e.pwas ? tag("pwas") : null,
+      pendingOps ? ui.badge(pendingOps + " operation" + (pendingOps === 1 ? "" : "s") + " waiting for approval", "warning") : null,
       a.origin === "technician" ? ui.badge("Added by technician", "info") : null,
       a.origin === "installation_sheet" ? ui.badge("From the installation sheet", "neutral") : null,
       a.ownership === "rental" ? ui.badge("Rental", "neutral") : null,
-      a.syncedAt ? el("span", { className: "badge badge--neutral", text: "Synced " + ui.relativeTime(a.syncedAt) }) : null,
     ];
     box.appendChild(el("section", { className: "card profile-head" }, [
       el("span", { className: "profile-head__icon" }, [ui.icon("truck")]),
@@ -217,41 +309,16 @@
       ]),
     ]));
 
-    // ---- left column: BQ FLEET details, documents, history
-    var left = el("div", { className: "profile-col" }, [fleetCard(a), equipmentCard(a)]);
-
-    // ---- right column: department, driver, histories
-    var deptBody = [
-      el("div", { className: "assignee" }, a.department
-        ? [el("span", { className: "stat__icon stat__icon--slate" }, [ui.icon("building-2")]), el("div", {}, [el("div", { className: "person__name", text: a.department.name }), el("div", { className: "person__meta", text: a.departmentAssignedAt ? "Since " + ui.formatDateTime(a.departmentAssignedAt) : "" })])]
-        : [el("div", { className: "assignee__empty" }, [ui.icon("building-2"), "No department / project set yet"])]),
-      canManage ? el("div", { className: "assignee__actions" }, [ui.iconButton("pencil", a.department ? "Change" : "Set department", "btn btn--secondary btn--small", changeDepartment, { "data-change-department": "" })]) : null,
-    ];
-    var driverBody = [
-      el("div", { className: "assignee" }, a.driver
-        ? [ui.avatar(a.driver.fullName), el("div", {}, [el("div", { className: "person__name", text: a.driver.fullName }), el("div", { className: "person__meta mono", text: "Badge " + a.driver.badge })])]
-        : [el("div", { className: "assignee__empty" }, [ui.icon("steering-wheel"), "No driver assigned"])]),
-      canManage ? el("div", { className: "assignee__actions" }, [
-        ui.iconButton("user-plus", a.driver ? "Change driver" : "Assign driver", "btn btn--secondary btn--small", assignDriver, { "data-assign-driver": "" }),
-        a.driver ? ui.iconButton("unlink", "Remove driver", "btn btn--ghost btn--small", removeDriver) : null,
-      ]) : null,
-    ];
-
-    var right = el("div", { className: "profile-col" }, [
-      card("building-2", "Department / project", deptBody),
-      card("steering-wheel", "Driver", driverBody),
-      card("history", "Driver history", [timeline(a.driverHistory.map(function (d) {
-        return { current: !d.to, title: d.fullName + " · " + d.badge, meta: period(d.from, d.to) + (d.to && d.endReason ? " · " + END_REASON[d.endReason] : "") + (d.by ? " · by " + d.by : "") };
-      }), "No driver has been assigned yet.")]),
-      card("history", "Department history", [timeline(a.departmentHistory.map(function (h) {
-        return { current: !h.to, title: h.name, meta: period(h.from, h.to) + (h.by ? " · by " + h.by : "") };
-      }), "No department has been set yet.")]),
-      operationsCard(a),
-    ]);
-
-    box.appendChild(el("div", { className: "profile-grid" }, [left, right]));
+    // ---- fleet details | department and driver
+    box.appendChild(el("div", { className: "profile-grid" }, [
+      el("div", { className: "profile-col" }, [fleetCard(a)]),
+      el("div", { className: "profile-col" }, [departmentCard(a), driverCard(a)]),
+    ]));
+    // ---- GPS | Dashcam, then weight sensor & PWAS
+    box.appendChild(el("div", { className: "profile-devices" }, [deviceCard("gps", e.gps, a), deviceCard("dashcam", e.dashcam, a), wsPwasCard(a)]));
+    // ---- operations history | devices history
+    box.appendChild(el("div", { className: "profile-history" }, [operationsCard(a), devicesHistoryCard(a)]));
   }
-
   function changeDepartment() {
     var select = el("select", { className: "input" }, [el("option", { value: "", text: "— No department —" })].concat(
       departments.filter(function (d) { return d.isActive || (asset.department && asset.department.id === d.id); }).map(function (d) {
@@ -268,7 +335,7 @@
         ui.toast("Department saved");
       },
     });
-    d.body.appendChild(ui.field("Department / project", select, "The previous one is kept in the department history."));
+    d.body.appendChild(ui.field("Department / project", select, "The previous one is shown under Previously, and every change is in the audit log."));
     select.focus();
   }
 

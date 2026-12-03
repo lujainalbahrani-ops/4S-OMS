@@ -102,4 +102,5 @@ textarea.tinput { min-height: 84px; resize: vertical; }
 .tbtn--small { min-height: 36px; padding: 6px 12px; font-size: 0.82rem; }
 .tbadge--offline { background: var(--color-warning-bg); color: var(--color-text); }
 .tresults__offline { background: var(--color-warning-bg); }
-.treceipt__tick--saved { background: var(--color-warning-bg) !important; color: var(--color-warning) !important; }
+.treceipt__tick--saved { background: var(--color-warning-bg) !important; color: var(--color-warning) !important; }.tnote--info { padding: 10px 12px; background: var(--color-info-bg); color: var(--color-text); border-radius: var(--radius-md); }
+.tmark { background: var(--color-warning-bg); color: inherit; border-radius: 3px; padding: 0 1px; }

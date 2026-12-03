@@ -41,6 +41,9 @@ function createInventoryRouters() {
   devices.get("/imports", validate(schemas.deviceImportsQuery, "query"), c.listDeviceImports);
   devices.post("/", manage, validate(schemas.deviceCreate), c.createDevice);
   devices.patch("/:id/status", manage, id, validate(schemas.deviceStatusUpdate), c.updateDeviceStatus);
+  // Transport to another site / project (e.g. Yanbu, MGS): location only, devices that are not installed.
+  devices.get("/locations", c.deviceLocations);
+  devices.post("/location", manage, validate(schemas.deviceLocationMove), c.moveDevices);
   devices.post("/import/:type/preview", manage, type, excel, c.previewDeviceImport);
   devices.post("/import/:type", manage, type, excel, c.applyDeviceImport);
 

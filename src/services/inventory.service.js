@@ -190,6 +190,53 @@ async function createDevice(principal, body, requestId) {
  * a Dashcam or AI camera (e.g. a Dashcam whose serial was left for review).
  * A reason is required and everything goes to the audit log.
  */
+/**
+ * Move devices to another location (transport to Yanbu, MGS or another project): only the
+ * location changes, the status stays. Installed devices are skipped (their place is the asset).
+ * One audit entry per device.
+ */
+async function moveDevices(principal, { ids, location, note }, requestId) {
+  const where = cleanText(location, 120);
+  if (!where || where.length < 2) throw AppError.validation([{ field: "location", message: "Give the new location" }]);
+  const why = cleanText(note, 300) || `Moved to ${where}`;
+  return db.withTransaction(async (c) => {
+    const rows = (await c.query("SELECT * FROM devices WHERE id = ANY($1::uuid[]) ORDER BY coalesce(imei, serial_number) FOR UPDATE", [ids])).rows;
+    if (!rows.length) throw AppError.notFound("Device not found");
+    const moved = [];
+    const skipped = [];
+    for (const cur of rows) {
+      const label = `${LABEL[cur.device_type]} ${cur.imei || cur.serial_number}`;
+      if (cur.inventory_status === "installed") {
+        skipped.push({ label, reason: "Installed on an asset: its location is the asset" });
+        continue;
+      }
+      if ((cur.location_text || "") === where) {
+        skipped.push({ label, reason: "Already at this location" });
+        continue;
+      }
+      await c.query("UPDATE devices SET location_text = $2, updated_at = now() WHERE id = $1", [cur.id, where]);
+      await audit.record(c, {
+        actor: audit.actorOf(principal), action: "device.location_changed", entityType: "device", entityId: cur.id, entityLabel: label,
+        reason: why, before: { location: cur.location_text || null }, after: { location: where }, requestId,
+      });
+      moved.push(label);
+    }
+    return { location: where, moved: moved.length, skipped };
+  });
+}
+
+/** Locations already used for devices and SIMs, and the department / project names, as suggestions. */
+async function deviceLocations() {
+  const { rows } = await db.query(
+    `SELECT v FROM (
+       SELECT location_text AS v, count(*) AS n FROM devices WHERE location_text IS NOT NULL AND location_text <> '' GROUP BY 1
+       UNION ALL SELECT location_text, count(*) FROM sim_cards WHERE location_text IS NOT NULL AND location_text <> '' GROUP BY 1
+       UNION ALL SELECT name, 0 FROM departments WHERE is_active
+     ) x GROUP BY v ORDER BY sum(n) DESC, v LIMIT 60`
+  );
+  return rows.map((r) => r.v);
+}
+
 async function updateDeviceStatus(principal, id, { configurationStatus, inventoryStatus, location, serialNumber, reason }, requestId) {
   try {
     return await db.withTransaction(async (c) => {
@@ -199,7 +246,8 @@ async function updateDeviceStatus(principal, id, { configurationStatus, inventor
       const next = {
         configuration_status: cur.device_type === "ai_camera" ? null : configurationStatus || cur.configuration_status,
         inventory_status: inventoryStatus || cur.inventory_status,
-        location_text: location === undefined || locked ? cur.location_text : cleanText(location, 120),
+        // The location of an installed device is the asset; a reserved one can still be moved.
+        location_text: location === undefined || cur.inventory_status === "installed" ? cur.location_text : cleanText(location, 120),
         serial_number: serialNumber === undefined || cur.device_type === "gps" ? cur.serial_number : cleanSerial(serialNumber),
       };
       if (next.serial_number && !/^[A-Z0-9-]{2,40}$/.test(next.serial_number)) {
@@ -416,4 +464,6 @@ async function updateSimStatus(principal, id, { providerStatus, activationDate, 
   });
 }
 
-module.exports = { listDevices, createDevice, updateDeviceStatus, listSims, createSim, updateSimStatus, LABEL, DEVICE_TYPES };
+module.exports = {
+  moveDevices,
+  deviceLocations, listDevices, createDevice, updateDeviceStatus, listSims, createSim, updateSimStatus, LABEL, DEVICE_TYPES };

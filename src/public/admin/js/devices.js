@@ -128,24 +128,77 @@
     return ["IMEI", "Asset No.", "Configuration", "Inventory status", "Location", "Since", ""];
   }
 
+  // ---- Change location (transport to Yanbu, MGS or another project): devices that are not installed.
+  var selected = {};
+  function updateMoveButton() {
+    var n = Object.keys(selected).length;
+    var btn = document.querySelector("[data-move]");
+    btn.hidden = !n || isPwas();
+    document.querySelector("[data-move-label]").textContent = "Change location (" + n + ")";
+  }
+  function openMove(devices) {
+    var list = el("datalist", { id: "device-locations" });
+    var input = el("input", { className: "input", maxlength: "120", list: "device-locations", placeholder: "e.g. Yanbu Project warehouse", autocomplete: "off", "data-field": "moveLocation" });
+    var note = el("input", { className: "input", maxlength: "300", placeholder: "Optional, e.g. Sent with the Yanbu shipment of 3 Dec", "data-field": "moveNote" });
+    global.ItsApi.get("/api/admin/devices/locations").then(function (locs) {
+      locs.forEach(function (l) { list.appendChild(el("option", { value: l })); });
+    }).catch(function () { /* suggestions only */ });
+    var names = devices.map(function (d) { return d.imei || d.serialNumber; });
+    var d = ui.openDialog({
+      title: devices.length === 1 ? "Change location" : "Change location of " + devices.length + " devices",
+      icon: "map-pin",
+      submitLabel: "Move",
+      onSubmit: async function () {
+        if (input.value.trim().length < 2) throw new Error("Give the new location.");
+        var res = await global.ItsApi.post("/api/admin/devices/location", { ids: devices.map(function (x) { return x.id; }), location: input.value.trim(), note: note.value.trim() });
+        ui.toast(res.moved + " device" + (res.moved === 1 ? "" : "s") + " moved to " + res.location + (res.skipped.length ? " · " + res.skipped.length + " skipped (" + res.skipped.map(function (x) { return x.label + ": " + x.reason; }).join("; ") + ")" : "") + " — recorded in the audit log");
+        selected = {};
+        updateMoveButton();
+        reload();
+      },
+    });
+    d.body.appendChild(el("p", { className: "dialog__sub", text: names.slice(0, 6).join(", ") + (names.length > 6 ? " and " + (names.length - 6) + " more" : "") }));
+    d.body.appendChild(labelled("New location", true, el("div", {}, [input, list]), el("span", { className: "field__hint", text: "Only the location changes; the inventory status stays as it is. Installed devices cannot be moved (their location is the asset)." })));
+    d.body.appendChild(el("div", { className: "field-spaced" }, [labelled("Note", false, note)]));
+    setTimeout(function () { input.focus(); }, 50);
+  }
+
   function renderDevices(data) {
     setTypeCounts(data.counts);
     var counts = data.counts[state.type];
     renderFilters(counts);
     renderHead(deviceCols());
+    var movable = canManage() ? data.items.filter(function (x) { return x.inventoryStatus !== "installed"; }) : [];
+    if (canManage()) {
+      var all = el("input", { type: "checkbox", "aria-label": "Select all devices on this page that are not installed", "data-select-all": "", disabled: !movable.length });
+      all.checked = movable.length > 0 && movable.every(function (x) { return selected[x.id]; });
+      all.addEventListener("change", function () {
+        movable.forEach(function (x) { if (all.checked) selected[x.id] = x; else delete selected[x.id]; });
+        document.querySelectorAll("[data-select]").forEach(function (cb) { if (!cb.disabled) cb.checked = all.checked; });
+        updateMoveButton();
+      });
+      var tr = document.querySelector("[data-head] tr");
+      tr.insertBefore(el("th", { className: "table__check" }, [all]), tr.firstChild);
+    }
+    updateMoveButton();
     updateExportLinks(data.total, counts.total);
     document.querySelector("[data-count]").textContent = data.total.toLocaleString() + " device" + (data.total === 1 ? "" : "s");
     var body = ui.clear(document.querySelector("[data-body]"));
     if (!data.items.length) {
-      body.appendChild(ui.emptyState("cpu", counts.total ? "No " + LABEL[state.type] + " device matches." : "No " + LABEL[state.type] + " devices yet. Import the " + LABEL[state.type] + " Excel file or add a device.", deviceCols().length));
+      body.appendChild(ui.emptyState("cpu", counts.total ? "No " + LABEL[state.type] + " device matches." : "No " + LABEL[state.type] + " devices yet. Import the " + LABEL[state.type] + " Excel file or add a device.", deviceCols().length + (canManage() ? 1 : 0)));
       return;
     }
     data.items.forEach(function (d) {
       var inv = INV[d.inventoryStatus] || [d.inventoryStatus, "neutral"];
       var action = null;
+      var moveBtn = null;
       if (canManage()) {
         action = el("button", { type: "button", className: "btn btn--secondary btn--small", "data-update-device": d.imei || d.serialNumber }, [ui.icon("pencil", "icon--sm"), "Update status"]);
         action.addEventListener("click", function () { openDeviceStatus(d); });
+        if (d.inventoryStatus !== "installed") {
+          moveBtn = el("button", { type: "button", className: "btn btn--ghost btn--small", "data-move-device": d.imei || d.serialNumber, title: "Change location only" }, [ui.icon("map-pin", "icon--sm"), "Location"]);
+          moveBtn.addEventListener("click", function () { openMove([d]); });
+        }
       }
       var cfg = el("td", {}, [d.configurationStatus === "configured"
         ? el("span", { className: "dot-badge dot-badge--ok", text: "Configured" })
@@ -160,7 +213,13 @@
       cells.push(el("td", {}, [ui.badge(inv[0], inv[1])]));
       cells.push(el("td", { className: "muted", text: d.location || "–" }));
       cells.push(el("td", { className: "nowrap", text: ui.formatDate(String(d.since).slice(0, 10)) }));
-      cells.push(el("td", { className: "table__actions" }, [action]));
+      cells.push(el("td", { className: "table__actions" }, [moveBtn, action]));
+      if (canManage()) {
+        var cb = el("input", { type: "checkbox", "data-select": d.imei || d.serialNumber, "aria-label": "Select " + (d.imei || d.serialNumber), disabled: d.inventoryStatus === "installed", title: d.inventoryStatus === "installed" ? "Installed: its location is the asset" : null });
+        cb.checked = !!selected[d.id];
+        cb.addEventListener("change", function () { if (cb.checked) selected[d.id] = d; else delete selected[d.id]; updateMoveButton(); });
+        cells.unshift(el("td", { className: "table__check" }, [cb]));
+      }
       body.appendChild(el("tr", { "data-device-row": d.imei || d.serialNumber }, cells));
     });
   }
@@ -288,6 +347,7 @@
 
   function selectType(type) {
     state.type = type;
+    selected = {};
     state.filter = "";
     state.page = 1;
     if (global.history && global.history.replaceState) global.history.replaceState(null, "", "#" + type);
@@ -372,7 +432,7 @@
     var v = { config: dev.configurationStatus, inv: dev.inventoryStatus };
     var inv = INV[dev.inventoryStatus] || [dev.inventoryStatus, "neutral"];
     var serial = el("input", { className: "input mono", maxlength: "40", autocomplete: "off", value: dev.serialNumber || "", "data-field": "serialNumber" });
-    var location = el("input", { className: "input", maxlength: "120", placeholder: "e.g. Dammam warehouse", value: dev.location || "", "data-field": "location", disabled: locked });
+    var location = el("input", { className: "input", maxlength: "120", placeholder: "e.g. Dammam warehouse", value: dev.location || "", "data-field": "location", disabled: dev.inventoryStatus === "installed" });
     var reason = el("input", { className: "input", maxlength: "300", placeholder: "e.g. Sent back from repair, tested OK", "data-field": "reason" });
     var summary = el("p", { className: "change-summary", "aria-live": "polite" });
     var submit;
@@ -393,7 +453,7 @@
         out.serialNumber = s;
         list.push((dev.deviceType === "ai_camera" ? "A.I Camera No.: " : "Serial: ") + (dev.serialNumber || (dev.serialNeedsReview ? "to review" : "none")) + " → " + (s || "none"));
       }
-      if (!locked && location.value.trim() !== (dev.location || "")) {
+      if (dev.inventoryStatus !== "installed" && location.value.trim() !== (dev.location || "")) {
         out.location = location.value.trim();
         list.push("Location: " + (dev.location || "none") + " → " + (location.value.trim() || "none"));
       }
@@ -578,6 +638,7 @@
   }
 
   global.addEventListener("its:ready", function () {
+    document.querySelector("[data-move]").addEventListener("click", function () { openMove(Object.keys(selected).map(function (k) { return selected[k]; })); });
     applyFrame();
     document.querySelector("[data-import]").addEventListener("click", openImport);
     document.querySelector("[data-add]").addEventListener("click", openAddDevice);
