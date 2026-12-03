@@ -77,6 +77,7 @@ describe("Sprint 8 - legacy data", { skip: !hasTestDatabase && NO_DB_REASON }, (
   let app;
   let admin;
   let operator;
+  let approver; // Approver (roles sheet, 3 Dec 2026)
   const ids = {};
   const q = async (sql, p) => (await env.pool.query(sql, p)).rows;
   const one = async (sql, p) => (await q(sql, p))[0];
@@ -100,6 +101,8 @@ describe("Sprint 8 - legacy data", { skip: !hasTestDatabase && NO_DB_REASON }, (
     await env.createUser({ email: "operator@test.local", displayName: "Test Operator", password: PW, roles: [ROLES.OPERATOR] });
     admin = await signIn("admin@test.local");
     operator = await signIn("operator@test.local");
+    await env.createUser({ email: "approver@test.local", displayName: "Test Approver", password: PW, roles: ["approver"] });
+    approver = await signIn("approver@test.local");
     const asset = async (no) => (await one("INSERT INTO assets (asset_no, source_present) VALUES ($1, true) RETURNING id", [no])).id;
     const install = async (assetId, type, imei, on) => {
       const d = (await one("INSERT INTO devices (device_type, imei, configuration_status, inventory_status) VALUES ($1, $2, 'configured', 'installed') RETURNING id", [type, imei])).id;
@@ -116,11 +119,12 @@ describe("Sprint 8 - legacy data", { skip: !hasTestDatabase && NO_DB_REASON }, (
     if (env) await env.teardown();
   });
 
-  test("importing is System Administrator only; the cancelled list is read with inventory.view", async () => {
+  test("importing is System Administrator only; the cancelled list is read with cancellation.view", async () => {
     await operator.get("/api/admin/legacy").expect(403);
     await send(operator, "/api/admin/legacy/preview").expect(403);
     await send(operator, "/api/admin/legacy/import", { sections: ["cancelled_sims"] }).expect(403);
-    const list = (await operator.get("/api/admin/legacy/cancelled-sims").expect(200)).body.data;
+    await operator.get("/api/admin/legacy/cancelled-sims").expect(403); // Operators: no Cancellation Batches (roles sheet)
+    const list = (await approver.get("/api/admin/legacy/cancelled-sims").expect(200)).body.data;
     assert.equal(list.total, 0);
     const perm = await one("SELECT system_admin_only FROM permissions WHERE code = 'legacy.import'");
     assert.equal(perm.system_admin_only, true);
@@ -185,11 +189,11 @@ describe("Sprint 8 - legacy data", { skip: !hasTestDatabase && NO_DB_REASON }, (
   });
 
   test("cancelled SIMs before 4S-OMS: search and export; earlier installation dates on the asset profile", async () => {
-    const found = (await operator.get("/api/admin/legacy/cancelled-sims?q=0000000021").expect(200)).body.data;
+    const found = (await approver.get("/api/admin/legacy/cancelled-sims?q=0000000021").expect(200)).body.data;
     assert.deepEqual([found.total, found.items[0].category, found.items[0].simType], [1, "dashcam", "Public"]);
-    const gps = (await operator.get("/api/admin/legacy/cancelled-sims?category=gps").expect(200)).body.data;
+    const gps = (await approver.get("/api/admin/legacy/cancelled-sims?category=gps").expect(200)).body.data;
     assert.deepEqual(gps.items.map((x) => x.iccid), ["8996601100000000011"]);
-    const file = await operator.get("/api/admin/legacy/cancelled-sims/export").buffer(true).parse(binary).expect(200);
+    const file = await approver.get("/api/admin/legacy/cancelled-sims/export").buffer(true).parse(binary).expect(200);
     assert.equal(file.body.subarray(0, 2).toString(), "PK");
     const a = (await admin.get(`/api/admin/assets/${ids.a3}`).expect(200)).body.data;
     assert.deepEqual(a.equipment.legacyDates, [{ type: "gps", seq: 1, installedOn: "2026-01-29" }, { type: "gps", seq: 2, installedOn: "2026-05-21" }]);

@@ -44,19 +44,19 @@ const stamp = () => new Date().toISOString().slice(0, 10);
 
 /**
  * /api/admin/legacy: Legacy data (Sprint 8). Importing is System Administrator only
- * (legacy.import); the list of SIMs cancelled before 4S-OMS is read with inventory.view.
+ * (legacy.import); the list of SIMs cancelled before 4S-OMS is read with cancellation.view.
  */
 function createLegacyRouter() {
   const r = express.Router();
   const admin = requirePermission(PERMISSIONS.LEGACY_IMPORT);
 
-  r.get("/cancelled-sims", requirePermission(PERMISSIONS.INVENTORY_VIEW), async (req, res) => {
+  r.get("/cancelled-sims", requirePermission(PERMISSIONS.CANCELLATION_VIEW), async (req, res) => {
     const q = String(req.query.q || "").trim().slice(0, 60) || null;
     const category = ["gps", "dashcam"].includes(req.query.category) ? req.query.category : null;
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
     ok(res, await legacy.cancelledSims({ q, category, page }));
   });
-  r.get("/cancelled-sims/export", requirePermission(PERMISSIONS.INVENTORY_VIEW), async (req, res) => {
+  r.get("/cancelled-sims/export", requirePermission(PERMISSIONS.CANCELLATION_VIEW), async (req, res) => {
     const q = String(req.query.q || "").trim().slice(0, 60) || null;
     const category = ["gps", "dashcam"].includes(req.query.category) ? req.query.category : null;
     const { items } = await legacy.cancelledSims({ q, category, all: true });

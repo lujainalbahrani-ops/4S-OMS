@@ -175,11 +175,11 @@ async function navCounts(principal) {
   if (can("operations.approve")) {
     out.approvals = (await db.query("SELECT (SELECT count(*) FROM transactions WHERE status = 'pending') + (SELECT count(*) FROM operation_returns WHERE decision IS NULL) AS n")).rows[0].n * 1;
   }
-  if (can("fms.confirm")) out.fms = (await db.query("SELECT count(*)::int AS n FROM fms_tasks WHERE status = 'waiting'")).rows[0].n;
+  if (can("fms.view")) out.fms = (await db.query("SELECT count(*)::int AS n FROM fms_tasks WHERE status = 'waiting'")).rows[0].n;
   if (can("assets.view")) {
     out.drivers = (await db.query("SELECT count(*)::int AS n FROM (SELECT employee_id FROM driver_assignments WHERE ended_at IS NULL GROUP BY employee_id HAVING count(*) > 1) x")).rows[0].n;
   }
-  if (can("inventory.view")) out.offline = await offline.openCount();
+  if (can("offline.view")) out.offline = await offline.openCount();
   return out;
 }
 

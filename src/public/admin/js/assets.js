@@ -1,7 +1,7 @@
 /* Assets list (as in the approved mockup). Requires assets.view (checked by the server).
    Lists the assets with a GPS installed (decision 2 Dec 2026): an asset comes into the
    Assets module with its GPS installation (installation sheet now, approved operations later).
-   "Import installation sheet" requires inventory.manage. */
+   "Import installation sheet" requires devices.manage. */
 (function (global, document) {
   "use strict";
 
@@ -33,7 +33,7 @@
       : "0 assets";
     if (!data.items.length) {
       var none = data.stats && data.stats.with_gps === 0;
-      body.appendChild(ui.emptyState("truck", none ? "No asset has a GPS installed yet. Import the installation sheet to bring assets in." : "No assets match your search.", 7));
+      body.appendChild(ui.emptyState("truck", none ? "No asset has a GPS installed yet." + (global.ItsSession.can("devices.manage") ? " Import the installation sheet to bring assets in." : "") : "No assets match your search.", 7));
       return;
     }
     data.items.forEach(function (a) {
@@ -79,7 +79,7 @@
     box.appendChild(el("div", { className: "inline-alert inline-alert--info" }, [ui.icon("info"), el("p", {
       text: "Assets appear here once they have a GPS installed (from the installation sheet now, from approved installations later). Asset details come from BQ FLEET; assets BQ FLEET does not have are marked Not in BQ FLEET.",
     })]));
-    if (!global.ItsSession.can("inventory.manage")) return;
+    if (!global.ItsSession.can("devices.manage")) return;
     var imports = await global.ItsApi.get("/api/admin/installations/imports");
     if (!imports.length) return;
     var last = imports[0];
@@ -166,7 +166,7 @@
         reload();
       });
     });
-    if (global.ItsSession.can("inventory.manage")) {
+    if (global.ItsSession.can("devices.manage")) {
       var btn = document.querySelector("[data-import]");
       btn.hidden = false;
       btn.addEventListener("click", openImport);

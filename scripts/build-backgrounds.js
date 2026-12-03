@@ -47,7 +47,7 @@ function semi({ trailer = true } = {}) {
     `<path d="M302 -26 H388 M388 -26 V-4 H393 V-26 M396 -14 H404 V-26"/><rect x="398" y="-44" width="4" height="8"${F(o.fill2)} stroke="${o.accent}"/>` +
     wheel(318) + wheel(344) + wheel(370);
 }
-const SEMI_W = 404, TRACTOR_W = 178;
+const SEMI_W = 404;
 /** Double-cab pickup (≈ 5.3 m). */
 function pickup() {
   return `<path d="M3 -9 L1 -18 Q1 -25 8 -26 L42 -30 L56 -42 Q58 -44 62 -44 H84 Q88 -44 89 -40 L91 -31 H125 Q127 -31 127 -29 V-12 Q127 -9 124 -9 H110 A11 11 0 0 0 88 -9 H40 A11 11 0 0 0 18 -9 Z"${F(o.fill)}/>` +

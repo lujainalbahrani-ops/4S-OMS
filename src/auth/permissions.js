@@ -13,9 +13,9 @@
  *   - PERMISSIONS: the permission codes the route guards check. Every code here
  *     must exist in the "permissions" table (a test enforces it). A new code
  *     needs a migration that inserts it.
- *   - DEFAULT_ROLE_PERMISSIONS: the defaults migration 002 seeded for the two
- *     built-in roles (Operator rights confirmed 30 Nov 2026, CR-7). The System
- *     Administrator may change the Operator role afterwards.
+ *   - DEFAULT_ROLE_PERMISSIONS: the rights migration 021 gives the six built-in
+ *     user types (from the "OMS ROLES & PERMISSIONS" sheet, 3 Dec 2026). The
+ *     System Administrator may change the roles afterwards under Users & Roles.
  *   - resolvePermissions(): the rule that turns roles + per-user grants into
  *     the effective permission set (System Administrator = everything;
  *     System-Administrator-only permissions never reach anyone else).
@@ -23,7 +23,11 @@
 
 const ROLES = Object.freeze({
   SYSTEM_ADMINISTRATOR: "system_administrator",
+  ADMIN: "admin",
+  APPROVER: "approver",
   OPERATOR: "operator",
+  VIEWER: "viewer",
+  TGA_AGENT: "tga_agent",
 });
 
 const ACCESS_SCOPES = Object.freeze({
@@ -40,8 +44,15 @@ const PERMISSIONS = Object.freeze({
   ASSETS_VIEW: "assets.view",
   // App-managed asset fields only (department/project, driver). BQ FLEET fields stay read-only.
   ASSETS_MANAGE: "assets.manage",
-  INVENTORY_VIEW: "inventory.view",
-  INVENTORY_MANAGE: "inventory.manage",
+  // One view / manage pair per screen (migration 021 split the former inventory.view / inventory.manage).
+  DEVICES_VIEW: "devices.view",
+  DEVICES_MANAGE: "devices.manage", // also the installation sheet import (Assets page)
+  SIMS_VIEW: "sims.view",
+  SIMS_MANAGE: "sims.manage",
+  OFFLINE_VIEW: "offline.view",
+  OFFLINE_MANAGE: "offline.manage",
+  CONSUMPTION_VIEW: "consumption.view",
+  CANCELLATION_VIEW: "cancellation.view",
   EMPLOYEES_VIEW: "employees.view",
   EMPLOYEES_MANAGE: "employees.manage",
   // Import the BQ EMP Excel file (migration 003; System Administrator by default).
@@ -51,13 +62,15 @@ const PERMISSIONS = Object.freeze({
   TECHNICIANS_MANAGE: "technicians.manage",
   CONSUMPTION_IMPORT: "consumption.import",
   CANCELLATION_MANAGE: "cancellation.manage",
-  // Confirm that an approved change has been entered in the external FMS (logged with the user's name).
+  // FMS Updates: see the list (View Only) / confirm that a change was entered in the external FMS.
+  FMS_VIEW: "fms.view",
   FMS_CONFIRM: "fms.confirm",
   // Send an approved operation back to the approver (CR-5); only the approver can reverse it.
   OPERATIONS_RETURN: "operations.return",
-  // AI Lookup (CR-13): System Administrator by default (decision 30 Nov 2026); can be granted later.
+  // AI Lookup (CR-13): view the runs / import files and confirm differences.
+  LOOKUP_VIEW: "lookup.view",
   LOOKUP_RUN: "lookup.run",
-  // WASL & TGA (CR-9; formerly Trucks Management): hidden from Operators; can be granted later.
+  // WASL & TGA (CR-9; formerly Trucks Management): Full Access only (Admin, TGA Agent).
   WASL_MANAGE: "wasl.manage",
   REPORTS_VIEW: "reports.view",
   AUDIT_VIEW: "audit.view",
@@ -70,26 +83,39 @@ const PERMISSIONS = Object.freeze({
 
 const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS));
 
+const P = PERMISSIONS;
+/** Rights of the six user types (must match migration 021; a test compares them with the database). */
 const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
   [ROLES.SYSTEM_ADMINISTRATOR]: ALL_PERMISSIONS,
+  // Full Access to every screen outside the Administration section.
+  [ROLES.ADMIN]: Object.freeze([
+    P.DASHBOARD_VIEW, P.REPORTS_VIEW, P.OPERATIONS_SUBMIT, P.OPERATIONS_VIEW, P.OPERATIONS_APPROVE, P.OPERATIONS_RETURN,
+    P.FMS_VIEW, P.FMS_CONFIRM, P.ASSETS_VIEW, P.ASSETS_MANAGE, P.DEVICES_VIEW, P.DEVICES_MANAGE, P.SIMS_VIEW, P.SIMS_MANAGE,
+    P.OFFLINE_VIEW, P.OFFLINE_MANAGE, P.LOOKUP_VIEW, P.LOOKUP_RUN, P.WASL_MANAGE, P.CONSUMPTION_VIEW, P.CONSUMPTION_IMPORT,
+    P.CANCELLATION_VIEW, P.CANCELLATION_MANAGE,
+  ]),
+  // Approvals and Operations; Full on Devices, SIM Cards, Offline Report; View on FMS, Duplicate Drivers, Assets,
+  // SIM Consumption, Cancellation Batches; no WASL & TGA or AI Lookup.
+  [ROLES.APPROVER]: Object.freeze([
+    P.DASHBOARD_VIEW, P.REPORTS_VIEW, P.OPERATIONS_VIEW, P.OPERATIONS_APPROVE, P.FMS_VIEW, P.ASSETS_VIEW,
+    P.DEVICES_VIEW, P.DEVICES_MANAGE, P.SIMS_VIEW, P.SIMS_MANAGE, P.OFFLINE_VIEW, P.OFFLINE_MANAGE,
+    P.CONSUMPTION_VIEW, P.CANCELLATION_VIEW,
+  ]),
+  // Full on FMS Updates (incl. Return to Approval), Duplicate Drivers, Assets; View on Devices, SIM Cards,
+  // Offline Report, SIM Consumption; no Approvals, Operations, WASL & TGA, AI Lookup, Cancellation Batches.
   [ROLES.OPERATOR]: Object.freeze([
-    PERMISSIONS.DASHBOARD_VIEW,
-    PERMISSIONS.OPERATIONS_SUBMIT,
-    PERMISSIONS.OPERATIONS_VIEW,
-    PERMISSIONS.ASSETS_VIEW,
-    PERMISSIONS.ASSETS_MANAGE, // confirmed 30 Nov 2026: Operators edit department/project and driver
-    PERMISSIONS.INVENTORY_VIEW,
-    PERMISSIONS.FMS_CONFIRM, // confirmed 30 Nov 2026: Operators confirm FMS updates
-    PERMISSIONS.OPERATIONS_RETURN, // confirmed 30 Nov 2026: Operators may Return to Approval (CR-5)
-    PERMISSIONS.REPORTS_VIEW,
-    // Confirmed 30 Nov 2026 NOT for Operators (they are viewers for inventory):
-    // INVENTORY_MANAGE (add / import devices and SIMs, update device status),
-    // CONSUMPTION_IMPORT, CANCELLATION_MANAGE.
-    // Not default for Operator (spec v0.4: "only if granted"): OPERATIONS_APPROVE.
-    // The Administration section is System Administrator only (see below).
+    P.DASHBOARD_VIEW, P.REPORTS_VIEW, P.FMS_VIEW, P.FMS_CONFIRM, P.OPERATIONS_RETURN, P.ASSETS_VIEW, P.ASSETS_MANAGE,
+    P.DEVICES_VIEW, P.SIMS_VIEW, P.OFFLINE_VIEW, P.CONSUMPTION_VIEW,
+  ]),
+  [ROLES.VIEWER]: Object.freeze([
+    P.DASHBOARD_VIEW, P.FMS_VIEW, P.ASSETS_VIEW, P.DEVICES_VIEW, P.SIMS_VIEW, P.OFFLINE_VIEW, P.CONSUMPTION_VIEW,
+  ]),
+  // Full on WASL & TGA; View on everything else except Approvals.
+  [ROLES.TGA_AGENT]: Object.freeze([
+    P.DASHBOARD_VIEW, P.FMS_VIEW, P.ASSETS_VIEW, P.OPERATIONS_VIEW, P.DEVICES_VIEW, P.SIMS_VIEW, P.OFFLINE_VIEW,
+    P.WASL_MANAGE, P.LOOKUP_VIEW, P.CONSUMPTION_VIEW, P.CANCELLATION_VIEW,
   ]),
 });
-
 /**
  * Permissions that can never be given to anyone but the System Administrator.
  * Decision 2 Dec 2026: everything under the Administration section (Users &

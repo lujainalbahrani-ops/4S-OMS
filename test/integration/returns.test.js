@@ -34,6 +34,7 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
   let app;
   let admin;
   let operator;
+  let tga; // TGA Agent (roles sheet, 3 Dec 2026)
   let key;
   let uploads;
   const ids = {};
@@ -69,6 +70,8 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
     await env.createUser({ email: "operator@test.local", displayName: "Test Operator", password: PW, roles: [ROLES.OPERATOR] });
     admin = await signIn("admin@test.local");
     operator = await signIn("operator@test.local");
+    await env.createUser({ email: "tga-agent@test.local", displayName: "Test TGA Agent", password: PW, roles: ["tga_agent"] });
+    tga = await signIn("tga-agent@test.local");
     key = (await admin.post("/api/admin/technician-link").send({}).expect(201)).body.data.key;
     ids.tech = (await one("INSERT INTO technicians (display_name) VALUES ('Test Tech Two') RETURNING id")).id;
     ids.tech2 = (await one("INSERT INTO technicians (display_name) VALUES ('Test Tech Three') RETURNING id")).id;
@@ -186,7 +189,8 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
     await add("902-01-001", "AA111", ids.gps6, ids.sim7);
     await add("902-01-002", "BB222", ids.gps7, ids.sim8);
     await add("902-01-003", "CC333", ids.gps8, ids.sim6);
-    const ov = (await operator.get("/api/admin/bq-fleet-links").expect(200)).body.data;
+    await operator.get("/api/admin/bq-fleet-links").expect(403); // Operators: no Approvals / Operations (roles sheet)
+    const ov = (await tga.get("/api/admin/bq-fleet-links").expect(200)).body.data;
     assert.deepEqual(ov.items.map((i) => [i.assetNo, i.status, i.technician]).sort(), [
       ["902-01-001", "awaiting", "Test Tech Two"], ["902-01-002", "awaiting", "Test Tech Two"], ["902-01-003", "awaiting", "Test Tech Two"],
     ]);
@@ -224,7 +228,7 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
     assert.equal(w.status, "needs_decision");
     assert.deepEqual(w.candidates.map((k) => k.assetNo), ["902-01-031", "902-01-032"]);
     assert.deepEqual(ov2.linked.map((l) => [l.typedNo, l.assetNo, l.linkedBy]).sort(), [["902-01-001", "902-01-001", "BQ FLEET sync"], ["902-01-002", "902-01-012", "BQ FLEET sync"]]);
-    await operator.post(`/api/admin/bq-fleet-links/${w.assetId}/link`).send({ candidateId: w.candidates[1].id }).expect(403);
+    await tga.post(`/api/admin/bq-fleet-links/${w.assetId}/link`).send({ candidateId: w.candidates[1].id }).expect(403);
     await admin.post(`/api/admin/bq-fleet-links/${w.assetId}/link`).send({ candidateId: ids.gps1 }).expect(409);
     const linked = (await admin.post(`/api/admin/bq-fleet-links/${w.assetId}/link`).send({ candidateId: w.candidates[1].id }).expect(200)).body.data;
     assert.deepEqual([linked.assetNo, linked.changed], ["902-01-032", true]);
@@ -240,28 +244,29 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
     const extra = await submit({ technicianId: ids.tech2, assetId: ids["901-01-003"], category: "gps", operation: "mnt" });
     await admin.post(`/api/admin/transactions/${extra}/reject`).send({ reason: "No photo of the work" }).expect(200);
 
-    const all = (await operator.get("/api/admin/operations").expect(200)).body.data;
+    await operator.get("/api/admin/operations").expect(403); // Operators: no Operations screen (roles sheet)
+    const all = (await tga.get("/api/admin/operations").expect(200)).body.data;
     assert.ok(all.kpis.total >= 9);
     const t2 = all.technicians.find((t) => t.technician === "Test Tech Three");
     assert.deepEqual([t2.total, t2.mnt, t2.rejected], [1, 1, 1]);
     assert.equal(all.total.total, all.kpis.total);
     assert.ok(all.technicianNames.includes("Test Tech Two"));
 
-    const byTech = (await operator.get("/api/admin/operations?technician=Test%20Tech%20Three").expect(200)).body.data;
+    const byTech = (await tga.get("/api/admin/operations?technician=Test%20Tech%20Three").expect(200)).body.data;
     assert.deepEqual([byTech.kpis.total, byTech.items[0].reviewer, byTech.items[0].operationLabel], [1, "Test Admin", "Maintenance"]);
-    const drill = (await operator.get("/api/admin/operations?drillTechnician=Test%20Tech%20Two&drillOperation=dev").expect(200)).body.data;
+    const drill = (await tga.get("/api/admin/operations?drillTechnician=Test%20Tech%20Two&drillOperation=dev").expect(200)).body.data;
     assert.ok(drill.items.length >= 2 && drill.items.every((i) => i.operation === "dev" && i.technician === "Test Tech Two"));
     const today = new Date().toISOString().slice(0, 10);
-    const none = (await operator.get("/api/admin/operations?from=2020-01-01&to=2020-01-31").expect(200)).body.data;
+    const none = (await tga.get("/api/admin/operations?from=2020-01-01&to=2020-01-31").expect(200)).body.data;
     assert.equal(none.kpis.total, 0);
-    await operator.get("/api/admin/operations?from=yesterday").expect(400);
-    await operator.get(`/api/admin/operations?category=gps&from=2020-01-01&to=${today}&status=approved`).expect(200);
+    await tga.get("/api/admin/operations?from=yesterday").expect(400);
+    await tga.get(`/api/admin/operations?category=gps&from=2020-01-01&to=${today}&status=approved`).expect(200);
 
-    const file = await operator.get("/api/admin/operations/export?status=rejected").buffer(true).parse((res, cb) => { const parts = []; res.on("data", (d) => parts.push(d)); res.on("end", () => cb(null, Buffer.concat(parts))); }).expect(200);
+    const file = await tga.get("/api/admin/operations/export?status=rejected").buffer(true).parse((res, cb) => { const parts = []; res.on("data", (d) => parts.push(d)); res.on("end", () => cb(null, Buffer.concat(parts))); }).expect(200);
     assert.match(file.headers["content-type"], /spreadsheetml/);
     assert.equal(file.body.subarray(0, 2).toString(), "PK");
 
-    const asset = (await operator.get(`/api/admin/assets/${ids["901-01-003"]}`).expect(200)).body.data;
+    const asset = (await tga.get(`/api/admin/assets/${ids["901-01-003"]}`).expect(200)).body.data;
     assert.deepEqual(asset.operations.map((o) => [o.operationLabel, o.status, o.technician]).slice(0, 1), [["Maintenance", "rejected", "Test Tech Three"]]);
     assert.ok(asset.operations.some((o) => o.operationLabel === "New installation" && o.status === "approved"));
   });

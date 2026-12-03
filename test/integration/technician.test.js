@@ -31,6 +31,7 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
   let app;
   let admin;
   let operator;
+  let approver; // Approver (roles sheet, 3 Dec 2026)
   let key;
   let uploads;
   const ids = {};
@@ -60,6 +61,8 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     await env.createUser({ email: "operator@test.local", displayName: "Test Operator", password: PW, roles: [ROLES.OPERATOR] });
     admin = await signIn("admin@test.local");
     operator = await signIn("operator@test.local");
+    await env.createUser({ email: "approver@test.local", displayName: "Test Approver", password: PW, roles: ["approver"] });
+    approver = await signIn("approver@test.local");
     ids.tech = (await q("INSERT INTO technicians (display_name) VALUES ('Test Tech One') RETURNING id"))[0].id;
     await q("INSERT INTO technicians (display_name, is_active) VALUES ('Old Tech', false)");
     // Assets: A with GPS + Dashcam (+ AI) + weight sensor; B with GPS only; C with nothing.
@@ -190,33 +193,34 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
 
   test("Approvals (read-only): the queue, before / after, dispositions and photos for signed-in users only", async () => {
     await request(app).get("/api/admin/transactions").expect(401);
-    const list = (await operator.get("/api/admin/transactions").expect(200)).body.data;
+    await operator.get("/api/admin/transactions").expect(403); // Operators: no Approvals / Operations (roles sheet)
+    const list = (await approver.get("/api/admin/transactions").expect(200)).body.data;
     assert.equal(list.counts.pending, 5);
     assert.equal(list.items[0].reference.endsWith("000001"), true, "oldest first");
     assert.deepEqual([list.items[0].operationLabel, list.items[0].categoryLabel, list.items[0].assetNo, list.items[0].photos], ["New installation", "GPS", "900-02-003", 2]);
-    const found = (await operator.get("/api/admin/transactions?q=RNT-0001").expect(200)).body.data.items;
+    const found = (await approver.get("/api/admin/transactions?q=RNT-0001").expect(200)).body.data.items;
     assert.deepEqual(found.map((t) => [t.assetNo, t.newAsset, t.operationLabel]), [["RNT-0001", true, "Install"]]);
 
-    const first = (await operator.get(`/api/admin/transactions/${list.items[0].id}`).expect(200)).body.data;
+    const first = (await approver.get(`/api/admin/transactions/${list.items[0].id}`).expect(200)).body.data;
     assert.deepEqual(first.before, [], "nothing installed before");
     assert.deepEqual(first.after.map((r) => r[0]), ["Device IMEI", "Configuration", "SIM ICCID"]);
     assert.equal(first.after[0][1], imei(3));
     assert.equal(first.notes, "Fitted behind the dashboard");
     const simOp = list.items.find((t) => t.operation === "sim");
-    const sim = (await operator.get(`/api/admin/transactions/${simOp.id}`).expect(200)).body.data;
+    const sim = (await approver.get(`/api/admin/transactions/${simOp.id}`).expect(200)).body.data;
     assert.deepEqual(sim.dispositions, [["Old SIM", "Public"]]);
     assert.ok(sim.before.some((r) => r[0] === "SIM ICCID" && r[1].startsWith(iccid(1))));
     const aiOp = list.items.find((t) => t.operation === "ai");
-    const ai = (await operator.get(`/api/admin/transactions/${aiOp.id}`).expect(200)).body.data;
+    const ai = (await approver.get(`/api/admin/transactions/${aiOp.id}`).expect(200)).body.data;
     assert.deepEqual([ai.after, ai.dispositions], [[["AI camera", "TSTAI0000002"]], [["Old AI camera", "Defective"]]]);
 
     // Photos come from private storage, only through the signed-in API.
     const photo = first.photos[0];
-    const img = await operator.get(`/api/admin/transactions/${first.id}/photos/${photo.id}`).buffer(true).expect(200);
+    const img = await approver.get(`/api/admin/transactions/${first.id}/photos/${photo.id}`).buffer(true).expect(200);
     assert.equal(img.headers["content-type"], "image/png");
     assert.ok(Buffer.compare(img.body, PNG) === 0, "the same bytes the technician sent");
     await request(app).get(`/api/admin/transactions/${first.id}/photos/${photo.id}`).expect(401);
-    await operator.get(`/api/admin/transactions/${simOp.id}/photos/${photo.id}`).expect(404);
+    await approver.get(`/api/admin/transactions/${simOp.id}/photos/${photo.id}`).expect(404);
     await request(app).get("/storage/uploads/" + (await q("SELECT storage_key FROM attachments LIMIT 1"))[0].storage_key).expect(404);
   });
 

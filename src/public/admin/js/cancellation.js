@@ -1,4 +1,4 @@
-/* Cancellation Batches (mockup "Cancellation Batches"). Viewing needs inventory.view; creating
+/* Cancellation Batches (mockup "Cancellation Batches"). Viewing needs cancellation.view; creating
    and moving batches needs cancellation.manage (System Administrator by default). */
 (function (global, document) {
   "use strict";

@@ -28,12 +28,11 @@ const id = (name = "id", what = "Not found") => (req, res, next) => (UUID.test(r
 
 /**
  * /api/admin/consumption (CR-8): the analysis and the import history are visible
- * with inventory.view; importing needs consumption.import (System Administrator by
- * default; Operators cannot import, CR-7).
+ * with consumption.view; importing needs consumption.import.
  */
 function createConsumptionRouter() {
   const r = express.Router();
-  r.use(requirePermission(PERMISSIONS.INVENTORY_VIEW));
+  r.use(requirePermission(PERMISSIONS.CONSUMPTION_VIEW));
   r.get("/analysis", async (req, res) => {
     const month = String(req.query.month || "");
     ok(res, await consumption.analysis({ month: DAY.test(month) ? month : null }));
@@ -48,10 +47,10 @@ function createConsumptionRouter() {
   return r;
 }
 
-/** /api/admin/cancellation-batches: viewing with inventory.view; changes need cancellation.manage. */
+/** /api/admin/cancellation-batches: viewing with cancellation.view; changes need cancellation.manage. */
 function createCancellationRouter() {
   const r = express.Router();
-  r.use(requirePermission(PERMISSIONS.INVENTORY_VIEW));
+  r.use(requirePermission(PERMISSIONS.CANCELLATION_VIEW));
   const manage = requirePermission(PERMISSIONS.CANCELLATION_MANAGE);
   const bid = id("id", "Batch not found");
   r.get("/", async (req, res) => ok(res, await cancellation.overview()));

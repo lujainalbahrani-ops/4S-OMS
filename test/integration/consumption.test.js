@@ -25,6 +25,7 @@ describe("Sprint 5 - SIM consumption and cancellation batches", { skip: !hasTest
   let app;
   let admin;
   let operator;
+  let approver; // Approver (roles sheet, 3 Dec 2026)
   const ids = {};
   const q = async (sql, p) => (await env.pool.query(sql, p)).rows;
   const one = async (sql, p) => (await q(sql, p))[0];
@@ -44,6 +45,8 @@ describe("Sprint 5 - SIM consumption and cancellation batches", { skip: !hasTest
     await env.createUser({ email: "operator@test.local", displayName: "Test Operator", password: PW, roles: [ROLES.OPERATOR] });
     admin = await signIn("admin@test.local");
     operator = await signIn("operator@test.local");
+    await env.createUser({ email: "approver@test.local", displayName: "Test Approver", password: PW, roles: ["approver"] });
+    approver = await signIn("approver@test.local");
     const sim = async (n, cat, profile = "m2mlight") => (await one(
       "INSERT INTO sim_cards (iccid, sim_category, profile, status, provider_status) VALUES ($1, $2, $3, $4, 'active') RETURNING id",
       [iccid(n), cat, profile, profile === "public" ? "public" : "available"]
@@ -131,9 +134,10 @@ describe("Sprint 5 - SIM consumption and cancellation batches", { skip: !hasTest
   });
 
   test("cancellation batches: removed Public SIMs only, frozen on export, confirmed without changing the SIM", async () => {
-    const ov = (await operator.get("/api/admin/cancellation-batches").expect(200)).body.data;
+    await operator.get("/api/admin/cancellation-batches").expect(403); // Operators: no Cancellation Batches (roles sheet)
+    const ov = (await approver.get("/api/admin/cancellation-batches").expect(200)).body.data;
     assert.deepEqual([ov.stats.waiting, ov.stats.still_installed], [2, 1]);
-    await operator.post("/api/admin/cancellation-batches").send({}).expect(403);
+    await approver.post("/api/admin/cancellation-batches").send({}).expect(403); // View Only
     const b = (await admin.post("/api/admin/cancellation-batches").send({}).expect(201)).body.data;
     assert.match(b.batchNo, /^CB-\d{4}-\d{3}$/);
     assert.deepEqual(b.items.map((i) => i.iccid).sort(), [iccid(11), iccid(13)]);
@@ -164,7 +168,7 @@ describe("Sprint 5 - SIM consumption and cancellation batches", { skip: !hasTest
     assert.deepEqual(b2.items.map((i) => i.iccid), [iccid(13)]);
     await admin.post(`/api/admin/cancellation-batches/${b2.id}/cancel`).send({ reason: "" }).expect(400);
     await admin.post(`/api/admin/cancellation-batches/${b2.id}/cancel`).send({ reason: "Prepared by mistake" }).expect(200);
-    assert.equal((await operator.get("/api/admin/cancellation-batches").expect(200)).body.data.stats.waiting, 1);
+    assert.equal((await approver.get("/api/admin/cancellation-batches").expect(200)).body.data.stats.waiting, 1);
     const actions = (await q("SELECT action FROM audit_logs WHERE action LIKE 'cancellation.%' ORDER BY created_at")).map((r) => r.action);
     assert.deepEqual(actions, ["cancellation.batch_created", "cancellation.sim_removed", "cancellation.batch_exported", "cancellation.batch_sent", "cancellation.batch_confirmed", "cancellation.batch_created", "cancellation.batch_cancelled"]);
   });

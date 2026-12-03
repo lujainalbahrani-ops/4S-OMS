@@ -44,14 +44,18 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       assert.deepEqual(rows.map((r) => r.code), [...ALL_PERMISSIONS].sort());
     });
 
-    test("built-in roles carry the confirmed defaults", async () => {
+    test("built-in roles carry the confirmed rights (the six user types of migration 021)", async () => {
       const { rows } = await env.pool.query(
         `SELECT r.code, array_agg(rp.permission_code ORDER BY rp.permission_code) AS perms
            FROM roles r JOIN role_permissions rp ON rp.role_id = r.id GROUP BY r.code`
       );
       const byCode = Object.fromEntries(rows.map((r) => [r.code, r.perms]));
-      assert.deepEqual(byCode.operator, [...DEFAULT_ROLE_PERMISSIONS.operator].sort());
+      for (const role of ["admin", "approver", "operator", "viewer", "tga_agent"]) {
+        assert.deepEqual(byCode[role], [...DEFAULT_ROLE_PERMISSIONS[role]].sort(), role);
+      }
       assert.deepEqual(byCode.system_administrator, [...ALL_PERMISSIONS].sort());
+      const { rows: system } = await env.pool.query("SELECT code FROM roles WHERE is_system ORDER BY code");
+      assert.deepEqual(system.map((r) => r.code), ["admin", "approver", "operator", "system_administrator", "tga_agent", "viewer"]);
     });
 
     test("no user account is seeded", async () => {
@@ -227,16 +231,16 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
     });
 
     test("a new role's permissions apply to its users on their next request", async () => {
-      const role = await admin.post("/api/admin/roles").send({ code: "inventory_officer", name: "Inventory Officer", permissions: ["inventory.view", "inventory.manage"] }).expect(201);
+      const role = await admin.post("/api/admin/roles").send({ code: "inventory_officer", name: "Inventory Officer", permissions: ["devices.view", "devices.manage"] }).expect(201);
       const userRes = await admin.post("/api/admin/users").send({ email: "inv@test.local", displayName: "Inv", roleIds: [role.body.data.id] }).expect(201);
       const { agent } = await signIn("inv@test.local", userRes.body.data.temporaryPassword);
       await agent.post("/api/auth/password").send({ currentPassword: userRes.body.data.temporaryPassword, newPassword: OTHER_PW }).expect(200);
       let me = await agent.get("/api/auth/me").expect(200);
-      assert.deepEqual(me.body.data.permissions, ["inventory.manage", "inventory.view"]);
+      assert.deepEqual(me.body.data.permissions, ["devices.manage", "devices.view"]);
 
-      await admin.patch(`/api/admin/roles/${role.body.data.id}`).send({ permissions: ["inventory.view", "assets.view"] }).expect(200);
+      await admin.patch(`/api/admin/roles/${role.body.data.id}`).send({ permissions: ["devices.view", "assets.view"] }).expect(200);
       me = await agent.get("/api/auth/me").expect(200);
-      assert.deepEqual(me.body.data.permissions, ["assets.view", "inventory.view"]);
+      assert.deepEqual(me.body.data.permissions, ["assets.view", "devices.view"]);
       await agent.get("/api/admin/assets").expect(200);
       // The Administration section can never be given to another user type (decision 2 Dec 2026).
       const refused = await admin.patch(`/api/admin/roles/${role.body.data.id}`).send({ permissions: ["technicians.manage"] }).expect(400);

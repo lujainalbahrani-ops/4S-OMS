@@ -36,14 +36,14 @@ function listFilters(q) {
 }
 
 /**
- * /api/admin/offline (CR-14): viewing and export with inventory.view; importing the report
- * and updating a status with inventory.manage (System Administrator until user types are set).
+ * /api/admin/offline (CR-14): viewing and export with offline.view; importing the report
+ * and updating a status with offline.manage.
  */
 function createOfflineRouter(config) {
   fs.mkdirSync(path.join(config.uploads.root, "tmp"), { recursive: true });
   const r = express.Router();
-  r.use(requirePermission(PERMISSIONS.INVENTORY_VIEW));
-  const manage = requirePermission(PERMISSIONS.INVENTORY_MANAGE);
+  r.use(requirePermission(PERMISSIONS.OFFLINE_VIEW));
+  const manage = requirePermission(PERMISSIONS.OFFLINE_MANAGE);
   r.get("/", async (req, res) => ok(res, await offline.list(listFilters(req.query))));
   r.get("/export", async (req, res) => {
     const f = listFilters(req.query);
@@ -97,21 +97,22 @@ function createOfflineRouter(config) {
   return r;
 }
 
-/** /api/admin/lookups: AI Lookup (CR-13), lookup.run (System Administrator by default). */
+/** /api/admin/lookups: AI Lookup (CR-13). Viewing runs with lookup.view; importing and confirming with lookup.run. */
 function createLookupRouter() {
   const r = express.Router();
-  r.use(requirePermission(PERMISSIONS.LOOKUP_RUN));
+  r.use(requirePermission(PERMISSIONS.LOOKUP_VIEW));
+  const run = requirePermission(PERMISSIONS.LOOKUP_RUN);
   r.get("/", async (req, res) => ok(res, await lookup.runs(req.query.kind === "driver" ? "driver" : "department")));
-  r.post("/differences/:id/confirm", idParam("id", "Difference not found"), async (req, res) => {
+  r.post("/differences/:id/confirm", run, idParam("id", "Difference not found"), async (req, res) => {
     const c = req.body && req.body.cancelOthers;
     ok(res, await lookup.confirm(req.principal, req.params.id, { cancelOthers: c === undefined || c === null ? undefined : Boolean(c) }, req.id));
   });
-  r.post("/:kind/import", excel, async (req, res) => {
+  r.post("/:kind/import", run, excel, async (req, res) => {
     if (!lookup.KIND[req.params.kind]) throw AppError.notFound("Unknown lookup");
     ok(res, await lookup.importFile(req.principal, req.params.kind, { buffer: fileBody(req, "lookup"), fileName: fileName(req, "Lookup.xlsx") }, req.id), 201);
   });
   r.get("/:id", idParam("id", "Lookup not found"), async (req, res) => ok(res, await lookup.get(req.params.id)));
-  r.post("/:id/confirm-all", idParam("id", "Lookup not found"), async (req, res) => ok(res, await lookup.confirmAll(req.principal, req.params.id, req.id)));
+  r.post("/:id/confirm-all", run, idParam("id", "Lookup not found"), async (req, res) => ok(res, await lookup.confirmAll(req.principal, req.params.id, req.id)));
   return r;
 }
 

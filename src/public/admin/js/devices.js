@@ -1,6 +1,6 @@
 /* Devices: GPS, Dashcam, AI camera and PWAS (mockup "Devices"; decisions 2 Dec 2026).
-   Requires inventory.view (list, export); importing, Add device, Update status and
-   Mark as removed require inventory.manage.
+   Requires devices.view (list, export); importing, Add device, Update status, location and
+   Mark as removed require devices.manage.
    - Devices: imported devices start as Available stock; the installation sheet links
      installed devices to their assets later. A Dashcam whose serial clashed with another
      IMEI is flagged "Serial to review" until the right serial is entered.
@@ -45,7 +45,7 @@
   var FILTER_LABEL = {};
   FILTERS.forEach(function (f) { FILTER_LABEL[f.value] = f.label; });
   var isPwas = function () { return state.type === "pwas"; };
-  var canManage = function () { return global.ItsSession.can("inventory.manage"); };
+  var canManage = function () { return global.ItsSession.can("devices.manage"); };
   var today = function () {
     var d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -185,7 +185,7 @@
     document.querySelector("[data-count]").textContent = data.total.toLocaleString() + " device" + (data.total === 1 ? "" : "s");
     var body = ui.clear(document.querySelector("[data-body]"));
     if (!data.items.length) {
-      body.appendChild(ui.emptyState("cpu", counts.total ? "No " + LABEL[state.type] + " device matches." : "No " + LABEL[state.type] + " devices yet. Import the " + LABEL[state.type] + " Excel file or add a device.", deviceCols().length + (canManage() ? 1 : 0)));
+      body.appendChild(ui.emptyState("cpu", counts.total ? "No " + LABEL[state.type] + " device matches." : "No " + LABEL[state.type] + " devices yet." + (canManage() ? " Import the " + LABEL[state.type] + " Excel file or add a device." : ""), deviceCols().length + (canManage() ? 1 : 0)));
       return;
     }
     data.items.forEach(function (d) {
@@ -275,7 +275,7 @@
     renderHead(cols);
     var body = ui.clear(document.querySelector("[data-body]"));
     if (!data.items.length) {
-      var empty = state.status === "removed" ? "No removed PWAS." : data.counts.installed + data.counts.removed ? "No PWAS matches." : "No PWAS yet. Import the PWAS Excel file to start.";
+      var empty = state.status === "removed" ? "No removed PWAS." : data.counts.installed + data.counts.removed ? "No PWAS matches." : "No PWAS yet." + (canManage() ? " Import the PWAS Excel file to start." : "");
       body.appendChild(ui.emptyState("gauge", state.q || state.model ? "No PWAS matches." : empty, cols.length));
       return;
     }

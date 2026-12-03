@@ -8,25 +8,27 @@ const { idParam } = require("../models/access.schemas");
 const schemas = require("../models/inventory.schemas");
 const c = require("../controllers/inventory.controller");
 
-/** /api/admin/devices, /api/admin/sims and /api/admin/pwas. Mounted behind requireAuth. */
+/** /api/admin/devices, /api/admin/sims and /api/admin/pwas. Mounted behind requireAuth.
+    Devices (incl. PWAS) use devices.view / devices.manage; SIM Cards use sims.view / sims.manage (migration 021). */
 function createInventoryRouters() {
   const id = validate(idParam, "params");
-  const manage = requirePermission(PERMISSIONS.INVENTORY_MANAGE);
+  const manageSims = requirePermission(PERMISSIONS.SIMS_MANAGE);
+  const manage = requirePermission(PERMISSIONS.DEVICES_MANAGE);
   const excel = express.raw({ type: ["application/octet-stream", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"], limit: "15mb" });
 
   const sims = express.Router();
-  sims.use(requirePermission(PERMISSIONS.INVENTORY_VIEW));
+  sims.use(requirePermission(PERMISSIONS.SIMS_VIEW));
   sims.get("/", validate(schemas.simQuery, "query"), c.listSims);
   sims.get("/export", validate(schemas.simExportQuery, "query"), c.exportSims);
   sims.get("/imports", c.listSimImports);
-  sims.post("/", manage, validate(schemas.simCreate), c.createSim);
-  sims.patch("/:id/status", manage, id, validate(schemas.simStatusUpdate), c.updateSimStatus);
+  sims.post("/", manageSims, validate(schemas.simCreate), c.createSim);
+  sims.patch("/:id/status", manageSims, id, validate(schemas.simStatusUpdate), c.updateSimStatus);
   // Preview checks the file and writes nothing; import writes.
-  sims.post("/import/preview", manage, excel, c.previewSimImport);
-  sims.post("/import", manage, excel, c.applySimImport);
+  sims.post("/import/preview", manageSims, excel, c.previewSimImport);
+  sims.post("/import", manageSims, excel, c.applySimImport);
 
   const pwas = express.Router();
-  pwas.use(requirePermission(PERMISSIONS.INVENTORY_VIEW));
+  pwas.use(requirePermission(PERMISSIONS.DEVICES_VIEW));
   pwas.get("/", validate(schemas.pwasQuery, "query"), c.listPwas);
   pwas.get("/imports", c.listPwasImports);
   pwas.post("/:id/remove", manage, id, validate(schemas.pwasRemove), c.removePwas);
@@ -35,7 +37,7 @@ function createInventoryRouters() {
 
   const devices = express.Router();
   const type = validate(schemas.deviceTypeParam, "params");
-  devices.use(requirePermission(PERMISSIONS.INVENTORY_VIEW));
+  devices.use(requirePermission(PERMISSIONS.DEVICES_VIEW));
   devices.get("/", validate(schemas.deviceQuery, "query"), c.listDevices);
   devices.get("/export", validate(schemas.deviceExportQuery, "query"), c.exportDevices);
   devices.get("/imports", validate(schemas.deviceImportsQuery, "query"), c.listDeviceImports);
@@ -49,7 +51,7 @@ function createInventoryRouters() {
 
   // Installation sheet: links assets to their GPS / Dashcam / SIMs (brings assets into the Assets module).
   const installations = express.Router();
-  installations.use(requirePermission(PERMISSIONS.INVENTORY_MANAGE));
+  installations.use(requirePermission(PERMISSIONS.DEVICES_MANAGE));
   installations.get("/imports", c.listInstallationImports);
   installations.post("/import/preview", express.raw({ type: ["application/octet-stream", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"], limit: "25mb" }), c.previewInstallationImport);
   installations.post("/import", express.raw({ type: ["application/octet-stream", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"], limit: "25mb" }), c.applyInstallationImport);

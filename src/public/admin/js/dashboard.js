@@ -55,15 +55,15 @@
     ui.clear(document.querySelector("[data-installed]")).append(
       // One GPS per asset, so "Installed GPS" is also the number of assets in the Assets module.
       tile("Installed GPS", fmt(i.gps), dept, { href: "/admin/assets.html", permission: "assets.view", id: "gps", icon: "map-pin" }),
-      tile("Installed Dashcams", fmt(i.dashcam), i.gps ? Math.round((i.dashcam / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "dashcam", icon: "camera" }),
+      tile("Installed Dashcams", fmt(i.dashcam), i.gps ? Math.round((i.dashcam / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "devices.view", id: "dashcam", icon: "camera" }),
       tile("Installed AI cameras", fmt(i.aiCameras), "with Dashcams", { id: "ai", icon: "sparkles" }),
       tile("Installed weight sensors", fmt(i.weightSensors), i.gps ? Math.round((i.weightSensors / i.gps) * 100) + "% of GPS assets" : "", { id: "weight", icon: "gauge" }),
-      tile("Installed PWAS", fmt(i.pwas), i.gps ? Math.round((i.pwas / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "inventory.view", id: "pwas", icon: "radio" })
+      tile("Installed PWAS", fmt(i.pwas), i.gps ? Math.round((i.pwas / i.gps) * 100) + "% of GPS assets" : "", { href: "/admin/devices.html", permission: "devices.view", id: "pwas", icon: "radio" })
     );
     var p = d.pending;
     ui.clear(document.querySelector("[data-pending]")).append(
       tile("Operations waiting for approval", fmt(p.approvals + p.returned), p.returned ? p.returned + " returned by Operators" : "technician submissions", { href: "/admin/approvals.html", permission: "operations.approve", tone: p.approvals + p.returned ? "warn" : null, id: "approvals", icon: "clipboard-check" }),
-      tile("FMS updates waiting", fmt(p.fmsWaiting), p.fmsOldest ? "oldest " + ui.relativeTime(p.fmsOldest).toLowerCase() : "the FMS is up to date", { href: "/admin/fms.html", permission: "fms.confirm", tone: p.fmsWaiting ? "warn" : null, id: "fms", icon: "refresh-cw" }),
+      tile("FMS updates waiting", fmt(p.fmsWaiting), p.fmsOldest ? "oldest " + ui.relativeTime(p.fmsOldest).toLowerCase() : "the FMS is up to date", { href: "/admin/fms.html", permission: "fms.view", tone: p.fmsWaiting ? "warn" : null, id: "fms", icon: "refresh-cw" }),
       tile("Duplicate drivers", fmt(p.duplicateDrivers), "drivers on more than one asset", { href: "/admin/drivers.html", permission: "assets.view", tone: p.duplicateDrivers ? "warn" : null, id: "duplicates", icon: "steering-wheel" }),
       d.wasl
         ? tile("New WASL forms to create", fmt(d.wasl.newForms), "GPS installed / replaced on 007- trucks", { href: "/admin/wasl.html?tab=new", permission: "wasl.manage", tone: d.wasl.newForms ? "warn" : null, id: "wasl", icon: "file-check" })
@@ -78,16 +78,16 @@
         mini: [[oc.total, "total", null], [oc.valid, "valid", null], [oc.expiring, "expiring ≤ 30 days", oc.expiring ? "warn" : null], [oc.expired, "expired", oc.expired ? "bad" : null]],
       }) : null,
       u ? tile("SIM consumption · " + u.month, null, "usage till " + ui.formatDate(u.usageTill) + (u.installedOnly ? " · installed SIMs in this department" : ""), {
-        href: "/admin/consumption.html", permission: "inventory.view", id: "usage", icon: "card-sim",
+        href: "/admin/consumption.html", permission: "consumption.view", id: "usage", icon: "card-sim",
         mini: [[u.over100, "≥ 100 %", u.over100 ? "bad" : null], [u.over80, "≥ 80 %", u.over80 ? "warn" : null], [u.installedZero, "installed · 0 %", null]],
-      }) : tile("SIM consumption", "—", "no weekly file imported yet", { href: "/admin/consumption.html", permission: "inventory.view", muted: true, icon: "card-sim" }),
+      }) : tile("SIM consumption", "—", "no weekly file imported yet", { href: "/admin/consumption.html", permission: "consumption.view", muted: true, icon: "card-sim" }),
       tile("Devices requiring configuration", null, a.configuration.installedOnly ? "installed in this department" : "installed and in stock", {
-        href: "/admin/devices.html", permission: "inventory.view", id: "configuration", icon: "settings",
+        href: "/admin/devices.html", permission: "devices.view", id: "configuration", icon: "settings",
         mini: [[a.configuration.gps, "GPS", a.configuration.gps ? "warn" : null], [a.configuration.dashcam, "Dashcam", a.configuration.dashcam ? "warn" : null]],
       }),
       tile("Assets without a driver", fmt(a.withoutDriver), "GPS assets with no driver assigned", { href: "/admin/drivers.html?tab=nodriver" + (state.departmentId ? "&departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "assets.view", tone: a.withoutDriver ? "warn" : null, id: "nodriver", icon: "user" }),
       tile("Offline GPS devices", null, "from the offline report", {
-        href: "/admin/offline.html" + (state.departmentId ? "?departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "inventory.view", id: "offline", icon: "satellite-dish",
+        href: "/admin/offline.html" + (state.departmentId ? "?departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "offline.view", id: "offline", icon: "satellite-dish",
         // Offline, more than 7 days (8 to 14 days, orange), more than 14 days (red).
         mini: [[a.offline.total, "offline", null], [a.offline.d8to14, "> 7 days", "orange"], [a.offline.over14, "> 14 days", "red"]],
       })
@@ -99,7 +99,7 @@
     var maxO = Math.max.apply(null, [1].concat(d.offlineByDept.map(function (x) { return x.total; })));
     d.offlineByDept.forEach(function (x) {
       var row = hbar(x.name, [[x.over14, "bad", "> 14 days"], [x.d8to14, "orange", "8–14 days"], [x.upto7, "soft", "≤ 7 days"]], maxO, fmt(x.total));
-      if (can("inventory.view")) {
+      if (can("offline.view")) {
         var link = el("a", { className: "hbar-link", href: "/admin/offline.html" + (x.id ? "?departmentId=" + encodeURIComponent(x.id) : ""), title: "Open Offline GPS for " + x.name });
         while (row.firstChild) link.appendChild(row.firstChild);
         link.className = "hbar hbar-link";

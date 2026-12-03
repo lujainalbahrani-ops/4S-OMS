@@ -52,10 +52,10 @@ function createTransactionsRouter(config) {
   return r;
 }
 
-/** /api/admin/fms: FMS Updates (fms.confirm; Operators confirm, CR-7). */
+/** /api/admin/fms: FMS Updates. Viewing with fms.view; confirming with fms.confirm; Return to Approval with operations.return. */
 function createFmsRouter() {
   const r = express.Router();
-  r.use(requirePermission(PERMISSIONS.FMS_CONFIRM));
+  r.use(requirePermission(PERMISSIONS.FMS_VIEW));
   r.get("/", async (req, res) => {
     const status = ["waiting", "confirmed", "all"].includes(req.query.status) ? req.query.status : "waiting";
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
@@ -65,7 +65,7 @@ function createFmsRouter() {
     if (!UUID.test(req.params.id)) throw AppError.notFound("FMS task not found");
     ok(res, await fms.get(req.params.id));
   });
-  r.post("/:id/confirm", async (req, res) => {
+  r.post("/:id/confirm", requirePermission(PERMISSIONS.FMS_CONFIRM), async (req, res) => {
     if (!UUID.test(req.params.id)) throw AppError.notFound("FMS task not found");
     ok(res, await fms.confirm(req.principal, req.params.id, { note: req.body && req.body.note }, req.id));
   });

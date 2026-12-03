@@ -340,7 +340,7 @@ async function importParsed(c, principal, { parsed, sha, name, till, replace = f
   const week = (await c.query("SELECT week_no FROM sim_consumption_imports WHERE id = $1", [importId])).rows[0].week_no;
   if (notify && (s.over100 || s.over80)) {
     await notifications.create(c, {
-      type: "consumption.warnings", permission: "inventory.view", link: "/admin/consumption.html", entityType: "consumption_import", entityId: importId,
+      type: "consumption.warnings", permission: "consumption.view", link: "/admin/consumption.html", entityType: "consumption_import", entityId: importId,
       title: `SIM consumption ${s.billingMonth.label}, week ${week}: ${s.over100} SIM${s.over100 === 1 ? "" : "s"} at 100 % or more, ${s.over80} at 80 % or more`,
       body: `Usage till ${new Date(`${till}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.${s.unmatched ? ` ${s.unmatched} ICCID${s.unmatched === 1 ? " is" : "s are"} not in the inventory.` : ""}`,
     });

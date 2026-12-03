@@ -1,4 +1,5 @@
-/* FMS Updates (mockup). Requires fms.confirm (Operators and the System Administrator).
+/* FMS Updates (mockup). Viewing needs fms.view; the Confirm form needs fms.confirm (View Only users
+   see the details without it); Return to Approval needs operations.return.
    Each approved GPS / Dashcam installation, replacement or removal, and each driver or
    department change, waits here until someone confirms it was entered in the FMS. */
 (function (global, document) {
@@ -70,12 +71,13 @@
     }
     var note = el("input", { className: "input", maxlength: "300", placeholder: "e.g. unit re-mapped in FMS, ticket 4471", "data-field": "note" });
     var check = el("input", { type: "checkbox", "data-field": "confirm" });
+    var canConfirm = t.status === "waiting" && global.ItsSession.can("fms.confirm");
     var d = ui.openDialog({
       title: t.typeLabel + " · " + t.assetNo,
       icon: "refresh-cw",
-      submitLabel: t.status === "waiting" ? "Confirm FMS updated" : null,
+      submitLabel: canConfirm ? "Confirm FMS updated" : null,
       cancelLabel: "Close",
-      onSubmit: t.status === "waiting" ? async function () {
+      onSubmit: canConfirm ? async function () {
         if (!check.checked) throw new Error("Tick “I have entered this change in the FMS” first.");
         await global.ItsApi.post("/api/admin/fms/" + id + "/confirm", { note: note.value.trim() });
         ui.toast("FMS update confirmed — kept in the log");
@@ -118,6 +120,7 @@
       var actions = d.dialog.querySelector(".dialog__actions");
       actions.insertBefore(back, actions.firstChild);
     }
+    if (!canConfirm) return;
     var me = global.ItsSession.principal ? global.ItsSession.principal.displayName : "you";
     d.body.appendChild(el("div", { className: "fms-confirm" }, [
       el("div", { className: "fms-confirm__title", text: "Confirm the FMS has been updated" }),

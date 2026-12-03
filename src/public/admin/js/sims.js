@@ -1,4 +1,4 @@
-/* SIM Cards. Requires inventory.view (list, export); adding, updating status and importing require inventory.manage.
+/* SIM Cards. Requires sims.view (list, export); adding, updating status and importing require sims.manage.
    Import flow (mockup CR-6): choose the file -> preview (nothing saved) -> import the valid rows.
    Rejected rows can be downloaded with the reason. */
 (function (global, document) {
@@ -34,10 +34,10 @@
     var body = ui.clear(document.querySelector("[data-body]"));
     if (!data.items.length) {
       var any = c.gps.total + c.dashcam.total;
-      body.appendChild(ui.emptyState("card-sim", any ? "No SIM card matches." : "No SIM cards yet. Import the SIM Excel file or add a SIM to start.", 10));
+      body.appendChild(ui.emptyState("card-sim", any ? "No SIM card matches." : "No SIM cards yet." + (global.ItsSession.can("sims.manage") ? " Import the SIM Excel file or add a SIM to start." : ""), 10));
       return;
     }
-    var canManage = global.ItsSession.can("inventory.manage");
+    var canManage = global.ItsSession.can("sims.manage");
     data.items.forEach(function (s) {
       var st = STATUS[s.status] || [s.status, "neutral"];
       var action = null;
@@ -286,7 +286,7 @@
 
   async function loadNote() {
     var box = ui.clear(document.querySelector("[data-note]"));
-    if (!global.ItsSession.can("inventory.manage")) return;
+    if (!global.ItsSession.can("sims.manage")) return;
     var imports = await global.ItsApi.get("/api/admin/sims/imports");
     if (!imports.length) return;
     var last = imports[0];
@@ -348,7 +348,7 @@
   }
 
   global.addEventListener("its:ready", function () {
-    if (global.ItsSession.can("inventory.manage")) {
+    if (global.ItsSession.can("sims.manage")) {
       document.querySelector("[data-template]").hidden = false;
       var importBtn = document.querySelector("[data-import]");
       importBtn.hidden = false;

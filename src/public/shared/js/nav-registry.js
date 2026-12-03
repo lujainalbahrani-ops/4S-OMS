@@ -19,7 +19,7 @@
       heading: "Operations",
       items: [
         { id: "approvals", label: "Approvals", icon: "clipboard-check", href: "/admin/approvals.html", permission: "operations.approve", available: true, desc: "Review technician submissions and apply them." },
-        { id: "fms", label: "FMS Updates", icon: "refresh-cw", href: "/admin/fms.html", permission: "fms.confirm", available: true, desc: "Changes to enter in the FMS, confirmed with your name." },
+        { id: "fms", label: "FMS Updates", icon: "refresh-cw", href: "/admin/fms.html", permission: "fms.view", available: true, desc: "Changes to enter in the FMS, confirmed with your name." },
         { id: "drivers", label: "Duplicate Drivers", icon: "users", href: "/admin/drivers.html", permission: "assets.view", available: true, desc: "Drivers on more than one asset, and GPS assets with no driver." },
         { id: "operations", label: "Operations", icon: "history", href: "/admin/operations.html", permission: "operations.view", available: true, desc: "Every operation, with technician reports." },
       ],
@@ -28,16 +28,16 @@
       heading: "Fleet & Inventory",
       items: [
         { id: "assets", label: "Assets", icon: "truck", href: "/admin/assets.html", permission: "assets.view", available: true, desc: "BQ FLEET assets, departments, drivers and document expiry." },
-        { id: "devices", label: "Devices", icon: "cpu", href: "/admin/devices.html", permission: "inventory.view", available: true, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
-        { id: "sims", label: "SIM Cards", icon: "card-sim", href: "/admin/sims.html", permission: "inventory.view", available: true, desc: "GPS and Dashcam SIM inventory and status." },
-        { id: "offline", label: "Offline GPS", icon: "satellite-dish", href: "/admin/offline.html", permission: "inventory.view", available: true, desc: "Offline GPS devices and how they were fixed." },
+        { id: "devices", label: "Devices", icon: "cpu", href: "/admin/devices.html", permission: "devices.view", available: true, desc: "GPS, Dashcam, AI camera and PWAS inventory." },
+        { id: "sims", label: "SIM Cards", icon: "card-sim", href: "/admin/sims.html", permission: "sims.view", available: true, desc: "GPS and Dashcam SIM inventory and status." },
+        { id: "offline", label: "Offline GPS", icon: "satellite-dish", href: "/admin/offline.html", permission: "offline.view", available: true, desc: "Offline GPS devices and how they were fixed." },
       ],
     },
     {
       heading: "SIM Management",
       items: [
-        { id: "consumption", label: "SIM Consumption", icon: "gauge", href: "/admin/consumption.html", permission: "inventory.view", available: true, desc: "Weekly usage imports, analysis and warnings." },
-        { id: "cancellation", label: "Cancellation Batches", icon: "ban", href: "/admin/cancellation.html", permission: "inventory.view", available: true, desc: "Public SIMs sent to IOT for cancellation." },
+        { id: "consumption", label: "SIM Consumption", icon: "gauge", href: "/admin/consumption.html", permission: "consumption.view", available: true, desc: "Weekly usage imports, analysis and warnings." },
+        { id: "cancellation", label: "Cancellation Batches", icon: "ban", href: "/admin/cancellation.html", permission: "cancellation.view", available: true, desc: "Public SIMs sent to IOT for cancellation." },
       ],
     },
     {
@@ -49,7 +49,7 @@
     {
       heading: "Tools",
       items: [
-        { id: "lookup", label: "AI Lookup", icon: "search", href: "/admin/lookup.html", permission: "lookup.run", available: true, desc: "Compare a Department or Driver file with the system and confirm the differences." },
+        { id: "lookup", label: "AI Lookup", icon: "search", href: "/admin/lookup.html", permission: "lookup.view", available: true, desc: "Compare a Department or Driver file with the system and confirm the differences." },
       ],
     },
     {

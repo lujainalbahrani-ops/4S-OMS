@@ -1,4 +1,4 @@
-/* SIM Consumption (CR-8; mockup "SIM Consumption"). Viewing needs inventory.view; importing the
+/* SIM Consumption (CR-8; mockup "SIM Consumption"). Viewing needs consumption.view; importing the
    weekly file needs consumption.import (System Administrator by default). */
 (function (global, document) {
   "use strict";

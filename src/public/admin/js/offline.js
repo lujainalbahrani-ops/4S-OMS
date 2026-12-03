@@ -1,5 +1,5 @@
-/* Offline GPS devices (CR-14). Viewing and export need inventory.view; importing the report and
-   updating a status need inventory.manage (System Administrator until the user types are set). */
+/* Offline GPS devices (CR-14). Viewing and export need offline.view; importing the report and
+   updating a status need offline.manage. */
 (function (global, document) {
   "use strict";
 
@@ -202,7 +202,7 @@
   }
 
   global.addEventListener("its:ready", async function () {
-    canManage = global.ItsSession.can("inventory.manage");
+    canManage = global.ItsSession.can("offline.manage");
     if (canManage) {
       document.querySelector("[data-template]").hidden = false;
       var imp = document.querySelector("[data-import]");

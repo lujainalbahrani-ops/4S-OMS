@@ -19,7 +19,7 @@
   function renderRun(run, message) {
     var box = ui.clear(document.querySelector("[data-run-body]"));
     if (!run) {
-      box.appendChild(el("p", { className: "muted", text: "No " + KIND[state.kind].file.toLowerCase() + " imported yet. Import one to compare it with the system." }));
+      box.appendChild(el("p", { className: "muted", text: "No " + KIND[state.kind].file.toLowerCase() + " imported yet." + (global.ItsSession.can("lookup.run") ? " Import one to compare it with the system." : "") }));
       return;
     }
     var k = run.counts;
@@ -30,14 +30,16 @@
     if (state.kind === "driver") tiles.push(tile(k.skippedEmpty, "Empty badge (skipped)"));
     box.appendChild(el("div", { className: "lookup-tiles" }, tiles));
 
-    var confirmAll = el("button", { type: "button", className: "btn btn--primary btn--small", "data-confirm-all": "", text: "Confirm all (" + open.length + ")", disabled: !open.length });
-    confirmAll.addEventListener("click", function () { openConfirmAll(run, open.length); });
+    // Importing and confirming need lookup.run; lookup.view (View Only) shows the run without these buttons.
+    var canRun = global.ItsSession.can("lookup.run");
+    var confirmAll = canRun ? el("button", { type: "button", className: "btn btn--primary btn--small", "data-confirm-all": "", text: "Confirm all (" + open.length + ")", disabled: !open.length }) : null;
+    if (confirmAll) confirmAll.addEventListener("click", function () { openConfirmAll(run, open.length); });
     box.appendChild(el("div", { className: "lookup-head" }, [el("div", { className: "dialog__section", text: "Differences" }), confirmAll]));
     var rows = run.differences.map(function (x) {
       var action = x.status === "open"
-        ? el("button", { type: "button", className: "btn btn--secondary btn--small", "data-confirm": x.assetNo, text: "Confirm" })
+        ? (canRun ? el("button", { type: "button", className: "btn btn--secondary btn--small", "data-confirm": x.assetNo, text: "Confirm" }) : ui.badge("To confirm", "warning"))
         : el("span", {}, [ui.badge("Confirmed", "success"), el("span", { className: "cell-sub", text: (x.appliedBy || "—") + " · " + ui.formatDateTime(x.appliedAt) }), x.note ? el("span", { className: "cell-sub", text: x.note }) : null]);
-      if (x.status === "open") action.addEventListener("click", function () { confirmOne(x, action); });
+      if (x.status === "open" && canRun) action.addEventListener("click", function () { confirmOne(x, action); });
       return el("tr", { "data-diff": x.assetNo }, [
         el("td", {}, [el("a", { className: "link mono", href: "/admin/asset.html?id=" + encodeURIComponent(x.assetId), text: x.assetNo })]),
         el("td", { className: "muted", text: x.systemValue || "None" }),
@@ -157,7 +159,9 @@
 
   global.addEventListener("its:ready", function () {
     document.querySelectorAll("[data-kind]").forEach(function (t) { t.addEventListener("click", function () { selectKind(t.getAttribute("data-kind")); }); });
-    document.querySelector("[data-import]").addEventListener("click", importFile);
+    var importButton = document.querySelector("[data-import]");
+    if (global.ItsSession.can("lookup.run")) importButton.addEventListener("click", importFile);
+    else importButton.hidden = true;
     document.querySelector("[data-run]").addEventListener("change", function (e) { state.runId = e.target.value; loadRun(state.runId).catch(function (err) { ui.toast(ui.errorText(err), "danger"); }); });
     selectKind("department");
   });
