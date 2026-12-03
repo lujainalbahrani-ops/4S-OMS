@@ -21,7 +21,7 @@ module.exports = {
     ok(res, await usersService.update(req.principal, req.validated.params.id, req.body, req.id));
   },
   async resetPassword(req, res) {
-    ok(res, await usersService.resetPassword(req.principal, req.validated.params.id, req.id));
+    ok(res, await usersService.resetPassword(req.principal, req.validated.params.id, req.body, req.id));
   },
 
   // ---- roles

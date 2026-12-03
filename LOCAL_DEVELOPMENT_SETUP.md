@@ -107,7 +107,7 @@ There are no default accounts. Create yours in a terminal; you type the password
 npm run admin:create -- --email you@company.com --name "Your Name"
 ```
 
-Add every other user afterwards from **Users & Roles** in the application; each new user gets a one-time temporary password and must change it at the first sign-in.
+Add every other user afterwards from **Users & Roles** in the application; you choose each user's password when adding them (at least 12 characters) and share it with them privately. **Reset password** on the same screen sets a new password you choose. Users can still change their own password from the user menu.
 
 ## 7. Start the application
 

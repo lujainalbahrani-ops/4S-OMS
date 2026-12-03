@@ -14,7 +14,7 @@ function createAccessRouters() {
   users.get("/", c.listUsers);
   users.post("/", validate(schemas.createUser), c.createUser);
   users.patch("/:id", validate(schemas.idParam, "params"), validate(schemas.updateUser), c.updateUser);
-  users.post("/:id/reset-password", validate(schemas.idParam, "params"), c.resetPassword);
+  users.post("/:id/reset-password", validate(schemas.idParam, "params"), validate(schemas.resetPassword), c.resetPassword);
 
   const roles = express.Router();
   roles.use(requirePermission(PERMISSIONS.USERS_MANAGE));

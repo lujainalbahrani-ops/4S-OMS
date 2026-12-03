@@ -23,12 +23,18 @@ const changePassword = Joi.object({
 
 const idParam = Joi.object({ id: uuid.required() });
 
+// The administrator chooses the password; the service checks it against the password policy.
+const adminPassword = Joi.string().max(1024).required();
+
 const createUser = Joi.object({
   email: email.required(),
   displayName: name.required(),
+  password: adminPassword,
   roleIds: Joi.array().items(uuid).min(1).max(10).required(),
   extraPermissions: Joi.array().items(permissionCode).max(50).default([]),
 });
+
+const resetPassword = Joi.object({ password: adminPassword });
 
 const updateUser = Joi.object({
   displayName: name,
@@ -65,4 +71,4 @@ const auditQuery = Joi.object({
   pageSize: Joi.number().integer().min(1).max(200).default(50),
 });
 
-module.exports = { login, changePassword, idParam, createUser, updateUser, createRole, updateRole, technicianCreate, technicianUpdate, technicianQuery, auditQuery };
+module.exports = { login, changePassword, idParam, createUser, resetPassword, updateUser, createRole, updateRole, technicianCreate, technicianUpdate, technicianQuery, auditQuery };

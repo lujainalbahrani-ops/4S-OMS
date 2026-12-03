@@ -17,6 +17,7 @@ const usersService = require("../../src/services/users.service");
  */
 const PW = "Test-pass-" + Math.random().toString(36).slice(2, 12) + "!";
 const OTHER_PW = "Other-pass-" + Math.random().toString(36).slice(2, 12) + "!";
+const RESET_PW = "Reset-pass-" + Math.random().toString(36).slice(2, 12) + "!";
 
 describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }, () => {
   let env;
@@ -150,32 +151,32 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
     });
   });
 
-  describe("users, temporary passwords and immediate effect", () => {
+  describe("users, administrator-set passwords and immediate effect", () => {
     let admin;
     before(async () => {
       admin = (await signIn("admin@test.local")).agent;
     });
 
-    test("a new user gets a one-time temporary password and must change it before using the app", async () => {
+    test("the administrator sets a new user's password; the account works at once with no forced change", async () => {
       const roles = (await admin.get("/api/admin/roles").expect(200)).body.data;
       const operator = roles.find((r) => r.code === "operator");
-      const created = await admin.post("/api/admin/users").send({ email: "Sara@Test.local", displayName: "Sara M.", roleIds: [operator.id] }).expect(201);
-      const temp = created.body.data.temporaryPassword;
-      assert.match(temp, /^[A-Za-z2-9]{16}$/);
+      const base = { email: "Sara@Test.local", displayName: "Sara M.", roleIds: [operator.id] };
+      // A password is required and must meet the password policy.
+      await admin.post("/api/admin/users").send(base).expect(400);
+      const short = await admin.post("/api/admin/users").send({ ...base, password: "short" }).expect(400);
+      assert.equal(short.body.errors[0].field, "password");
+
+      const created = await admin.post("/api/admin/users").send({ ...base, password: OTHER_PW }).expect(201);
       assert.equal(created.body.data.user.email, "sara@test.local");
-      assert.equal(created.body.data.user.mustChangePassword, true);
+      assert.equal(created.body.data.user.mustChangePassword, false);
+      assert.equal(created.body.data.temporaryPassword, undefined);
+      assert.ok(!JSON.stringify(created.body).includes(OTHER_PW), "the password is never sent back");
 
-      const { agent, res } = await signIn("sara@test.local", temp);
-      assert.equal(res.body.data.mustChangePassword, true);
-      const blocked = await agent.get("/api/admin/technicians").expect(403);
-      assert.equal(blocked.body.code, "PASSWORD_CHANGE_REQUIRED");
+      const { agent, res } = await signIn("sara@test.local", OTHER_PW);
+      assert.equal(res.body.data.mustChangePassword, false);
+      await agent.get("/api/auth/me").expect(200);
 
-      await agent.post("/api/auth/password").send({ currentPassword: "wrong", newPassword: OTHER_PW }).expect(400);
-      await agent.post("/api/auth/password").send({ currentPassword: temp, newPassword: "short" }).expect(400);
-      const changed = await agent.post("/api/auth/password").send({ currentPassword: temp, newPassword: OTHER_PW }).expect(200);
-      assert.equal(changed.body.data.mustChangePassword, false);
-
-      // Now an ordinary Operator: no Technician List, no Users & Roles.
+      // An ordinary Operator: no Technician List, no Users & Roles.
       const forbidden = await agent.get("/api/admin/technicians").expect(403);
       assert.equal(forbidden.body.code, "FORBIDDEN");
       await agent.get("/api/admin/users").expect(403);
@@ -191,16 +192,24 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       await admin.patch(`/api/admin/users/${sara.id}`).send({ isActive: true }).expect(200);
     });
 
-    test("a password reset signs the user out everywhere and forces a new password", async () => {
+    test("a password reset sets the administrator's password, signs the user out everywhere and unlocks them", async () => {
       const { agent } = await signIn("sara@test.local", OTHER_PW);
       const sara = (await admin.get("/api/admin/users").expect(200)).body.data.find((u) => u.email === "sara@test.local");
-      const reset = await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({}).expect(200);
-      assert.equal(reset.body.data.user.mustChangePassword, true);
+      await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({}).expect(400);
+      await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({ password: "short" }).expect(400);
+      await agent.get("/api/auth/me").expect(200); // a refused reset changes nothing
+
+      await env.pool.query("UPDATE users SET locked_until = now() + interval '1 hour', failed_login_count = 9 WHERE id = $1", [sara.id]);
+      const reset = await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({ password: RESET_PW }).expect(200);
+      assert.equal(reset.body.data.user.mustChangePassword, false);
+      assert.equal(reset.body.data.user.lockedUntil, null);
+      assert.ok(!JSON.stringify(reset.body).includes(RESET_PW), "the password is never sent back");
       await agent.get("/api/auth/me").expect(401);
       await request(app).post("/api/auth/login").send({ email: "sara@test.local", password: OTHER_PW }).expect(401);
-      const fresh = await signIn("sara@test.local", reset.body.data.temporaryPassword);
+      const fresh = await signIn("sara@test.local", RESET_PW);
       assert.equal(fresh.res.status, 200);
-      assert.equal(fresh.res.body.data.mustChangePassword, true);
+      assert.equal(fresh.res.body.data.mustChangePassword, false);
+      await fresh.agent.get("/api/auth/me").expect(200);
     });
 
     test("safeguards: own account, last System Administrator, admin-only rights, duplicate email", async () => {
@@ -218,9 +227,9 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
         (err) => err.status === 409 && /last active System Administrator/.test(err.message)
       );
 
-      const adminOnly = await admin.post("/api/admin/users").send({ email: "x@test.local", displayName: "X", roleIds: [operator.id], extraPermissions: ["integrations.manage"] }).expect(400);
+      const adminOnly = await admin.post("/api/admin/users").send({ email: "x@test.local", displayName: "X", password: OTHER_PW, roleIds: [operator.id], extraPermissions: ["integrations.manage"] }).expect(400);
       assert.match(adminOnly.body.errors[0].message, /Only the System Administrator/);
-      await admin.post("/api/admin/users").send({ email: "sara@test.local", displayName: "Dup", roleIds: [operator.id] }).expect(409);
+      await admin.post("/api/admin/users").send({ email: "sara@test.local", displayName: "Dup", password: OTHER_PW, roleIds: [operator.id] }).expect(409);
     });
   });
 
@@ -232,9 +241,8 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
 
     test("a new role's permissions apply to its users on their next request", async () => {
       const role = await admin.post("/api/admin/roles").send({ code: "inventory_officer", name: "Inventory Officer", permissions: ["devices.view", "devices.manage"] }).expect(201);
-      const userRes = await admin.post("/api/admin/users").send({ email: "inv@test.local", displayName: "Inv", roleIds: [role.body.data.id] }).expect(201);
-      const { agent } = await signIn("inv@test.local", userRes.body.data.temporaryPassword);
-      await agent.post("/api/auth/password").send({ currentPassword: userRes.body.data.temporaryPassword, newPassword: OTHER_PW }).expect(200);
+      await admin.post("/api/admin/users").send({ email: "inv@test.local", displayName: "Inv", password: OTHER_PW, roleIds: [role.body.data.id] }).expect(201);
+      const { agent } = await signIn("inv@test.local", OTHER_PW);
       let me = await agent.get("/api/auth/me").expect(200);
       assert.deepEqual(me.body.data.permissions, ["devices.manage", "devices.view"]);
 
@@ -294,11 +302,14 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       assert.ok(res.body.data.items.every((i) => i.entityType === "technician"));
     });
 
-    test("no temporary password or hash ever reaches the audit log", async () => {
-      const { rows } = await env.pool.query("SELECT before_json::text AS b, after_json::text AS a, reason FROM audit_logs");
+    test("no administrator-set password or hash ever reaches the audit log", async () => {
+      const { rows } = await env.pool.query("SELECT action, before_json::text AS b, after_json::text AS a, reason FROM audit_logs");
+      assert.ok(rows.some((r) => r.action === "user.created"));
+      assert.ok(rows.some((r) => r.action === "user.password_reset"));
       const dump = JSON.stringify(rows);
       assert.ok(!/\$2[aby]\$/.test(dump));
       assert.ok(!dump.includes(OTHER_PW));
+      assert.ok(!dump.includes(RESET_PW));
     });
   });
 });

@@ -43,18 +43,38 @@ test("signed-out visitors are sent to the sign-in page, without script or CSP er
 test("Home is for System Administrators only: an Operator starts on the Dashboard", async ({ page, browser }) => {
   await signIn(page); // the administrator lands on Home, with System status
   await expect(page.locator("[data-system-status]")).toBeVisible();
-  const roles = (await (await page.request.get("/api/admin/roles")).json()).data;
-  const operator = (Array.isArray(roles) ? roles : roles.items).find((r) => r.code === "operator");
+  // The administrator adds the Operator in Users & Roles and chooses the password.
   const email = `e2e-operator-${Date.now()}@test.local`;
-  const created = await page.request.post("/api/admin/users", { data: { email, displayName: "E2E Operator", roleIds: [operator.id] } });
-  const temporary = (await created.json()).data.temporaryPassword;
-  const password = "E2e-operator-pass-" + Date.now() + "!";
+  let password = "E2e-operator-pass-" + Date.now() + "!";
+  await page.goto("/admin/users.html");
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", "");
+  await page.locator("[data-add]").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByLabel("Name").fill("E2E Operator");
+  await dialog.getByLabel(/^Password/).fill(password);
+  await dialog.getByLabel("Repeat password").fill(password + "x");
+  await dialog.getByRole("checkbox", { name: /^Operator/ }).check();
+  await dialog.getByRole("button", { name: "Create user" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("do not match");
+  await dialog.getByLabel("Repeat password").fill(password);
+  await dialog.getByRole("button", { name: "Create user" }).click();
+  await expect(page.locator(`[data-user-row="${email}"]`)).toBeVisible();
+  await expect(page.locator(`[data-user-row="${email}"]`)).not.toContainText("Must change password");
+  // Reset password: the administrator types the new one too.
+  const first = password;
+  password = "E2e-reset-pass-" + Date.now() + "!";
+  await page.locator(`[data-user-row="${email}"]`).getByRole("button", { name: "Reset password" }).click();
+  const reset = page.getByRole("dialog");
+  await reset.getByLabel(/^New password/).fill(password);
+  await reset.getByLabel("Repeat password").fill(password);
+  await reset.getByRole("button", { name: "Set password" }).click();
+  await expect(reset).toBeHidden();
+
   const ctx = await browser.newContext();
-  await ctx.request.post("/api/auth/login", { data: { email, password: temporary } });
-  await ctx.request.post("/api/auth/password", { data: { currentPassword: temporary, newPassword: password } });
-  await ctx.request.post("/api/auth/logout");
+  expect((await ctx.request.post("/api/auth/login", { data: { email, password: first } })).status()).toBe(401); // the old password no longer works
   const op = await ctx.newPage();
-  // Sign-in goes straight to the Dashboard.
+  // Sign-in with the administrator's password goes straight to the Dashboard, with no change step.
   await op.goto("/admin/login.html");
   await op.getByLabel("Email").fill(email);
   await op.getByLabel("Password", { exact: true }).fill(password);

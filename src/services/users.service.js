@@ -1,6 +1,5 @@
 "use strict";
 
-const crypto = require("node:crypto");
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const { hashPassword } = require("../auth/password");
@@ -14,18 +13,10 @@ const audit = require("./audit.service");
  *  - nobody can deactivate themselves or remove their own System Administrator role;
  *  - the last active System Administrator can never be deactivated or demoted;
  *  - System-Administrator-only permissions cannot be granted to a user;
- *  - new users and password resets get a one-time temporary password that must
- *    be changed at the next sign-in; it is returned once and never stored in clear.
+ *  - the administrator sets the password when adding a user and when resetting one
+ *    (password policy checked here); the account is ready at once, with no forced change.
+ *    The password is only stored as a hash and is never returned, logged or audited.
  */
-
-// No look-alike characters (0/O, 1/l/I), so a temporary password can be read out or typed safely.
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-function generateTemporaryPassword(length = 16) {
-  const bytes = crypto.randomBytes(length);
-  let out = "";
-  for (let i = 0; i < length; i++) out += ALPHABET[bytes[i] % ALPHABET.length];
-  return out;
-}
 
 const USER_SELECT = `
   SELECT u.id, u.email, u.display_name, u.is_active, u.must_change_password, u.last_login_at, u.locked_until,
@@ -101,16 +92,15 @@ function uniqueViolation(err) {
   return err && err.code === "23505";
 }
 
-async function create(principal, { email, displayName, roleIds, extraPermissions = [] }, requestId) {
-  const temporaryPassword = generateTemporaryPassword();
-  const hash = await hashPassword(temporaryPassword);
+async function create(principal, { email, displayName, password, roleIds, extraPermissions = [] }, requestId) {
+  const hash = await hashPassword(password); // checks the password policy first
   try {
     return await db.withTransaction(async (c) => {
       await checkRoles(c, roleIds);
       await checkExtraPermissions(c, extraPermissions);
       const { rows } = await c.query(
         `INSERT INTO users (email, display_name, password_hash, must_change_password, created_by_user_id)
-         VALUES ($1, $2, $3, true, $4) RETURNING id`,
+         VALUES ($1, $2, $3, false, $4) RETURNING id`,
         [email.trim().toLowerCase(), displayName.trim(), hash, principal.userId]
       );
       const id = rows[0].id;
@@ -122,7 +112,7 @@ async function create(principal, { email, displayName, roleIds, extraPermissions
       }
       const user = await getById(id, c);
       await audit.record(c, { actor: audit.actorOf(principal), action: "user.created", entityType: "user", entityId: id, entityLabel: user.email, after: auditView(user), requestId });
-      return { user, temporaryPassword };
+      return { user };
     });
   } catch (err) {
     if (uniqueViolation(err)) throw AppError.conflict("A user with this email already exists");
@@ -175,21 +165,21 @@ async function update(principal, id, patch, requestId) {
   });
 }
 
-async function resetPassword(principal, id, requestId) {
-  const temporaryPassword = generateTemporaryPassword();
-  const hash = await hashPassword(temporaryPassword);
+/** Set a new password chosen by the administrator; signs the user out everywhere and unlocks the account. */
+async function resetPassword(principal, id, { password }, requestId) {
+  const hash = await hashPassword(password); // checks the password policy first
   return db.withTransaction(async (c) => {
     const user = await getById(id, c);
     if (!user) throw AppError.notFound("User not found");
     await c.query(
-      `UPDATE users SET password_hash = $2, must_change_password = true, failed_login_count = 0, locked_until = NULL,
+      `UPDATE users SET password_hash = $2, must_change_password = false, failed_login_count = 0, locked_until = NULL,
               password_changed_at = now(), updated_at = now() WHERE id = $1`,
       [id, hash]
     );
     await revokeSessions(c, id);
     await audit.record(c, { actor: audit.actorOf(principal), action: "user.password_reset", entityType: "user", entityId: id, entityLabel: user.email, requestId });
-    return { user: await getById(id, c), temporaryPassword };
+    return { user: await getById(id, c) };
   });
 }
 
-module.exports = { list, getById, create, update, resetPassword, generateTemporaryPassword };
+module.exports = { list, getById, create, update, resetPassword };

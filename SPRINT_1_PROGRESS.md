@@ -30,7 +30,7 @@ No user account is seeded.
   - session id regenerated at sign-in; the session stores only the user id;
   - per-IP sign-in rate limit (20 per 15 minutes).
 - **Rights checked on every request** from the database: deactivating a user, changing a role or removing a permission takes effect immediately. Deactivating a user or resetting their password signs them out everywhere.
-- **Temporary passwords:** new users and password resets get a one-time temporary password, shown once to the administrator, and must choose their own at the next sign-in. Until then every other admin API answers `PASSWORD_CHANGE_REQUIRED`.
+- **Passwords set by the administrator** (changed 3 Dec 2026; previously a one-time temporary password): the System Administrator types the password when adding a user and when resetting one. The account works at once, with no forced change; the password is checked against the policy, stored only as a hash, and never returned, logged or audited. Accounts still flagged from the old flow must change their password at the next sign-in (`PASSWORD_CHANGE_REQUIRED`) until they do so or are reset.
 - **Safeguards:** nobody can deactivate themselves or remove their own System Administrator role. The last active System Administrator cannot be deactivated or demoted. `integrations.manage` and `operations.edit` can never be given to anyone but the System Administrator. The System Administrator role cannot be edited. Built-in roles and roles in use cannot be deleted.
 - **Screens:**
   - sign-in and change-password page;

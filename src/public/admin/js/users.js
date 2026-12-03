@@ -14,14 +14,25 @@
     return el("span", { className: "badge-row" }, out);
   }
 
-  function showTemporaryPassword(title, email, password) {
-    var code = el("code", { className: "temp-password", text: password });
-    var copy = ui.iconButton("copy", "Copy", "btn btn--secondary", function () {
-      if (global.navigator.clipboard) global.navigator.clipboard.writeText(password).then(function () { ui.toast("Copied to the clipboard"); });
-    });
-    var d = ui.openDialog({ title: title, icon: "key-round", cancelLabel: "Done" });
-    d.body.appendChild(el("p", { text: "Give this temporary password to " + email + " privately. It is shown only once; they must change it when they first sign in." }));
-    d.body.appendChild(el("div", { className: "temp-password-row" }, [code, copy]));
+  /** Password + Repeat password chosen by the administrator (policy checked again by the server). */
+  function passwordFields(label) {
+    var MIN = 12;
+    var pw = el("input", { className: "input", type: "password", maxlength: "128", autocomplete: "new-password", required: true });
+    var repeat = el("input", { className: "input", type: "password", maxlength: "128", autocomplete: "new-password", required: true });
+    var show = el("input", { type: "checkbox" });
+    show.addEventListener("change", function () { pw.type = repeat.type = show.checked ? "text" : "password"; });
+    return {
+      nodes: [
+        ui.field(label, pw, "At least " + MIN + " characters. Share it with the user privately."),
+        ui.field("Repeat password", repeat),
+        el("label", { className: "toggle" }, [show, el("span", { text: "Show password" })]),
+      ],
+      value: function () {
+        if (pw.value.length < MIN) throw { message: "The password must be at least " + MIN + " characters." };
+        if (pw.value !== repeat.value) throw { message: "The two passwords do not match." };
+        return pw.value;
+      },
+    };
   }
 
   function roleOptions(selectedIds) {
@@ -48,6 +59,7 @@
     var active = el("input", { type: "checkbox", checked: user ? user.isActive : true });
     var roles = roleOptions(user ? user.roles.map(function (r) { return r.id; }) : []);
     var extras = permissionOptions(user ? user.extraPermissions : [], false);
+    var password = isNew ? passwordFields("Password") : null;
 
     var d = ui.openDialog({
       title: isNew ? "Add user" : "Edit " + user.displayName,
@@ -58,9 +70,10 @@
         if (!body.roleIds.length) throw { message: "Choose at least one role." };
         if (isNew) {
           body.email = email.value;
+          body.password = password.value();
           var created = await global.ItsApi.post("/api/admin/users", body);
           await load();
-          showTemporaryPassword("User created", created.user.email, created.temporaryPassword);
+          ui.toast("User created: " + created.user.email + " can sign in now");
         } else {
           body.isActive = active.checked;
           await global.ItsApi.patch("/api/admin/users/" + user.id, body);
@@ -71,6 +84,7 @@
     });
     d.body.appendChild(ui.field("Email", email, isNew ? "Used to sign in. Cannot be changed later." : null));
     d.body.appendChild(ui.field("Name", name));
+    if (isNew) password.nodes.forEach(function (n) { d.body.appendChild(n); });
     if (!isNew) d.body.appendChild(el("label", { className: "toggle" }, [active, el("span", { text: "Active — can sign in" })]));
     d.body.appendChild(el("h3", { className: "dialog__section", text: "Roles" }));
     d.body.appendChild(roles);
@@ -78,21 +92,22 @@
       el("summary", { text: "Extra permissions for this user only (optional)" }),
       extras,
     ]));
-    if (isNew) d.body.appendChild(el("p", { className: "field__hint", text: "A temporary password is created and shown once after saving." }));
   }
 
   async function resetPassword(user) {
+    var password = passwordFields("New password");
     var d = ui.openDialog({
       title: "Reset password",
       icon: "key-round",
-      submitLabel: "Reset password",
+      submitLabel: "Set password",
       onSubmit: async function () {
-        var res = await global.ItsApi.post("/api/admin/users/" + user.id + "/reset-password", {});
+        var res = await global.ItsApi.post("/api/admin/users/" + user.id + "/reset-password", { password: password.value() });
         await load();
-        showTemporaryPassword("Password reset", res.user.email, res.temporaryPassword);
+        ui.toast("New password set for " + res.user.email);
       },
     });
-    d.body.appendChild(el("p", { text: "Create a new temporary password for " + user.displayName + "? They are signed out everywhere and must choose a new password at the next sign-in. A locked account is unlocked." }));
+    d.body.appendChild(el("p", { text: "Set a new password for " + user.displayName + ". They are signed out everywhere; a locked account is unlocked." }));
+    password.nodes.forEach(function (n) { d.body.appendChild(n); });
   }
 
   function openRoleDialog(role) {
@@ -142,10 +157,10 @@
   function renderStats() {
     var box = ui.clear(document.querySelector("[data-stats]"));
     var active = state.users.filter(function (u) { return u.isActive; }).length;
-    var pending = state.users.filter(function (u) { return u.mustChangePassword; }).length;
+    var locked = state.users.filter(function (u) { return u.lockedUntil; }).length;
     box.appendChild(ui.stat("users", state.users.length, "Users"));
     box.appendChild(ui.stat("circle-check", active, "Active", "green"));
-    box.appendChild(ui.stat("key-round", pending, "Waiting to set a password", "amber"));
+    box.appendChild(ui.stat("lock", locked, "Locked (too many failed sign-ins)", "amber"));
     box.appendChild(ui.stat("shield", state.roles.length, "Roles (user types)", "slate"));
   }
 
