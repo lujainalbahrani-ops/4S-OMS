@@ -88,7 +88,8 @@
       tile("Assets without a driver", fmt(a.withoutDriver), "GPS assets with no driver assigned", { href: "/admin/drivers.html?tab=nodriver" + (state.departmentId ? "&departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "assets.view", tone: a.withoutDriver ? "warn" : null, id: "nodriver", icon: "user" }),
       tile("Offline GPS devices", null, "from the offline report", {
         href: "/admin/offline.html" + (state.departmentId ? "?departmentId=" + encodeURIComponent(state.departmentId) : ""), permission: "inventory.view", id: "offline", icon: "satellite-dish",
-        mini: [[a.offline.total, "offline", a.offline.total ? "warn" : null], [a.offline.over14, "> 14 days", a.offline.over14 ? "bad" : null], [a.offline.d8to14, "8–14 days", null]],
+        // Offline, more than 7 days (8 to 14 days, orange), more than 14 days (red).
+        mini: [[a.offline.total, "offline", null], [a.offline.d8to14, "> 7 days", "orange"], [a.offline.over14, "> 14 days", "red"]],
       })
     );
 

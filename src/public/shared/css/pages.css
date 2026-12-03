@@ -656,6 +656,10 @@ a.dash-tile:hover { transform: translateY(-2px); box-shadow: var(--glass-shadow-
 .dash-mini b { font-size: 1.25rem; color: var(--color-text); font-variant-numeric: tabular-nums; }
 .dash-mini .is-warn b { color: var(--color-warning); }
 .dash-mini .is-bad b { color: var(--color-danger); }
+/* Offline GPS card: more than 7 days in orange, more than 14 days in red (number and label). */
+.dash-mini .is-orange, .dash-mini .is-orange b { color: #ea580c; }
+.dash-mini .is-red, .dash-mini .is-red b { color: var(--color-danger); }
+html[data-theme="dark"] .dash-mini .is-orange, html[data-theme="dark"] .dash-mini .is-orange b { color: #fb923c; }
 .dash-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
 @media (max-width: 1200px) { .dash-three { grid-template-columns: minmax(0, 1fr); } }
 .hbar { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) 64px; gap: var(--space-2); align-items: center; margin: 7px 0; font-size: var(--text-sm); }
