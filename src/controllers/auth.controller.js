@@ -5,7 +5,9 @@ const authService = require("../services/auth.service");
 /**
  * Sign-in, sign-out, "who am I" and own-password change for Operators and
  * System Administrators. The session holds only the user id; the session id
- * is regenerated at sign-in (prevents session fixation).
+ * is regenerated at sign-in (prevents session fixation). With "Remember me" the
+ * session cookie of this browser lasts SESSION_REMEMBER_DAYS (30) instead of
+ * SESSION_TTL_HOURS (12); either way it is renewed while in use and ends at sign-out.
  */
 
 function publicPrincipal(p) {
@@ -33,9 +35,11 @@ module.exports = {
   },
 
   async login(req, res) {
-    const principal = await authService.login({ ...req.body, requestId: req.id });
+    const { remember, ...credentials } = req.body;
+    const principal = await authService.login({ ...credentials, requestId: req.id });
     await regenerate(req);
     req.session.userId = principal.userId;
+    if (remember && req.app.locals.sessionRememberMs) req.session.cookie.maxAge = req.app.locals.sessionRememberMs;
     await save(req);
     res.json({ success: true, data: publicPrincipal(principal) });
   },

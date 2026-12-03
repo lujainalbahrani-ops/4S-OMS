@@ -12,6 +12,8 @@ const login = Joi.object({
   email: Joi.string().trim().max(254).required(),
   // Length is not checked here so the error never hints at the policy; the service rejects bad credentials.
   password: Joi.string().max(1024).required(),
+  // "Remember me for 30 days on this device": a longer session for this browser only.
+  remember: Joi.boolean().default(false),
 });
 
 const changePassword = Joi.object({

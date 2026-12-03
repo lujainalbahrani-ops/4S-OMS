@@ -15,6 +15,7 @@
   </head>
   <body data-page="login">
     <div class="auth">
+      <img class="auth__company" src="/shared/img/brand/binquraya-dark.jpg" alt="Bin Quraya" width="586" height="350" />
       <section class="auth__brand" aria-hidden="true">
         <div class="auth__logo">
           <span class="sidebar__logo">BQ</span>
@@ -22,14 +23,7 @@
         </div>
         <div class="auth__pitch">
           <h2>Every installation, <span>tracked end to end.</span></h2>
-          <p>GPS, Dashcam, AI camera, PWAS and SIM inventory, technician operations, approvals and the audit trail, in one controlled place.</p>
-          <ul class="auth__features">
-            <li><svg class="icon" focusable="false"><use href="/shared/img/icons.svg#i-satellite-dish"></use></svg>Devices and SIMs from stock to installation</li>
-            <li><svg class="icon" focusable="false"><use href="/shared/img/icons.svg#i-clipboard-check"></use></svg>Technician submissions reviewed before they apply</li>
-            <li><svg class="icon" focusable="false"><use href="/shared/img/icons.svg#i-scroll-text"></use></svg>Every change recorded with a name and time</li>
-          </ul>
         </div>
-        <div class="auth__foot">Local development · internal use only</div>
       </section>
 
       <main class="auth__panel">
@@ -46,6 +40,10 @@
             <label class="field">
               <span class="field__label">Password</span>
               <span class="input-wrap"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-lock"></use></svg><input class="input" type="password" name="password" autocomplete="current-password" required maxlength="1024" /></span>
+            </label>
+            <label class="auth-remember">
+              <input type="checkbox" name="remember" />
+              <span>Remember me for 30 days on this device</span>
             </label>
             <p class="form-error" role="alert" data-login-error hidden></p>
             <button class="btn btn--primary btn--block" type="submit">Sign in</button>
@@ -76,6 +74,10 @@
           </form>
         </div>
       </main>
+      <div class="auth__credit">
+        <img src="/shared/img/brand/rnd.png" alt="R&amp;D" width="650" height="594" />
+        <div><strong>Developed by R&amp;D Team</strong><span>Bin Quraya Research &amp; Development</span></div>
+      </div>
     </div>
     <script src="/shared/js/api-client.js"></script>
     <script src="/admin/js/login.js"></script>

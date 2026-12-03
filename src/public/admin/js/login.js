@@ -42,6 +42,7 @@
       var principal = await global.ItsApi.post("/api/auth/login", {
         email: loginForm.email.value,
         password: loginForm.password.value,
+        remember: loginForm.remember.checked,
       });
       loginForm.password.value = "";
       if (principal.mustChangePassword) return showChange(true);

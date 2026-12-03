@@ -163,6 +163,8 @@ function buildConfig(source = process.env) {
       secretEphemeral: sessionSecretEphemeral,
       name: source.SESSION_NAME || "its.sid",
       ttlHours: toInt(source.SESSION_TTL_HOURS, 12, { min: 1, max: 24 * 30, name: "SESSION_TTL_HOURS" }),
+      // "Remember me on this device" at sign-in: the session then lasts this many days (renewed while in use).
+      rememberDays: toInt(source.SESSION_REMEMBER_DAYS, 30, { min: 1, max: 90, name: "SESSION_REMEMBER_DAYS" }),
       cookieSecure: toBool(source.COOKIE_SECURE, isProduction),
       tableName: "sessions",
     },

@@ -19,6 +19,7 @@ function createApp(config, deps = {}) {
 
   app.disable("x-powered-by");
   app.locals.sessionCookieName = config.session.name;
+  app.locals.sessionRememberMs = config.session.rememberDays * 24 * 60 * 60 * 1000;
   app.set("trust proxy", config.trustProxy ? 1 : false);
   app.set("query parser", "simple");
 

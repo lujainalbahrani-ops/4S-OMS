@@ -35,3 +35,51 @@ that asset's profile. If there is more than one asset, a "Duplicate driver" badg
 
 - The technician form (`/t/`) uses the same tokens, so it also turns violet/blue.
 - The design exploration files (`design-exploration/`) are kept locally and are not committed.
+
+## Round 2 (3 Dec 2026): page backgrounds, new sign-in page, Remember me
+
+### Page background illustrations
+
+Faint technical line drawings in the empty lower part of each page, matched to its purpose (Option C,
+redrawn as mature technical line art: tractor-trailer and pickup to real proportions, GPS tracker with
+harness and antenna, windscreen dashcam, ISO SIM cards, lattice mast, technician in hard hat and hi-vis).
+
+| Pages | Scene |
+| --- | --- |
+| Home | Road with the fleet on a tracked route, pins, mast, technician at a parked cab (end of the page) plus line art in the welcome banner |
+| Assets | Tractor-trailer, pickup, tracking pin |
+| Devices (GPS tab), Offline GPS | GPS tracker with harness and antenna, signals, pickup with pin |
+| Devices (Dashcam / AI camera tab) | Windscreen dashcam with mirror, tractor unit |
+| SIM Cards, Cancellation Batches | SIM cards and a telecom mast |
+| SIM Consumption | SIM card, signal bars, data meter |
+| Operations, Approvals, FMS Updates, Technicians | Technician at a tractor cab, tablet checklist, approval flow |
+| Integrations, Legacy Data, AI Lookup | GPS tracker, harness connector, settings panel |
+| Dashboard, Audit | Telemetry chart, timeline, small route |
+| Drivers, Employees | Pickup, steering wheel |
+| WASL & TGA | Tractor-trailer and tablet |
+| Users, Departments | Technician and route |
+
+- Source: `scripts/build-backgrounds.js` (run `node scripts/build-backgrounds.js`). It writes
+  `src/public/shared/img/bg/*.svg`, a still copy of each (`*-still.svg`, used when the system asks for
+  reduced motion) and `src/public/shared/css/backgrounds.css` (imported by `shell.css`). Edit the script,
+  not the generated files.
+- The layer is fixed behind the content and fades out towards the top; it follows the collapsed sidebar
+  and is dimmer in the dark theme. Home gets extra empty space at the end of the page for its scene.
+- Ambient motion: route dots move slowly and pins pulse (SVG animation, no JavaScript).
+
+### Sign-in page
+
+Full-bleed photo of a technician fitting a dashcam in a cab-over truck at a depot (AI-generated for this
+page from a text-only prompt; stored in the app as `shared/img/login/depot-technician.jpg`, 2400 px,
+about 300 KB), markers on the dashcam and GPS unit (`markers.svg`), Bin Quraya logo top-left, the 4S-OMS
+mark and "Every installation, tracked end to end." centred over a dark glass sign-in card, R&D credit
+bottom-left. The description, feature list and footer note were removed on request. Logos:
+`shared/img/brand/binquraya-dark.jpg`, `shared/img/brand/rnd.png`.
+
+### Remember me for 30 days on this device
+
+A checkbox on the sign-in form. Ticked, the session cookie of that browser lasts `SESSION_REMEMBER_DAYS`
+(default 30, 1 to 90) instead of `SESSION_TTL_HOURS` (12); either way it is renewed while in use, every
+request still checks the user is active, and Sign out ends it at once. Unticked, nothing changes.
+Files: `models/access.schemas.js` (`remember`), `controllers/auth.controller.js`, `config/env.js`,
+`app.js`, `public/admin/js/login.js`, `.env.example`. Test: `test/integration/access.test.js`.

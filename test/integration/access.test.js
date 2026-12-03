@@ -79,6 +79,24 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       assert.equal(me.body.data.mustChangePassword, false);
     });
 
+    test("Remember me: the session cookie lasts 30 days instead of 12 hours, and still ends at sign-out", async () => {
+      const expiresInHours = (res) => {
+        const cookie = res.headers["set-cookie"].find((c) => /^its\.sid=/.test(c));
+        return (Date.parse(/Expires=([^;]+)/i.exec(cookie)[1]) - Date.now()) / 3_600_000;
+      };
+      const normal = await request(app).post("/api/auth/login").send({ email: "admin@test.local", password: PW }).expect(200);
+      assert.ok(Math.abs(expiresInHours(normal) - 12) < 0.1, "12-hour session without Remember me");
+      const agent = request.agent(app);
+      const remembered = await agent.post("/api/auth/login").send({ email: "admin@test.local", password: PW, remember: true }).expect(200);
+      assert.ok(Math.abs(expiresInHours(remembered) - 30 * 24) < 0.1, "30-day session with Remember me");
+      // Renewed while in use: a later request keeps the 30-day length.
+      const later = await agent.get("/api/auth/me").expect(200);
+      assert.ok(Math.abs(expiresInHours(later) - 30 * 24) < 0.1, "renewal keeps 30 days");
+      await agent.post("/api/auth/logout").expect(200);
+      await agent.get("/api/auth/me").expect(401);
+      await request(app).post("/api/auth/login").send({ email: "admin@test.local", password: PW, remember: "yes please" }).expect(400);
+    });
+
     test("wrong password and unknown email give the same generic answer", async () => {
       const a = await request(app).post("/api/auth/login").send({ email: "admin@test.local", password: "wrong-password-123" });
       const b = await request(app).post("/api/auth/login").send({ email: "nobody@test.local", password: "wrong-password-123" });
