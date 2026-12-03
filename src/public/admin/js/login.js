@@ -24,7 +24,7 @@
   function showChange(forced) {
     loginForm.hidden = true;
     changeForm.hidden = false;
-    document.title = "Change password · Installations Tracking";
+    document.title = "Change password · 4S-OMS";
     document.querySelector("[data-change-intro]").textContent = forced
       ? "You signed in with a temporary password. Choose your own password to continue."
       : "Choose a new password.";

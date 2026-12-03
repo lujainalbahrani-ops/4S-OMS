@@ -40,6 +40,12 @@
       ],
     },
     {
+      heading: "Trucks",
+      items: [
+        { id: "wasl", label: "WASL & TGA", icon: "file-check", href: "/admin/wasl.html", permission: "wasl.manage", available: true, desc: "007- trucks: WASL forms in the vendor's format, operation cards and WASL drivers." },
+      ],
+    },
+    {
       heading: "Tools",
       items: [
         { id: "lookup", label: "AI Lookup", icon: "search", href: "/admin/lookup.html", permission: "lookup.run", available: true, desc: "Compare a Department or Driver file with the system and confirm the differences." },

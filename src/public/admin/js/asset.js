@@ -48,7 +48,7 @@
     return el("span", { className: "dot-badge dot-badge--ok", text: "Valid" });
   }
 
-  function documentRow(type, d) {
+  function documentRow(type, d, exempt) {
     // Month and year as BQ FLEET writes them: from the Hijri date when there is one, otherwise from the Gregorian date.
     var month = "—";
     var year = "—";
@@ -67,7 +67,7 @@
       el("td", { text: year }),
       el("td", { className: "mono", text: d && d.expiryHijri ? d.expiryHijri : "—" }),
       el("td", { title: d && d.dateSource === "hijri_converted" ? "Converted from the Hijri date (Umm al-Qura)" : null, text: greg }),
-      el("td", {}, [d && d.expiryDate ? statusBadge(d.expiryDate) : el("span", { className: "muted", text: "—" })]),
+      el("td", {}, [exempt ? el("span", { className: "dot-badge dot-badge--none", text: "Not required (20+ years)" }) : d && d.expiryDate ? statusBadge(d.expiryDate) : el("span", { className: "muted", text: "—" })]),
     ]);
   }
 
@@ -78,6 +78,8 @@
     ]);
     var byType = {};
     a.documents.forEach(function (d) { byType[d.type] = d; });
+    // 007- trucks 20 years or older (by M.Year) do not need an operation card (CR-9).
+    var ocExempt = /^007-/.test(a.assetNo) && a.modelYear && new Date().getFullYear() - a.modelYear >= 20;
     return el("section", { className: "card" }, [
       el("div", { className: "card__head" }, [el("div", { className: "card__title" }, [ui.icon("file-spreadsheet"), "Fleet details"]), meta]),
       el("div", { className: "card__body" }, [
@@ -91,7 +93,7 @@
         el("div", { className: "doc-table-wrap table-wrap" }, [
           el("table", { className: "table doc-table" }, [
             el("thead", {}, [el("tr", {}, ["Document", "Month", "Year", "Hijri expiry", "Gregorian expiry", "Status"].map(function (t) { return el("th", { text: t }); }))]),
-            el("tbody", {}, ["registration", "mvpi", "operation_card"].map(function (t) { return documentRow(t, byType[t]); })),
+            el("tbody", {}, ["registration", "mvpi", "operation_card"].map(function (t) { return documentRow(t, byType[t], t === "operation_card" && ocExempt); })),
           ]),
         ]),
         el("p", { className: "card__foot", text: "These fields are managed in BQ FLEET and cannot be edited here." }),
@@ -181,7 +183,7 @@
 
   function render() {
     var a = asset;
-    document.title = a.assetNo + " · Installations Tracking";
+    document.title = a.assetNo + " · 4S-OMS";
     var titleNode = document.querySelector("[data-topbar-title]");
     if (titleNode) titleNode.textContent = "Asset " + a.assetNo;
     var box = ui.clear(document.querySelector("[data-profile]"));

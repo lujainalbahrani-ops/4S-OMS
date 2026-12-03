@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>WASL &amp; TGA · 4S-OMS</title>
+    <link rel="icon" href="/shared/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/shared/fonts/fira-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/shared/js/theme.js"></script>
+    <link rel="stylesheet" href="/shared/css/tokens.css" />
+    <link rel="stylesheet" href="/shared/css/base.css" />
+    <link rel="stylesheet" href="/shared/css/shell.css" />
+    <link rel="stylesheet" href="/shared/css/pages.css" />
+  </head>
+  <body data-page="wasl" data-permission="wasl.manage">
+    <div class="shell" data-nav-open="false">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar__brand">
+          <span class="sidebar__logo" aria-hidden="true">BQ</span>
+          <span class="sidebar__name">4S-OMS<small>Operations &amp; Maintenance System</small></span>
+        </div>
+        <nav class="nav" data-nav></nav>
+        <div class="sidebar__footer">Local development · Sprint 7</div>
+      </aside>
+      <div class="scrim" data-nav-scrim></div>
+      <div class="main">
+        <header class="topbar">
+          <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false">
+            <span class="visually-hidden">Open navigation</span>
+          </button>
+          <div class="topbar__title" data-topbar-title>WASL &amp; TGA</div>
+          <span class="badge badge--warning topbar__env">Local development</span>
+          <div class="topbar__user" data-user></div>
+        </header>
+        <main class="content" id="content">
+          <div class="page-header">
+            <div class="page-header__eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-file-check"></use></svg>Trucks</div>
+            <h1>WASL &amp; TGA</h1>
+            <p>Trucks numbered 007- with a GPS installed. Keep operation cards valid and create WASL forms in the vendor's exact format.</p>
+          </div>
+          <div class="tabs" role="tablist" aria-label="WASL &amp; TGA">
+            <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-tab="new"><span>New GPS installations</span><span class="tabs__count" data-count-new></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="exp"><span>Operation cards expiring</span><span class="tabs__count" data-count-exp></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="all"><span>All trucks</span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="log"><span>WASL forms log</span><span class="tabs__count" data-count-log></span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="drv"><span>WASL drivers</span></button>
+            <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="tpl"><span>WASL template</span></button>
+          </div>
+          <div data-panel-body><p class="muted">Loading…</p></div>
+        </main>
+      </div>
+    </div>
+    <script src="/shared/js/api-client.js"></script>
+    <script src="/shared/js/ui.js"></script>
+    <script src="/shared/js/nav-registry.js"></script>
+    <script src="/shared/js/shell.js"></script>
+    <script src="/admin/js/wasl.js"></script>
+  </body>
+</html>

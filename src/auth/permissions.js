@@ -57,6 +57,8 @@ const PERMISSIONS = Object.freeze({
   OPERATIONS_RETURN: "operations.return",
   // AI Lookup (CR-13): System Administrator by default (decision 30 Nov 2026); can be granted later.
   LOOKUP_RUN: "lookup.run",
+  // WASL & TGA (CR-9; formerly Trucks Management): hidden from Operators; can be granted later.
+  WASL_MANAGE: "wasl.manage",
   REPORTS_VIEW: "reports.view",
   AUDIT_VIEW: "audit.view",
   INTEGRATIONS_MANAGE: "integrations.manage",

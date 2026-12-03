@@ -219,6 +219,32 @@ test("Sprint 6 part 2: Offline GPS (tabs, import dialog) and AI Lookup (Departme
   await expect(page.locator("[data-template]")).toHaveAttribute("href", "/admin/templates/driver-lookup-template.xlsx");
   expect(problems).toEqual([]);
 });
+test("Sprint 7: WASL & TGA tabs, the template check and the 4S-OMS name", async ({ page }) => {
+  const problems = collectProblems(page);
+  await signIn(page);
+  await expect(page.locator(".sidebar__name")).toContainText("4S-OMS");
+  await page.locator("a.nav__item", { hasText: "WASL & TGA" }).click();
+  await expect(page).toHaveURL(/\/admin\/wasl\.html$/);
+  await expect(page).toHaveTitle(/WASL & TGA · 4S-OMS/);
+  await expect(page.getByRole("heading", { name: "WASL & TGA" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /New GPS installations/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /All trucks/ }).click();
+  await expect(page.locator("[data-search]")).toBeVisible();
+  await page.getByRole("tab", { name: /WASL forms log/ }).click();
+  await expect(page.locator("[data-panel-body]")).toContainText("Every exported WASL form stays here");
+  await page.getByRole("tab", { name: /WASL drivers/ }).click();
+  await page.getByRole("button", { name: "+ Add driver" }).click();
+  await expect(page.getByRole("heading", { name: "Add WASL driver" })).toBeVisible();
+  await page.locator(".dialog [data-field=idNumber]").fill("3400000001");
+  await page.locator(".dialog [data-field=name]").fill("Test Driver E2E");
+  await page.getByRole("button", { name: "Save driver" }).click();
+  await expect(page.locator(".dialog .form-error")).toContainText("10 digits starting with 1 or 2");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("tab", { name: /WASL template/ }).click();
+  await expect(page.locator("[data-panel-body]")).toContainText("Filled by the export");
+  expect((await page.request.get("/admin/templates/wasl-drivers-import-template.xlsx")).ok()).toBe(true);
+  expect(problems).toEqual([]);
+});
 test("a department / project can be added", async ({ page }) => {
   const problems = collectProblems(page);
   await signIn(page);

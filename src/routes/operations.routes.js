@@ -52,7 +52,7 @@ function createOperationsRouter() {
     const { summary, items } = await operations.exportRows(f);
     const period = f.from || f.to ? `${f.from || "start"} to ${f.to || "today"}` : "All dates";
     const notes = [
-      "Technician Operations Report — Bin Quraya Installations Tracking System",
+      "Technician Operations Report — 4S-OMS : Operations & Maintenance System",
       `Period: ${period}`,
       `Filters: ${[f.technician || "All technicians", f.category || "All devices", f.operation || "All operation types", f.status ? operations.STATUS_LABEL[f.status] : "All statuses"].join(" · ")}`,
       `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC by ${req.principal.displayName || req.principal.email}`,

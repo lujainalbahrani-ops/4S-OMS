@@ -23,7 +23,7 @@ function createDashboardRouter() {
   r.get("/counts", async (req, res) => ok(res, await dashboard.navCounts(req.principal)));
   r.get("/", requirePermission(PERMISSIONS.DASHBOARD_VIEW), async (req, res) => {
     const period = ["today", "week", "month", "all"].includes(req.query.period) ? req.query.period : "month";
-    ok(res, await dashboard.summary({ departmentId: optionalUuid(req.query.departmentId, "departmentId"), period }));
+    ok(res, await dashboard.summary({ departmentId: optionalUuid(req.query.departmentId, "departmentId"), period, canWasl: (req.principal.permissions || []).includes("wasl.manage") }));
   });
   return r;
 }

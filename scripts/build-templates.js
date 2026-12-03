@@ -17,7 +17,29 @@ const OUT_DIR = path.join(__dirname, "..", "src", "public", "admin", "templates"
 const MTIME = new Date("2026-12-02T00:00:00Z");
 
 const TEMPLATES = {
-  "offline-gps-import-template.xlsx": [
+  "wasl-drivers-import-template.xlsx": [
+    {
+      name: "WASL drivers",
+      columns: [
+        { header: "Driver Name", width: 30 },
+        { header: "Driver ID Number", width: 18, kind: "text" },
+        { header: "Date of Birth", width: 16, kind: "date" },
+        { header: "Mobile Number", width: 16, kind: "text" },
+      ],
+    },
+    {
+      name: "How to fill",
+      notes: [
+        "WASL drivers: one row per driver. Keep the header row and the column order as they are.",
+        "Driver Name as written on the Iqama.",
+        "Driver ID Number: 10 digits starting with 1 or 2, formatted as Text so no digits are lost.",
+        "Date of Birth: DD/MM/YYYY (or an Excel date).",
+        "Mobile Number: optional, 05XXXXXXXX.",
+        "Name each Iqama picture with the driver's ID number (e.g. 2XXXXXXXXX.jpg) and choose the pictures together with this file.",
+        "A driver whose ID number is already in the list is updated; the others are added.",
+      ],
+    },
+  ],  "offline-gps-import-template.xlsx": [
     {
       name: "Offline GPS",
       columns: [

@@ -4,6 +4,7 @@ const db = require("../config/db");
 const consumption = require("./consumption.service");
 const cancellation = require("./cancellation.service");
 const offline = require("./offline.service");
+const wasl = require("./wasl.service");
 
 /**
  * Dashboard (CR-12, confirmed 30 Nov 2026). One summary for an optional
@@ -28,7 +29,7 @@ async function setting(key, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-async function summary({ departmentId = null, period = "month" } = {}) {
+async function summary({ departmentId = null, period = "month", canWasl = false } = {}) {
   const dep = departmentId || null;
   const DEP = "($1::uuid IS NULL OR a.department_id = $1)";
   const one = async (sql, params = [dep]) => (await db.query(sql, params)).rows[0];
@@ -147,6 +148,8 @@ async function summary({ departmentId = null, period = "month" } = {}) {
     pending: { approvals: pending.approvals, returned: pending.returned, fmsWaiting: pending.fms_waiting, fmsOldest: pending.fms_oldest, duplicateDrivers: pending.duplicate_drivers },
     attention: { configuration: { gps: config.gps, dashcam: config.dashcam, installedOnly: Boolean(dep) }, withoutDriver: noDriver.n, usage, offline: offlineTotals },
     offlineByDept,
+    // WASL & TGA users only (CR-12 D1): operation cards of 007- trucks and new WASL forms to create.
+    wasl: canWasl ? await wasl.dashboardFigures(dep) : null,
     types,
     departments,
     stock: { threshold, items: stock },

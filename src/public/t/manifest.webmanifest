@@ -1,6 +1,6 @@
 {
-  "name": "Bin Quraya – Technician operations",
-  "short_name": "BQ Operations",
+  "name": "4S-OMS – Technician operations",
+  "short_name": "4S-OMS",
   "start_url": "/t/",
   "scope": "/t/",
   "display": "standalone",

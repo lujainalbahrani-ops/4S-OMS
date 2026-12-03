@@ -1,4 +1,6 @@
-# Installations Tracking System
+# 4S-OMS : Operations & Maintenance System
+
+*(Formerly the Installations Tracking System; renamed 3 Dec 2026.)*
 
 Bin Quraya's system for the installation lifecycle of **GPS devices, dashcams and their SIM cards** across fleet assets. It replaces the multi-sheet "Installations Tracking" workbook with one controlled application: separate device and SIM inventories, technician operation submissions with photos, administrator approval, assignment history, weekly SIM consumption imports, Public SIM cancellation batches, dashboards and audit.
 

@@ -48,11 +48,18 @@
       tile("Operations waiting for approval", fmt(p.approvals + p.returned), p.returned ? p.returned + " returned by Operators" : "technician submissions", { href: "/admin/approvals.html", permission: "operations.approve", tone: p.approvals + p.returned ? "warn" : null, id: "approvals" }),
       tile("FMS updates waiting", fmt(p.fmsWaiting), p.fmsOldest ? "oldest " + ui.relativeTime(p.fmsOldest).toLowerCase() : "the FMS is up to date", { href: "/admin/fms.html", permission: "fms.confirm", tone: p.fmsWaiting ? "warn" : null, id: "fms" }),
       tile("Duplicate drivers", fmt(p.duplicateDrivers), "drivers on more than one asset", { href: "/admin/drivers.html", permission: "assets.view", tone: p.duplicateDrivers ? "warn" : null, id: "duplicates" }),
-      tile("New WASL forms to create", "—", "with Trucks Management (Sprint 7)", { muted: true })
+      d.wasl
+        ? tile("New WASL forms to create", fmt(d.wasl.newForms), "GPS installed / replaced on 007- trucks", { href: "/admin/wasl.html?tab=new", permission: "wasl.manage", tone: d.wasl.newForms ? "warn" : null, id: "wasl" })
+        : tile("New WASL forms to create", "—", "WASL & TGA users only", { muted: true })
     );
     var a = d.attention;
     var u = a.usage;
+    var oc = d.wasl && d.wasl.operationCards;
     ui.clear(document.querySelector("[data-attention]")).append(
+      oc ? tile("Operation cards · 007- trucks", null, oc.total ? "trucks 20 years or older do not need one" : "No 007- trucks in this department.", {
+        href: "/admin/wasl.html?tab=exp", permission: "wasl.manage", id: "operation-cards",
+        mini: [[oc.total, "total", null], [oc.valid, "valid", null], [oc.expiring, "expiring ≤ 30 days", oc.expiring ? "warn" : null], [oc.expired, "expired", oc.expired ? "bad" : null]],
+      }) : null,
       u ? tile("SIM consumption · " + u.month, null, "usage till " + ui.formatDate(u.usageTill) + (u.installedOnly ? " · installed SIMs in this department" : ""), {
         href: "/admin/consumption.html", permission: "inventory.view", id: "usage",
         mini: [[u.over100, "≥ 100 %", u.over100 ? "bad" : null], [u.over80, "≥ 80 %", u.over80 ? "warn" : null], [u.installedZero, "installed · 0 %", null]],

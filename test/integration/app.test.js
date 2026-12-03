@@ -159,7 +159,7 @@ describe("frontend shell", () => {
   test("root redirects to the admin shell, which is served as HTML", async () => {
     await request(app).get("/").expect(302).expect("location", "/admin/");
     const res = await request(app).get("/admin/").expect(200).expect("content-type", /html/);
-    assert.match(res.text, /Installations Tracking System/);
+    assert.match(res.text, /4S-OMS : Operations &amp; Maintenance System/);
     assert.ok(!/<script>(?!<\/script>)/.test(res.text), "no inline scripts");
   });
 
