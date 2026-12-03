@@ -83,6 +83,10 @@ These can never be given to anyone else (the database removes them from other ro
 | Asset linked to BQ FLEET (FMS update created) | `fms.confirm` |
 | SIM consumption warnings after a weekly import | `consumption.view` |
 
-## Still to decide before go-live
+## Decisions for production (3 Dec 2026)
 
-- [ ] Who holds the System Administrator role in production (at least two people, so access is not lost).
+- One System Administrator for now. If that account cannot sign in, another System Administrator is
+  created with `npm run admin:create` (see `docs/REPLIT_DEPLOYMENT.md`, step 7).
+- The technician form (no sign-in, through the shared technician link) is on in production. It is not a
+  user permission: the link's key is the access control, and the System Administrator can replace the
+  link at any time (Administration › Technician List).

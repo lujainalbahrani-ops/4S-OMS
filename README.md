@@ -60,7 +60,7 @@ All settings are read in one place, [src/config/env.js](src/config/env.js). [.en
 - Outside production, `DATABASE_URL` must point at a **local** server. Names that look like DMS databases (`bqs*`, `*dms*`) are always refused.
 - Tests read only `.env.test` / `TEST_DATABASE_URL`, and the database name must end in `_test`.
 - In production, the app refuses to start with a weak `SESSION_SECRET`, `COOKIE_SECURE=false`, no database, or pending migrations.
-- `TECHNICIAN_SUBMISSION_ENABLED` stays `false` until the technician access-control method is approved.
+- `TECHNICIAN_SUBMISSION_ENABLED`: `false` by default locally; **on in production** (decision 3 Dec 2026), with the shared technician link as the access control.
 
 ## Database
 

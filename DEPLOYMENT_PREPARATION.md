@@ -106,7 +106,7 @@ Production environment (values chosen at deployment time, not here):
 | `DATABASE_URL` | `oms_app` role on `oms_prod` (DMS names are refused) |
 | `MIGRATION_DATABASE_URL` | `oms_ddl_owner`, used only by the release tool |
 | `UPLOADS_ROOT` | `/srv/4s-oms/shared/uploads` |
-| `TECHNICIAN_SUBMISSION_ENABLED` | `false` until the technician access mechanism is approved |
+| `TECHNICIAN_SUBMISSION_ENABLED` | `true` (decision 3 Dec 2026: the technician form is on, through the shared technician link) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` | A production OAuth client with the https callback on the subdomain (docs/GOOGLE_SHEETS_SETUP.md) |
 | `INTEGRATION_SECRET_KEY` | 64 hex characters, different from the session secret |
 
@@ -129,17 +129,17 @@ Migrations only add (tables, columns, permissions). Rolling back the code after 
 
 Draft: [deploy/backup/4s-oms-backup.sh.example](deploy/backup/4s-oms-backup.sh.example). It runs daily as the app user. Each run:
 1. dumps the database (`pg_dump -Fc`, verified, with a SHA-256);
-2. archives the private uploads (photos, Iqama pictures, proof pictures, the WASL template), verified, with a SHA-256;
+2. (files are kept in the database since migration 022, so the dump already includes the photos, Iqama and proof pictures and WASL files; no separate archive is needed);
 3. copies everything off the server;
 4. keeps 14 days on the server.
 
-The database and the uploads must be restored **together**: the database holds the storage keys of the files.
+Since migration 022 the database holds the files as well (docs/FILE_STORAGE.md): restoring the database restores them too.
 
 **Restore (rehearse before go-live on a non-production machine):**
 1. Stop the app: `pm2 stop 4s-oms`.
 2. Check the files: `sha256sum -c db-<stamp>.dump.sha256 uploads-<stamp>.tar.gz.sha256`.
 3. Restore into an empty database owned by `oms_ddl_owner`: `pg_restore --no-owner --role=oms_ddl_owner -d oms_prod db-<stamp>.dump`. Then re-grant DML to `oms_app`.
-4. Restore the uploads into an empty `shared/uploads`: `tar -C /srv/4s-oms/shared/uploads -xzf uploads-<stamp>.tar.gz`, mode 700.
+4. (No separate uploads restore: the files are in the database.)
 5. Start the app and check `/api/health/ready`.
 6. Sign in and open an asset with photos, an operation with a technician report, a WASL form and an offline proof picture.
 7. Record the restore time and result in the go-live log.
@@ -148,8 +148,8 @@ The database and the uploads must be restored **together**: the database holds t
 
 1. Server administrator approvals (§2) and the pre-deployment checklist (§9).
 2. Create the database, roles, folders and env file. `npm run preflight -- --env-file …` must show no errors.
-3. First release (§5). This creates the schema through all migrations (001–020).
-4. Create the System Administrator accounts (`node scripts/create-admin.js`, at least two people).
+3. First release (§5). This creates the schema through all migrations (001–022).
+4. Create the System Administrator account (`node scripts/create-admin.js`; one person for now, decision 3 Dec 2026; a second can be created the same way at any time).
 5. Load the master data, in this order, each with its own exception report:
    1. Departments.
    2. BQ FLEET sync (Google connection).
@@ -178,7 +178,7 @@ Checked locally on 3 Dec 2026. No external scan was run: `npm audit` contacts th
 | Authentication | Sessions in PostgreSQL. Cookie `httpOnly`, `sameSite`, `secure` (required in production). bcrypt cost 12. Minimum password length 12. Login rate limit. Password change forced on first sign-in |
 | Authorisation | Every admin router is behind the sign-in check, and every data route has a permission guard. Two routes are open to any signed-in user and return only their own data: the sidebar counts and the bell (counts only for what the user may open). Administration permissions are System-Administrator-only in code and in the database (migration 005, 019 for `legacy.import`) |
 | Browser | Strict CSP: no inline scripts, styles or event handlers in any page (checked on all HTML files). HSTS in production. `no-referrer`. Same-origin check on every state-changing request |
-| Input | SQL is parameterised. The only interpolated values are validated integers (paging) and fixed column lists. Excel uploads are checked by signature and size (20 MB at most). Pictures are checked by content (JPEG / PNG / WebP) and stored privately outside `src/public` under generated names |
+| Input | SQL is parameterised. The only interpolated values are validated integers (paging) and fixed column lists. Excel uploads are checked by signature and size (20 MB at most). Pictures are checked by content (JPEG / PNG / WebP) and stored privately in the database (migration 022) under generated keys, served only to signed-in users |
 | Personal data | Employee ID / Iqama numbers and mobiles need `employees.personal`. WASL driver IDs are masked in lists. Istimara pictures are deleted after the WASL form is built. Personal values are never written to logs or audit text by the import services. Real company files are git-ignored and never used as test fixtures |
 | Secrets | `.env*` files are git-ignored. The Google token is encrypted at rest with `INTEGRATION_SECRET_KEY`. The pre-flight check refuses placeholders and reused development secrets |
 | Production dependencies | bcryptjs, busboy, connect-pg-simple, cors, dotenv, express 5, express-rate-limit, express-session, fflate, helmet, joi, morgan, pg, read-excel-file. To scan before go-live (see above) |
@@ -188,20 +188,20 @@ Checked locally on 3 Dec 2026. No external scan was run: `npm audit` contacts th
 - Lockout after repeated failed sign-ins, and MFA for System Administrators.
 - Antivirus scanning of uploads (not present in DMS either).
 - Log rotation (`pm2-logrotate`).
-- The technician access mechanism (the no-login surface stays off until then).
+- Technician access: decided 3 Dec 2026 — the shared technician link (its key is the access control); the form is on in production.
 - Technician offline mode: the phone keeps the asset and stock lists (no personal data) while the link is valid. Decide whether that is acceptable for the chosen access mechanism. Service workers need HTTPS, which is already planned.
 - A dependency scan from an approved machine.
 
 ## 9. Pre-deployment checklist
 
 - [ ] Server administrator approval in writing (host, port, subdomain, database, backups)
-- [ ] Technician access mechanism approved (or the technician form left off at go-live)
+- [x] Technician access mechanism: the shared technician link; the technician form is on in production (decision 3 Dec 2026)
 - [ ] Node.js version agreed
 - [ ] CI green on `main` for the release commit
 - [ ] `npm run preflight -- --env-file <production env>`: no errors
 - [ ] Release tool written from the draft and rehearsed on a non-production machine (deploy, failed-health rollback, `rollback <id>`)
 - [ ] Backup and restore rehearsed (§6), with the restore time recorded
 - [ ] Legacy data import rehearsed on a copy, with the exception report reviewed by the business owner
-- [ ] User types and permissions agreed; at least two System Administrators
+- [x] User types and permissions agreed (migration 021); one System Administrator for now (decision 3 Dec 2026)
 - [ ] Open security items (§8) decided
 - [ ] UAT sign-off

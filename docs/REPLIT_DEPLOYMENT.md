@@ -8,9 +8,11 @@ itself: you import the code, set the secrets and press Publish.
 - [ ] **Company approval.** Replit is a public cloud outside the Bin Quraya network, with servers
   outside Saudi Arabia. The app will hold employee data (names, ID / Iqama numbers, mobiles) and fleet
   data. Get IT and Legal approval (Personal Data Protection Law) before any real data is loaded.
-- [ ] **Technician form on or off.** Technicians submit without signing in, through the shared
-  technician link / QR code. Decide whether it is on in production (`TECHNICIAN_SUBMISSION_ENABLED`).
-- [ ] **System Administrators.** At least two people, so access is never lost.
+- [x] **Technician form: on in production** (decision 3 Dec 2026). Technicians submit without signing
+  in, through the shared technician link / QR code (`TECHNICIAN_SUBMISSION_ENABLED=true`).
+- [x] **System Administrator: one person for now** (decision 3 Dec 2026). If that account is ever locked
+  out or its password forgotten, a second System Administrator can be created from the Replit Shell at
+  any time (step 7, with another email address).
 - [ ] **Address.** Replit's `….replit.app` address, or a company domain connected in Replit.
 
 ## What is already prepared in the code
@@ -61,7 +63,7 @@ Adjust settings). Use different values for the workspace and production.
 | `APP_BASE_URL` | the app's https address, e.g. `https://<name>.replit.app` (set after the first publish shows it) |
 | `SESSION_TTL_HOURS` | `12` |
 | `SESSION_REMEMBER_DAYS` | `30` |
-| `TECHNICIAN_SUBMISSION_ENABLED` | `true` only if you decided to switch the technician form on |
+| `TECHNICIAN_SUBMISSION_ENABLED` | `true` (the technician form is on in production, decision 3 Dec 2026) |
 | `LOG_LEVEL` | `info` |
 | `DATABASE_SSL` | only if the app reports a certificate error when connecting: `no-verify` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `BQ_FLEET_SPREADSHEET_ID` | only for the BQ FLEET sync; the redirect address must be `<APP_BASE_URL>/api/admin/integrations/google/callback` and be added in Google Cloud (see `GOOGLE_SHEETS_SETUP.md`) |
@@ -95,15 +97,19 @@ npm run admin:create -- --email you@company.com --name "Your Name" --ask-databas
 
 When asked, paste the **production** `DATABASE_URL` (Publishing → Adjust settings → Production app
 secrets); it is typed hidden, used for this command only and never stored. Then type the password
-twice. Sign in at `<APP_BASE_URL>/admin/login.html` and add the other users under **Users & Roles**,
-each with one of the six user types (`docs/PERMISSIONS_MATRIX.md`).
+twice. Use your own work email. Sign in at `<APP_BASE_URL>/admin/login.html` and add the other users
+under **Users & Roles**, each with one of the six user types (`docs/PERMISSIONS_MATRIX.md`).
+
+There is one System Administrator for now. **If you ever cannot sign in** (forgotten password, or the
+account deactivated), run the same command with a second email address of yours: it creates another
+System Administrator, who can then reset the first account under Users & Roles.
 
 ## 8. Load the real data (only after the approval in step 0)
 
 In this order: BQ FLEET sync (Google Sheets Sync) or the assets, then the device / SIM imports, the
-installation sheet, the BQ EMP employee file, and finally the legacy workbook (Legacy Data). If the
-technician form is on, create the technician link and QR code in **Administration → Technician List**
-(links from the local copy do not work).
+installation sheet, the BQ EMP employee file, and finally the legacy workbook (Legacy Data). Then
+create the technician link and QR code in **Administration → Technician List** and share it with the
+technicians (links from the local copy do not work).
 
 ## Updating the published app later
 

@@ -77,7 +77,7 @@ function checkEnv(source, { devEnv = {}, target = "server" } = {}) {
   const pool = Number.parseInt(v.DB_POOL_MAX || "10", 10);
   if (pool > 10) warnings.push("DB_POOL_MAX above 10 (the shared PostgreSQL server has limited connections)");
   if (/^(debug|trace)$/i.test(v.LOG_LEVEL || "")) warnings.push("LOG_LEVEL debug/trace in production may log too much; use info");
-  if (/^(1|true|yes|on)$/i.test(String(v.TECHNICIAN_SUBMISSION_ENABLED || ""))) warnings.push("TECHNICIAN_SUBMISSION_ENABLED is on: only once the technician access mechanism is approved");
+  // The technician form is on in production (decision 3 Dec 2026), so TECHNICIAN_SUBMISSION_ENABLED=true is expected.
   if ((v.CORS_ORIGIN || "").trim()) warnings.push("CORS_ORIGIN is set; the app is same-origin and does not need it");
 
   if (v.GOOGLE_CLIENT_ID || v.GOOGLE_CLIENT_SECRET) {
