@@ -58,6 +58,16 @@ async function remove(storageKeys) {
   }
 }
 
+/**
+ * Delete files that their record no longer uses (a replaced picture), inside the caller's
+ * transaction so the record change and the deletion happen together. Unlike remove(), errors
+ * are not swallowed: the database refuses to delete a file that a record still points to.
+ */
+async function discard(client, storageKeys) {
+  const keys = (storageKeys || []).filter(Boolean);
+  if (keys.length) await client.query("DELETE FROM stored_files WHERE storage_key = ANY($1::text[])", [keys]);
+}
+
 /** Send a stored file. disposition: "inline" (pictures) or null when the caller sets its own header. */
 function send(res, file, { cacheControl = "private, max-age=300", disposition = "inline" } = {}) {
   res.setHeader("Content-Type", file.mimeType);
@@ -67,4 +77,4 @@ function send(res, file, { cacheControl = "private, max-age=300", disposition = 
   res.end(file.buffer);
 }
 
-module.exports = { save, saveNew, read, remove, send, sha256Of, MIME_BY_EXT };
+module.exports = { save, saveNew, read, remove, discard, send, sha256Of, MIME_BY_EXT };

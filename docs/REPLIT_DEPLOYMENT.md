@@ -21,7 +21,9 @@ itself: you import the code, set the secrets and press Publish.
 |---|---|
 | Replit setup: Node.js 20, build `npm ci --omit=dev`, start in production mode on `0.0.0.0:3100`, port 3100 published as 80 | `.replit` |
 | The database is brought up to date before every start (the app refuses to start otherwise) | `npm run start:replit` |
-| Files (photos, pictures, WASL files) are kept in the database, so nothing is lost when Replit replaces the disk | `docs/FILE_STORAGE.md` |
+| Files (photos, pictures, WASL files) are kept in the database, so nothing is lost when Replit replaces the disk; no Object Storage | `docs/FILE_STORAGE.md` |
+| File check: files without a record, records without a file, checksum mismatches | `npm run files:check` |
+| Health checks for the platform: `/api/health/live` (process) and `/api/health/ready` (database + migrations) | `src/routes/health.routes.js` |
 | Settings check for Replit, reading the Secrets directly and never printing a value | `npm run preflight:replit` |
 | First System Administrator in the production database, with the database address typed hidden | `npm run admin:create -- … --ask-database-url` |
 | `DATABASE_SSL=no-verify` for Replit's production database certificate, if needed | `src/config/db.js` |
@@ -66,6 +68,7 @@ Adjust settings). Use different values for the workspace and production.
 | `TECHNICIAN_SUBMISSION_ENABLED` | `true` (the technician form is on in production, decision 3 Dec 2026) |
 | `LOG_LEVEL` | `info` |
 | `DATABASE_SSL` | only if the app reports a certificate error when connecting: `no-verify` |
+| `DB_POOL_MAX` | optional; database connections kept open by the app (default `10`, enough for this app on a Reserved VM) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `BQ_FLEET_SPREADSHEET_ID` | only for the BQ FLEET sync; the redirect address must be `<APP_BASE_URL>/api/admin/integrations/google/callback` and be added in Google Cloud (see `GOOGLE_SHEETS_SETUP.md`) |
 
 ## 4. Check the settings
@@ -132,5 +135,7 @@ technicians (links from the local copy do not work).
 ## Backups
 
 The database holds everything, including the files. Check Replit's backup options for the production
-database, and keep your own copy regularly (for example `pg_dump` with the production address, run
-from a trusted computer and stored securely).
+database, and keep your own copy regularly, run from a trusted computer and stored securely (never in
+GitHub): `pg_dump --format=custom --file=4s-oms.dump "<production DATABASE_URL>"`. To check a backup,
+restore it into an empty test database (`pg_restore --no-owner --dbname="<test DATABASE_URL>" 4s-oms.dump`)
+and run `npm run files:check` against it. Details: `docs/FILE_STORAGE.md`.

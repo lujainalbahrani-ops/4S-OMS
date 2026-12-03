@@ -223,7 +223,7 @@ async function saveDriver(principal, id, fields, iqamaFile, requestId) {
     if (dup) throw AppError.validation([{ field: "idNumber", message: "A WASL driver with this ID number already exists." }]);
     let driverId = id;
     if (id) {
-      const cur = (await c.query("SELECT id FROM wasl_drivers WHERE id = $1 AND removed_at IS NULL FOR UPDATE", [id])).rows[0];
+      const cur = (await c.query("SELECT id, iqama_storage_key FROM wasl_drivers WHERE id = $1 AND removed_at IS NULL FOR UPDATE", [id])).rows[0];
       if (!cur) throw AppError.notFound("WASL driver not found");
       await c.query(
         `UPDATE wasl_drivers SET full_name = $2, id_number = $3, date_of_birth = $4, mobile = $5, updated_by_user_id = $6, updated_at = now(),
@@ -231,6 +231,8 @@ async function saveDriver(principal, id, fields, iqamaFile, requestId) {
           WHERE id = $1`,
         [id, v.name, v.idNumber, v.dob, v.mobile, principal.userId, pic && pic.key, pic && pic.w, pic && pic.h]
       );
+      // A replaced Iqama picture is deleted with the change, so no file is left without a record.
+      if (pic && cur.iqama_storage_key && cur.iqama_storage_key !== pic.key) await fileStore.discard(c, [cur.iqama_storage_key]);
     } else {
       driverId = (await c.query(
         `INSERT INTO wasl_drivers (full_name, id_number, date_of_birth, mobile, iqama_storage_key, iqama_width, iqama_height, created_by_user_id, updated_by_user_id)
@@ -357,8 +359,10 @@ async function setIqama(principal, id, file, requestId) {
   const pic = await storeIqama(file);
   if (!pic) throw AppError.validation([{ field: "iqama", message: "Add the Iqama picture." }]);
   await db.withTransaction(async (c) => {
+    const old = (await c.query("SELECT iqama_storage_key FROM wasl_drivers WHERE id = $1 AND removed_at IS NULL FOR UPDATE", [id])).rows[0];
     const r = (await c.query("UPDATE wasl_drivers SET iqama_storage_key = $2, iqama_width = $3, iqama_height = $4, updated_by_user_id = $5, updated_at = now() WHERE id = $1 AND removed_at IS NULL RETURNING full_name, id_number", [id, pic.key, pic.w, pic.h, principal.userId])).rows[0];
     if (!r) throw AppError.notFound("WASL driver not found");
+    if (old && old.iqama_storage_key && old.iqama_storage_key !== pic.key) await fileStore.discard(c, [old.iqama_storage_key]);
     await audit.record(c, { actor: audit.actorOf(principal), action: "wasl.driver_iqama", entityType: "wasl_driver", entityId: id, entityLabel: `${r.full_name} (${maskId(r.id_number)})`, requestId });
   });
   return driver(id);

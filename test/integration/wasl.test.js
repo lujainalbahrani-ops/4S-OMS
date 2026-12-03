@@ -126,6 +126,21 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     await admin.post(`/api/admin/wasl/drivers/${two.driverId}/iqama`).attach("iqama", JPEG, { filename: "1400000002.jpg", contentType: "image/jpeg" }).expect(200);
     const list = (await admin.get("/api/admin/wasl/drivers").expect(200)).body.data;
     assert.deepEqual(list.map((d) => [d.name, d.iqama]), [["Test Driver One Renamed", true], ["Test Driver Two", true]]);
+
+    // Replacing an Iqama picture (on its own, or while editing the driver) deletes the old picture with the change.
+    const keyOf = async (id) => (await q("SELECT iqama_storage_key AS k FROM wasl_drivers WHERE id = $1", [id]))[0].k;
+    const fileCount = async (k) => (await q("SELECT count(*)::int AS n FROM stored_files WHERE storage_key = $1", [k]))[0].n;
+    const first = await keyOf(d1.id);
+    await admin.post(`/api/admin/wasl/drivers/${d1.id}/iqama`).attach("iqama", JPEG, { filename: "2400000001.jpg", contentType: "image/jpeg" }).expect(200);
+    const second = await keyOf(d1.id);
+    assert.notEqual(second, first);
+    assert.deepEqual([await fileCount(first), await fileCount(second)], [0, 1]);
+    await admin.post(`/api/admin/wasl/drivers/${d1.id}`).field("name", "Test Driver One Renamed").field("idNumber", "2400000001").field("dob", "1988-03-12")
+      .attach("iqama", JPEG, { filename: "iqama.jpg", contentType: "image/jpeg" }).expect(200);
+    const third = await keyOf(d1.id);
+    assert.deepEqual([await fileCount(second), await fileCount(third)], [0, 1]);
+    await admin.post(`/api/admin/wasl/drivers/${d1.id}`).field("name", "Test Driver One Renamed").field("idNumber", "2400000001").field("dob", "1988-03-12").expect(200);
+    assert.equal(await keyOf(d1.id), third, "editing without a new picture keeps the picture");
     const wrong = await raw(admin, "/api/admin/wasl/drivers/import", buildXlsx([["Name", "ID"]]), "x.xlsx").expect(400);
     assert.match(wrong.body.errors[0].message, /does not match WASL DRIVERS TEMPLATE\.xlsx/);
   });
