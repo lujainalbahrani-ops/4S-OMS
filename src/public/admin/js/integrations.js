@@ -7,14 +7,25 @@
   var status = null;
   var busy = false;
 
+  /** Where the settings live: Replit's Production app secrets on the live app, .env on a local copy. */
+  function isLive() {
+    return Boolean(global.ItsSession && global.ItsSession.principal.environment === "production");
+  }
+  function settingsPlace() {
+    return isLive() ? "the Replit Production app secrets" : ".env";
+  }
+  function applyStep() {
+    return isLive() ? "then publish again" : "then restart";
+  }
+
   var ERRORS = {
-    GOOGLE_STATE_INVALID: "The Google sign-in expired or did not match this session. Click Connect Google again.",
-    GOOGLE_CONSENT_DENIED: "Google sign-in was cancelled.",
-    GOOGLE_SCOPE_MISSING: "Read access to Google Sheets was not granted. Connect again and allow the Sheets permission.",
-    GOOGLE_NO_REFRESH_TOKEN: "Google did not return a long-term token. Remove this app's access in your Google account, then connect again.",
-    GOOGLE_TOKEN_FAILED: "Google refused the sign-in. Check the client ID, secret and redirect URI in .env.",
-    GOOGLE_NOT_CONFIGURED: "Google is not set up in .env yet.",
-    INTEGRATION_KEY_MISSING: "INTEGRATION_SECRET_KEY is missing in .env.",
+    GOOGLE_STATE_INVALID: function () { return "The Google sign-in expired or did not match this session. Click Connect Google again."; },
+    GOOGLE_CONSENT_DENIED: function () { return "Google sign-in was cancelled."; },
+    GOOGLE_SCOPE_MISSING: function () { return "Read access to Google Sheets was not granted. Connect again and allow the Sheets permission."; },
+    GOOGLE_NO_REFRESH_TOKEN: function () { return "Google did not return a long-term token. Remove this app's access in your Google account, then connect again."; },
+    GOOGLE_TOKEN_FAILED: function () { return "Google refused the sign-in. Check the client ID, secret and redirect URI in " + settingsPlace() + "."; },
+    GOOGLE_NOT_CONFIGURED: function () { return "Google is not set up in " + settingsPlace() + " yet."; },
+    INTEGRATION_KEY_MISSING: function () { return "INTEGRATION_SECRET_KEY is missing in " + settingsPlace() + "."; },
   };
 
   function flash(tone, iconName, text) {
@@ -25,7 +36,7 @@
   function readRedirect() {
     var p = new URLSearchParams(global.location.search);
     if (p.get("google") === "connected") flash("success", "circle-check", "Google is connected. You can now sync BQ FLEET.");
-    if (p.get("google") === "error") flash("danger", "triangle-alert", ERRORS[p.get("code")] || "Google could not be connected (" + (p.get("code") || "unknown error") + ").");
+    if (p.get("google") === "error") flash("danger", "triangle-alert", (ERRORS[p.get("code")] && ERRORS[p.get("code")]()) || "Google could not be connected (" + (p.get("code") || "unknown error") + ").");
     if (p.has("google")) global.history.replaceState(null, "", global.location.pathname);
   }
 
@@ -35,14 +46,20 @@
 
   function renderSetup() {
     var s = status;
+    var place = settingsPlace();
+    // Google only accepts the redirect address of the site it is used from: on the live app it must
+    // be this site's own https address, not the local default.
+    var expectedRedirect = global.location.origin + "/api/admin/integrations/google/callback";
+    var redirectOk = !isLive() || s.redirectUri === expectedRedirect;
     var box = ui.clear(document.querySelector("[data-setup]"));
     box.appendChild(el("div", { className: "card__head" }, [el("div", { className: "card__title" }, [ui.icon("list-checks"), "Setup"]), el("span", { className: "card__note" }, [ui.icon("info"), "docs/GOOGLE_SHEETS_SETUP.md"])]));
     box.appendChild(el("div", { className: "card__body" }, [
       el("ul", { className: "setup-list" }, [
-        setupItem(s.clientConfigured, "Google client ID and secret in .env", s.clientConfigured ? null : "Create a Web application OAuth client, then fill GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and restart."),
-        setupItem(true, "Authorised redirect URI", s.redirectUri),
-        setupItem(s.keyConfigured, "Encryption key (INTEGRATION_SECRET_KEY)", s.keyConfigured ? null : "64 hex characters in .env."),
-        setupItem(s.spreadsheetConfigured, "BQ FLEET spreadsheet ID", "Tab: " + s.sheetName),
+        setupItem(s.clientConfigured, "Google client ID and secret in " + place, s.clientConfigured ? null : "Create a Web application OAuth client, then fill GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in " + place + ", " + applyStep() + "."),
+        setupItem(redirectOk, "Authorised redirect URI", redirectOk ? s.redirectUri
+          : "Set GOOGLE_REDIRECT_URI to " + expectedRedirect + " in " + place + " and add the same address to the OAuth client in Google Cloud, " + applyStep() + "."),
+        setupItem(s.keyConfigured, "Encryption key (INTEGRATION_SECRET_KEY)", s.keyConfigured ? null : "64 hex characters in " + place + "."),
+        setupItem(s.spreadsheetConfigured, "BQ FLEET spreadsheet ID", s.spreadsheetConfigured ? "Tab: " + s.sheetName : "Fill BQ_FLEET_SPREADSHEET_ID in " + place + ", " + applyStep() + ". Tab: " + s.sheetName),
         setupItem(s.connected, "Google account connected", s.connected ? s.accountEmail : "Use Connect Google."),
       ]),
       el("div", { className: "dialog__section", text: "Columns read from BQ FLEET" }),

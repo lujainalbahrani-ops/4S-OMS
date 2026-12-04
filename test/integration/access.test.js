@@ -82,6 +82,16 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       const me = await agent.get("/api/auth/me").expect(200);
       assert.equal(me.body.data.email, "admin@test.local");
       assert.equal(me.body.data.mustChangePassword, false);
+      assert.equal(me.body.data.environment, "test", "the screens' environment label comes from the server");
+      assert.equal(res.body.data.environment, "test");
+    });
+
+    test("the environment label: Live on the published app, Local development on a local copy", () => {
+      const base = makeConfig();
+      const label = (over) => createApp({ ...base, ...over }).locals.environment;
+      assert.equal(label({ isProduction: true, isTest: false }), "production");
+      assert.equal(label({ isProduction: false, isTest: false }), "development");
+      assert.equal(label({ isProduction: false, isTest: true }), "test");
     });
 
     test("Remember me: the session cookie lasts 30 days instead of 12 hours, and still ends at sign-out", async () => {

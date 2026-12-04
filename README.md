@@ -8,7 +8,7 @@ Bin Quraya's system for the installation lifecycle of **GPS devices, dashcams an
 > - Security: sign-in, Users & Roles, Technician List, Audit Log.
 > - Master data: Assets with their profile, Departments, Employees (BQ EMP Excel import), Google Sheets Sync for BQ FLEET. See [SPRINT_1_PROGRESS.md](SPRINT_1_PROGRESS.md), the approved [data model](docs/DATA_MODEL.md) and [SPRINT_0_COMPLETION_REPORT.md](SPRINT_0_COMPLETION_REPORT.md).
 >
-> **Local development only.** This project has no deployment and no access to company servers. It is a separate application from DMS: own code, own database, own configuration.
+> **Where it runs.** Development and testing happen on a local copy with fictional data. The live system is published on Replit by the system owner (since 4 Dec 2026; see [docs/REPLIT_DEPLOYMENT.md](docs/REPLIT_DEPLOYMENT.md)); the screens show **Live** there and **Local development** on a local copy. It has no access to company servers and is a separate application from DMS: own code, own database, own configuration.
 
 ## Technology
 

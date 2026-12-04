@@ -79,8 +79,12 @@ describe("Sprint 6 - dashboard, notifications and duplicate drivers", { skip: !h
   });
 
   test("notifications: a submission notifies approvers only; marking read is per user", async () => {
+    // Performed earlier today in Riyadh (UTC+3), also just after midnight, so the "today" ranking below counts it.
+    const now = Date.now();
+    const riyadhDayStart = Math.floor((now + 3 * 3600_000) / 86_400_000) * 86_400_000 - 3 * 3600_000;
+    const performedAt = new Date(Math.max(now - 3600_000, Math.floor((riyadhDayStart + now) / 2))).toISOString();
     const res = await request(app).post("/api/technician/operations").set("X-Technician-Key", key)
-      .field("technicianId", ids.tech).field("ownership", "company").field("performedAt", new Date(Date.now() - 3600_000).toISOString())
+      .field("technicianId", ids.tech).field("ownership", "company").field("performedAt", performedAt)
       .field("assetId", ids.a1).field("category", "gps").field("operation", "dev").field("newDeviceId", ids.stockGps).field("newSimId", ids.stockSim)
       .field("oldDeviceGoesTo", "available").field("oldSimBecomes", "available")
       .attach("photos", PNG, { filename: "p.png", contentType: "image/png" }).expect(201);

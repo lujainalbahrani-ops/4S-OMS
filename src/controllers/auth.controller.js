@@ -10,7 +10,8 @@ const authService = require("../services/auth.service");
  * SESSION_TTL_HOURS (12); either way it is renewed while in use and ends at sign-out.
  */
 
-function publicPrincipal(p) {
+/** What the screens get about the signed-in user, plus where the app runs (for the environment label). */
+function publicPrincipal(p, req) {
   return {
     userId: p.userId,
     email: p.email,
@@ -18,6 +19,7 @@ function publicPrincipal(p) {
     roles: p.roles,
     permissions: p.permissions,
     mustChangePassword: Boolean(p.mustChangePassword),
+    environment: req.app.locals.environment || "development",
   };
 }
 
@@ -31,7 +33,7 @@ function save(req) {
 
 module.exports = {
   me(req, res) {
-    res.json({ success: true, data: publicPrincipal(req.principal) });
+    res.json({ success: true, data: publicPrincipal(req.principal, req) });
   },
 
   async login(req, res) {
@@ -41,7 +43,7 @@ module.exports = {
     req.session.userId = principal.userId;
     if (remember && req.app.locals.sessionRememberMs) req.session.cookie.maxAge = req.app.locals.sessionRememberMs;
     await save(req);
-    res.json({ success: true, data: publicPrincipal(principal) });
+    res.json({ success: true, data: publicPrincipal(principal, req) });
   },
 
   async logout(req, res) {
@@ -54,6 +56,6 @@ module.exports = {
 
   async changePassword(req, res) {
     const principal = await authService.changeOwnPassword(req.principal, { ...req.body, requestId: req.id });
-    res.json({ success: true, data: publicPrincipal(principal) });
+    res.json({ success: true, data: publicPrincipal(principal, req) });
   },
 };

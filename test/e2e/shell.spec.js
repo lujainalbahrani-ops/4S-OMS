@@ -104,6 +104,10 @@ test("after sign-in the shell shows status, the user and only permitted modules"
   await expect(page.locator('[data-status="api"]')).toHaveText("Connected");
   await expect(page.locator('[data-status="database"]')).toHaveText("Connected");
   await expect(page.locator('[data-module="users"]')).toBeVisible();
+  // The environment label comes from the server (this test server runs as "test"; the published app shows Live).
+  if (!isMobile) await expect(page.locator("[data-env]")).toHaveText("Test");
+  await expect(page.locator("[data-env-footer]")).toHaveText("Test");
+  await expect(page.locator("[data-env-footer]")).toHaveAttribute("data-env-footer", "local");
   if (isMobile) await page.getByRole("button", { name: "Open navigation" }).click();
   else await page.locator("[data-user-menu]").click();
   // Wide window: sign-out in the user menu. Narrow window: inside the slide-out menu.

@@ -210,6 +210,28 @@
     }
   }
 
+  // ---- Environment label (top bar chip + sidebar footer), from the server: Live on the published app.
+  var ENVIRONMENTS = {
+    production: { label: "Live", tone: "success" },
+    development: { label: "Local development", tone: "warning" },
+    test: { label: "Test", tone: "warning" },
+  };
+  function renderEnvironment(environment) {
+    var env = ENVIRONMENTS[environment] || ENVIRONMENTS.development;
+    var chip = document.querySelector("[data-env]");
+    if (chip) {
+      chip.textContent = env.label;
+      chip.className = "badge badge--" + env.tone + " topbar__env";
+      chip.hidden = false;
+    }
+    var footer = document.querySelector("[data-env-footer]");
+    if (footer) {
+      footer.textContent = env.label;
+      footer.setAttribute("data-env-footer", environment === "production" ? "live" : "local");
+      footer.hidden = false;
+    }
+  }
+
   // ---- Dark / light theme button in the top bar, next to the bell (the user menu keeps its option too).
   function renderThemeButton() {
     var bell = document.querySelector(".bell");
@@ -326,6 +348,7 @@
       if (name && !a.title) a.title = name.textContent;
     });
     renderBreadcrumb(page);
+    renderEnvironment(principal.environment);
     renderUserMenu(principal);
     renderBell();
     renderThemeButton();
