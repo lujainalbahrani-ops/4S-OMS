@@ -81,7 +81,7 @@
           if (res.status === 401) return { status: "link" };
           if (res.status === 503) return { status: "off" };
           if (res.status === 429 || res.status >= 500) return { status: "network" };
-          if (res.ok && data && data.success) return { status: "sent", reference: data.data.reference, summary: data.data.summary };
+          if (res.ok && data && data.success) return { status: "sent", reference: data.data.reference, summary: data.data.summary, recorded: Boolean(data.data.recorded) };
           // The useful reason is in the field errors ("The SIM you chose is no longer available…").
           var reasons = data && Array.isArray(data.errors) ? data.errors.map(function (x) { return x.message; }).filter(Boolean) : [];
           return { status: "rejected", message: reasons.join(" ") || (data && data.message) || "The server did not accept this operation.", errors: data && data.errors };

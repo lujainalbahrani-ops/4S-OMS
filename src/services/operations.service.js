@@ -61,7 +61,8 @@ function itemDto(r) {
     operationLabel: tx.opLabel(r.category, r.operation),
     technician: r.technician_name,
     performedAt: r.performed_at,
-    reviewer: r.status === "pending" ? null : r.reviewer,
+    // Maintenance is recorded without approval (no reviewer).
+    reviewer: r.status === "pending" ? null : r.reviewer || (r.status === "approved" && r.operation === "mnt" ? "No approval needed" : null),
     status: r.status,
     returned: r.is_returned,
   };

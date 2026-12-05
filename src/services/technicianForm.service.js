@@ -20,10 +20,13 @@ const notifications = require("./notifications.service");
  *     removed while a Dashcam or a weight sensor is on the asset),
  *     Configuration, Maintenance; Dashcam also Replace AI camera.
  *   - Weight sensor: Installation (needs a GPS), Removal, Maintenance.
- *   - PWAS: Install (with the model), Remove.
+ *   - PWAS: Install (with the model), Remove, Maintenance.
  *   - Only Available, unreserved, not-installed items of the right type are
  *     offered; SIMs must be M2MLight. One operation per asset and category may
  *     wait for approval at a time.
+ *   - Maintenance changes nothing on the asset, so it does not wait for approval:
+ *     it is recorded at once (approved, with no approver) with its photos and notes
+ *     (decision 5 Dec 2026).
  */
 
 const CATEGORIES = ["gps", "dashcam", "weight_sensor", "pwas"];
@@ -31,7 +34,7 @@ const OPS_BY_CATEGORY = {
   gps: ["new", "sim", "dev", "rem", "cfg", "mnt"],
   dashcam: ["new", "sim", "dev", "rem", "cfg", "mnt", "ai"],
   weight_sensor: ["new", "rem", "mnt"],
-  pwas: ["new", "rem"],
+  pwas: ["new", "rem", "mnt"],
 };
 const OP_LABEL = { new: "New installation", sim: "SIM replacement", dev: "Device replacement", rem: "Removal", cfg: "Configuration", mnt: "Maintenance", ai: "Replace AI camera" };
 const CAT_LABEL = { gps: "GPS", dashcam: "Dashcam", weight_sensor: "Weight sensor", pwas: "PWAS" };
@@ -307,6 +310,7 @@ async function check(c, f) {
   if (cat === "pwas") {
     if (op === "new" && state.pwas) throw bad(`${name} already has a PWAS installed. Use Remove if it has been taken off.`);
     if (op === "rem" && !state.pwas) throw bad(`${name} has no PWAS recorded. Use Install instead.`);
+    if (op === "mnt" && !state.pwas) throw bad(`${name} has no PWAS recorded. Maintenance needs an installed PWAS.`);
     if (op === "new") {
       if (!f.pwasModel) throw bad("Choose the PWAS model", "pwasModel");
       out.store.pwasModel = f.pwasModel.toUpperCase();
@@ -386,16 +390,17 @@ async function check(c, f) {
  * (already saved privately by the upload middleware; the caller deletes them if this fails).
  */
 const summaryText = (cat, op, assetLabel) =>
-  `${cat === "pwas" && op === "new" ? "Install" : cat === "weight_sensor" && op === "new" ? "Installation" : OP_LABEL[op]} · ${CAT_LABEL[cat]} · Asset ${assetLabel}`;
+  `${cat === "pwas" && op === "new" ? "Install" : cat === "pwas" && op === "rem" ? "Remove" : cat === "weight_sensor" && op === "new" ? "Installation" : OP_LABEL[op]} · ${CAT_LABEL[cat]} · Asset ${assetLabel}`;
 
 /** An operation already stored with this phone-made id (sent twice): its receipt, or null. */
 async function earlierSubmission(c, clientId) {
   const r = (await c.query(
-    `SELECT t.reference, t.category, t.operation, coalesce(a.asset_no, t.new_asset_no || ' (new asset)') AS asset_label
+    `SELECT t.reference, t.category, t.operation, t.status, t.decided_by_user_id, coalesce(a.asset_no, t.new_asset_no || ' (new asset)') AS asset_label
        FROM transactions t LEFT JOIN assets a ON a.id = t.asset_id WHERE t.client_submission_id = $1`,
     [clientId]
   )).rows[0];
-  return r ? { reference: r.reference, summary: summaryText(r.category, r.operation, r.asset_label), duplicate: true } : null;
+  if (!r) return null;
+  return { reference: r.reference, summary: summaryText(r.category, r.operation, r.asset_label), recorded: r.status === "approved" && r.operation === "mnt" && !r.decided_by_user_id, duplicate: true };
 }
 
 async function submit(link, fields, files, requestId) {
@@ -420,13 +425,18 @@ async function submit(link, fields, files, requestId) {
     const s = v.state;
     const snap = (x) => x && { imei: x.imei, serialNumber: x.serialNumber, configured: x.configured, aiCamera: x.aiCamera, sim: x.sim };
     const before = { assetNo: s.assetNo || null, gps: snap(s.gps), dashcam: snap(s.dashcam), weightSensor: s.weightSensor, pwas: s.pwas };
+    // Maintenance: nothing to approve, recorded at once (no approver; nothing applied, nothing reserved).
+    const recorded = v.op === "mnt";
     const { rows } = await c.query(
       `INSERT INTO transactions (reference, technician_id, technician_name, ownership, asset_id,
               new_asset_reason, new_asset_no, new_asset_type, new_asset_chassis5, new_asset_plate,
               category, operation, new_device_id, new_sim_card_id, new_ai_camera_id,
               old_device_goes_to, old_sim_becomes, old_ai_goes_to, pwas_model, before_state, performed_at, notes, access_link_id,
-              client_submission_id, captured_offline)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+              client_submission_id, captured_offline,
+              status, decided_at, applied_changes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
+               CASE WHEN $26::boolean THEN 'approved' ELSE 'pending' END, CASE WHEN $26::boolean THEN now() END,
+               CASE WHEN $26::boolean THEN '{"devices":[],"sims":[],"configured":[],"opened":[],"closed":[]}'::jsonb END)
        RETURNING id`,
       [
         reference, v.tech.id, v.tech.display_name, f.ownership, v.newAsset ? null : s.id,
@@ -435,7 +445,7 @@ async function submit(link, fields, files, requestId) {
         v.cat, v.op, v.store.newDeviceId || null, v.store.newSimId || null, v.store.newAiId || null,
         v.store.oldDeviceGoesTo || null, v.store.oldSimBecomes || null, v.store.oldAiGoesTo || null, v.store.pwasModel || null,
         before, v.performed.toISOString(), f.notes, link ? link.id : null,
-        f.clientId || null, f.capturedOffline,
+        f.clientId || null, f.capturedOffline, recorded,
       ]
     );
     const txId = rows[0].id;
@@ -451,15 +461,19 @@ async function submit(link, fields, files, requestId) {
     }
     const assetLabel = s.assetNo || `${v.newAsset.no} (new asset)`;
     await audit.record(c, {
-      actor: { userId: null, label: `Technician ${v.tech.display_name}` }, action: "transaction.submitted", entityType: "transaction", entityId: txId,
-      entityLabel: reference, after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, reserved: v.reserve.length, capturedOffline: f.capturedOffline }, requestId,
+      actor: { userId: null, label: `Technician ${v.tech.display_name}` }, action: recorded ? "transaction.recorded" : "transaction.submitted", entityType: "transaction", entityId: txId,
+      entityLabel: reference,
+      after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, reserved: v.reserve.length, capturedOffline: f.capturedOffline, ...(recorded ? { approval: "not needed (maintenance)" } : {}) },
+      requestId,
     });
-    await notifications.create(c, {
-      type: "operation.submitted", permission: "operations.approve", link: `/admin/approvals.html?tx=${txId}`, entityType: "transaction", entityId: txId,
-      title: `New operation to review: ${OP_LABEL[v.op]} · ${CAT_LABEL[v.cat]} · ${assetLabel}`,
-      body: `${reference} submitted by ${v.tech.display_name}${f.capturedOffline ? " (recorded offline, sent later)" : ""}.`,
-    });
-    return { reference, summary: summaryText(v.cat, v.op, assetLabel) };
+    if (!recorded) {
+      await notifications.create(c, {
+        type: "operation.submitted", permission: "operations.approve", link: `/admin/approvals.html?tx=${txId}`, entityType: "transaction", entityId: txId,
+        title: `New operation to review: ${OP_LABEL[v.op]} · ${CAT_LABEL[v.cat]} · ${assetLabel}`,
+        body: `${reference} submitted by ${v.tech.display_name}${f.capturedOffline ? " (recorded offline, sent later)" : ""}.`,
+      });
+    }
+    return { reference, summary: summaryText(v.cat, v.op, assetLabel), recorded };
   });
 }
 

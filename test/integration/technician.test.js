@@ -133,7 +133,7 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
   test("a GPS New installation on an asset with nothing is stored, reserves its items and returns only the reference", async () => {
     const res = await submit({ assetId: ids["900-02-003"], category: "gps", operation: "new", newDeviceId: ids.gpsFree1, newSimId: ids.simFree1, notes: "Fitted behind the dashboard" }, { photos: 2 }).expect(201);
     assert.match(res.body.data.reference, /^TX-\d{4}-000001$/);
-    assert.deepEqual(Object.keys(res.body.data).sort(), ["reference", "summary"]);
+    assert.deepEqual(res.body.data, { reference: res.body.data.reference, summary: "New installation · GPS · Asset 900-02-003", recorded: false });
     const tx = (await q("SELECT status, category, operation, technician_name, new_device_id, new_sim_card_id FROM transactions"))[0];
     assert.deepEqual([tx.status, tx.category, tx.operation, tx.technician_name], ["pending", "gps", "new", "Test Tech One"]);
     assert.equal((await q("SELECT inventory_status FROM devices WHERE id = $1", [ids.gpsFree1]))[0].inventory_status, "reserved");
@@ -224,6 +224,37 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     await request(app).get(`/api/admin/transactions/${first.id}/photos/${photo.id}`).expect(401);
     await approver.get(`/api/admin/transactions/${simOp.id}/photos/${photo.id}`).expect(404);
     await request(app).get("/storage/uploads/" + (await q("SELECT storage_key FROM attachments LIMIT 1"))[0].storage_key).expect(404);
+  });
+
+  test("Maintenance (GPS, Dashcam, weight sensor, PWAS) is recorded at once, without approval", async () => {
+    await q("INSERT INTO pwas_units (asset_no, model, installed_source) VALUES ('900-02-001', 'TESTPWAS', 'import')");
+    const noPwas = await submit({ assetId: ids["900-02-003"], category: "pwas", operation: "mnt" }).expect(400);
+    assert.match(noPwas.body.errors[0].message, /no PWAS recorded\. Maintenance needs an installed PWAS/);
+    const notifiedBefore = (await q("SELECT count(*)::int AS n FROM notifications"))[0].n;
+    const pendingBefore = (await approver.get("/api/admin/transactions").expect(200)).body.data.counts.pending;
+
+    const pw = (await submit({ assetId: ids["900-02-001"], category: "pwas", operation: "mnt", notes: "Cleaned the sensor" }).expect(201)).body.data;
+    assert.deepEqual([pw.summary, pw.recorded], ["Maintenance · PWAS · Asset 900-02-001", true]);
+    const ws = (await submit({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "mnt" }).expect(201)).body.data;
+    const gps = (await submit({ assetId: ids["900-02-002"], category: "gps", operation: "mnt" }).expect(201)).body.data;
+    assert.deepEqual([ws.recorded, gps.recorded], [true, true]);
+    // Nothing waits: the next maintenance on the same equipment can follow straight away.
+    await submit({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "mnt" }).expect(201);
+
+    const rows = await q("SELECT status, decided_at IS NOT NULL AS decided, decided_by_user_id, applied_changes FROM transactions WHERE operation = 'mnt'");
+    assert.equal(rows.length, 4);
+    assert.ok(rows.every((r) => r.status === "approved" && r.decided && r.decided_by_user_id === null && r.applied_changes.devices.length === 0));
+    assert.equal((await q("SELECT count(*)::int AS n FROM notifications"))[0].n, notifiedBefore, "approvers are not notified");
+    assert.equal((await q("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'transaction.recorded'"))[0].n, 4);
+    assert.equal((await q("SELECT count(*)::int AS n FROM pwas_units WHERE asset_no = '900-02-001' AND removed_at IS NULL"))[0].n, 1, "the PWAS stays as it is");
+
+    const list = (await approver.get("/api/admin/transactions").expect(200)).body.data;
+    assert.equal(list.counts.pending, pendingBefore, "not in the approval queue");
+    const id = (await q("SELECT id FROM transactions WHERE reference = $1", [pw.reference]))[0].id;
+    const detail = (await approver.get(`/api/admin/transactions/${id}`).expect(200)).body.data;
+    assert.deepEqual([detail.status, detail.recordedWithoutApproval, detail.operationLabel, detail.decidedBy], ["approved", true, "Maintenance", null]);
+    assert.deepEqual(detail.after, [["PWAS", "Maintenance recorded — nothing changes"]]);
+    assert.equal((await admin.post(`/api/admin/transactions/${id}/approve`).send({}).expect(409)).body.message, "This operation was already approved");
   });
 
   test("the form switch: with TECHNICIAN_SUBMISSION_ENABLED off everything answers 503", async () => {

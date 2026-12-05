@@ -121,7 +121,9 @@
     if (t.status === "pending") {
       body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("lock"), el("p", { text: "The selected inventory is reserved. Validity is re-checked at the moment of approval." })]));
     } else {
-      var decided = (t.status === "approved" ? "Approved" : "Rejected") + " by " + (t.decidedBy || "—") + " on " + ui.formatDateTime(t.decidedAt);
+      var decided = t.recordedWithoutApproval
+        ? "Recorded without approval (maintenance changes nothing on the asset) on " + ui.formatDateTime(t.decidedAt)
+        : (t.status === "approved" ? "Approved" : "Rejected") + " by " + (t.decidedBy || "—") + " on " + ui.formatDateTime(t.decidedAt);
       var parts = [el("strong", { text: decided })];
       if (t.decisionReason) parts.push(" — “" + t.decisionReason + "”");
       if (t.fmsReference) parts.push(" · FMS Updates task " + t.fmsReference);

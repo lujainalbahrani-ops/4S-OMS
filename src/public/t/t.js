@@ -10,13 +10,15 @@
     gps: ["new", "sim", "dev", "rem", "cfg", "mnt"],
     dashcam: ["new", "sim", "dev", "rem", "cfg", "mnt", "ai"],
     weight_sensor: ["new", "rem", "mnt"],
-    pwas: ["new", "rem"],
+    pwas: ["new", "rem", "mnt"],
   };
   var OP_LABEL = { new: "New installation", sim: "SIM replacement", dev: "Device replacement", rem: "Removal", cfg: "Configuration", mnt: "Maintenance", ai: "Replace AI camera" };
   var CAT_LABEL = { gps: "GPS", dashcam: "Dashcam", weight_sensor: "Weight sensor", pwas: "PWAS" };
   var DEVICE_GOES_TO = [["available", "Available stock"], ["maintenance", "Maintenance"], ["defective", "Defective"]];
   var SIM_BECOMES = [["available", "Available"], ["defective", "Defective"]];
   var MAX_PHOTOS = 10;
+  // Maintenance changes nothing on the asset, so it does not wait for approval (decision 5 Dec 2026).
+  var MNT_NOTE = "Nothing changes on the asset, so no approval is needed: the work, photos and notes are recorded in the asset's history as soon as it is sent.";
 
   var $ = function (sel) { return document.querySelector(sel); };
   var Outbox = global.ItsOutbox;
@@ -267,8 +269,8 @@
     OPS[cat].forEach(function (op) {
       var label = OP_LABEL[op];
       if (cat === "weight_sensor" && op === "new") label = "Installation";
-      if (cat === "pwas") label = op === "new" ? "Install" : "Remove";
-      var wide = (cat === "dashcam" && op === "ai") || (cat === "weight_sensor" && op === "mnt");
+      if (cat === "pwas" && op !== "mnt") label = op === "new" ? "Install" : "Remove";
+      var wide = (cat === "dashcam" && op === "ai") || ((cat === "weight_sensor" || cat === "pwas") && op === "mnt");
       box.appendChild(el("button", { type: "button", className: wide ? "tops__wide" : null, "aria-pressed": String(state.op === op), text: label, onclick: function () { state.op = op; state.pick = {}; state.disp = {}; box.classList.remove("tops--bad"); render(); } }));
     });
   }
@@ -308,6 +310,7 @@
     if (cat === "pwas") {
       if (op === "new" && a.pwas) return name + " already has a PWAS installed. Use Remove if it has been taken off.";
       if (op === "rem" && !a.pwas) return name + " has no PWAS recorded. Use Install instead.";
+      if (op === "mnt" && !a.pwas) return name + " has no PWAS recorded. Maintenance needs an installed PWAS.";
       return null;
     }
     var cur = a[cat];
@@ -428,7 +431,7 @@
     var cat = state.category;
     var op = state.op;
     if (!a || !op) {
-      box.appendChild(el("div", { className: "thint", text: cat === "pwas" ? "Choose the asset and Install or Remove." : "Choose the asset and the operation. The form then shows only the fields that operation needs." }));
+      box.appendChild(el("div", { className: "thint", text: cat === "pwas" ? "Choose the asset and Install, Remove or Maintenance." : "Choose the asset and the operation. The form then shows only the fields that operation needs." }));
       return;
     }
     var stop = blocker(a, cat, op);
@@ -440,7 +443,7 @@
     }
     var name = a.assetNo;
     if (cat === "weight_sensor") {
-      var ws = op === "new" ? "After approval, " + name + " will be recorded as having a weight sensor." + (!a.gps && gpsNewWaiting(a) ? " Installed together with the GPS (" + gpsNewWaiting(a).reference + "), which is approved first." : "") : op === "rem" ? "After approval, " + name + " will be recorded as having no weight sensor." : "Maintenance on the weight sensor of " + name + ". Nothing changes on the asset; the work is recorded after approval.";
+      var ws = op === "new" ? "After approval, " + name + " will be recorded as having a weight sensor." + (!a.gps && gpsNewWaiting(a) ? " Installed together with the GPS (" + gpsNewWaiting(a).reference + "), which is approved first." : "") : op === "rem" ? "After approval, " + name + " will be recorded as having no weight sensor." : "Maintenance on the weight sensor of " + name + ". " + MNT_NOTE;
       box.appendChild(field("Weight sensor", el("div", { className: "tcard tcard--solid" }, [ws, el("div", { className: "tnote", text: "No serial number, inventory item or SIM card is needed." })])));
       return;
     }
@@ -453,7 +456,10 @@
         other.addEventListener("input", function () { state.pwasModel = other.value.trim(); });
         box.appendChild(field("PWAS model", el("div", { className: "tfield" }, [sel, other]), true));
       }
-      box.appendChild(field("PWAS", el("div", { className: "tcard tcard--solid", text: op === "new" ? "After approval, " + name + " will be recorded as having a PWAS installed." : "After approval, " + name + " will be recorded as having no PWAS." })));
+      var pw = op === "new" ? "After approval, " + name + " will be recorded as having a PWAS installed."
+        : op === "rem" ? "After approval, " + name + " will be recorded as having no PWAS."
+          : "Maintenance on the PWAS of " + name + (a.pwas && a.pwas.model ? " (" + a.pwas.model + ")" : "") + ". " + MNT_NOTE;
+      box.appendChild(field("PWAS", el("div", { className: "tcard tcard--solid", text: pw })));
       return;
     }
     var cur = a[cat];
@@ -490,7 +496,7 @@
     }
     if (op === "mnt") {
       box.appendChild(currentCard(cur));
-      box.appendChild(el("div", { className: "tnote", text: "Maintenance only — the installed device and SIM stay as they are. The work, photos and notes are recorded in the asset's history after approval." }));
+      box.appendChild(el("div", { className: "tnote", text: "Maintenance only — the installed device and SIM stay as they are. " + MNT_NOTE }));
     }
     if (op === "ai") {
       box.appendChild(field("Current AI camera", el("div", { className: "tcard" }, [el("h5", { text: "AI camera" }), el("div", { className: "mono", text: cur.aiCamera }), el("div", { className: "tnote", text: "on Dashcam " + cur.imei })])));
@@ -500,9 +506,12 @@
     }
   }
 
+  function submitLabel() { return state.op === "mnt" ? "Record maintenance" : "Submit for approval"; }
   function render() {
     renderOps();
     renderDyn();
+    var btn = $("[data-submit]");
+    if (btn.textContent !== "Submitting…") btn.textContent = submitLabel();
   }
 
   // --------------------------------------------------------------- photos
@@ -592,7 +601,7 @@
     add("performedAt", new Date($("[data-date]").value).toISOString());
     add("notes", $("[data-notes]").value.trim());
     var techSel = $("[data-tech]");
-    var opLabel = state.category === "pwas" ? (state.op === "new" ? "Install" : "Remove") : state.category === "weight_sensor" && state.op === "new" ? "Installation" : OP_LABEL[state.op];
+    var opLabel = state.category === "pwas" && state.op !== "mnt" ? (state.op === "new" ? "Install" : "Remove") : state.category === "weight_sensor" && state.op === "new" ? "Installation" : OP_LABEL[state.op];
     return {
       clientId: state.editing || newClientId(),
       createdAt: new Date().toISOString(),
@@ -655,9 +664,9 @@
     var sent = kind === "sent";
     $("[data-receipt-tick]").textContent = sent ? "✓" : "⏳";
     $("[data-receipt-tick]").className = "treceipt__tick" + (sent ? "" : " treceipt__tick--saved");
-    $("[data-receipt-title]").textContent = sent ? "Submitted for approval" : "Saved on this phone";
+    $("[data-receipt-title]").textContent = sent ? (r.recorded ? "Maintenance recorded" : "Submitted for approval") : "Saved on this phone";
     $("[data-receipt-text]").textContent = sent
-      ? "Keep this reference for your records."
+      ? (r.recorded ? "No approval is needed for maintenance. " : "") + "Keep this reference for your records."
       : "There is no signal. It will be sent by itself when the phone has signal again: keep the form open, or open it again when you have signal. Do not clear the browser data.";
     $("[data-ref]").textContent = sent ? r.reference : "";
     $("[data-ref]").hidden = !sent;
@@ -714,7 +723,7 @@
       if (state.asset) { try { state.asset = await loadAssetState(state.asset.id); state.pick = {}; render(); } catch (x) { /* ignore */ } }
     } finally {
       btn.disabled = false;
-      btn.textContent = "Submit for approval";
+      btn.textContent = submitLabel();
     }
   }
   function resetForm() {
@@ -834,7 +843,7 @@
       return { file: file, url: URL.createObjectURL(file) };
     });
     renderAsset(); renderPhotos(); render();
-    showErrors(["Not accepted when it was sent: " + (x.message || "") + " Fix it and press Submit for approval."]);
+    showErrors(["Not accepted when it was sent: " + (x.message || "") + " Fix it and press " + submitLabel() + "."]);
   }
 
   /** Send what is waiting (page open). Also asked of the service worker for when the page is closed. */

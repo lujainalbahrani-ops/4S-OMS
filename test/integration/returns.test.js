@@ -240,20 +240,23 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
   });
 
   test("Operations report: filters, technician summary, export, and the asset's operations history", async () => {
-    // One more operation by the second technician, rejected.
-    const extra = await submit({ technicianId: ids.tech2, assetId: ids["901-01-003"], category: "gps", operation: "mnt" });
+    // Two more operations by the second technician: a Configuration, rejected, and a Maintenance,
+    // recorded at once without approval (it changes nothing on the asset).
+    const extra = await submit({ technicianId: ids.tech2, assetId: ids["901-01-003"], category: "gps", operation: "cfg", performedAt: new Date(Date.now() - 7200_000).toISOString() });
     await admin.post(`/api/admin/transactions/${extra}/reject`).send({ reason: "No photo of the work" }).expect(200);
+    const mnt = await submit({ technicianId: ids.tech2, assetId: ids["901-01-003"], category: "gps", operation: "mnt" });
+    await admin.post(`/api/admin/transactions/${mnt}/reject`).send({ reason: "Too late" }).expect(409);
 
     await operator.get("/api/admin/operations").expect(403); // Operators: no Operations screen (roles sheet)
     const all = (await tga.get("/api/admin/operations").expect(200)).body.data;
-    assert.ok(all.kpis.total >= 9);
+    assert.ok(all.kpis.total >= 10);
     const t2 = all.technicians.find((t) => t.technician === "Test Tech Three");
-    assert.deepEqual([t2.total, t2.mnt, t2.rejected], [1, 1, 1]);
+    assert.deepEqual([t2.total, t2.cfg, t2.mnt, t2.rejected, t2.approved, t2.pending], [2, 1, 1, 1, 1, 0]);
     assert.equal(all.total.total, all.kpis.total);
     assert.ok(all.technicianNames.includes("Test Tech Two"));
 
     const byTech = (await tga.get("/api/admin/operations?technician=Test%20Tech%20Three").expect(200)).body.data;
-    assert.deepEqual([byTech.kpis.total, byTech.items[0].reviewer, byTech.items[0].operationLabel], [1, "Test Admin", "Maintenance"]);
+    assert.deepEqual(byTech.items.map((i) => [i.operationLabel, i.status, i.reviewer]), [["Maintenance", "approved", "No approval needed"], ["Configuration", "rejected", "Test Admin"]]);
     const drill = (await tga.get("/api/admin/operations?drillTechnician=Test%20Tech%20Two&drillOperation=dev").expect(200)).body.data;
     assert.ok(drill.items.length >= 2 && drill.items.every((i) => i.operation === "dev" && i.technician === "Test Tech Two"));
     const today = new Date().toISOString().slice(0, 10);
@@ -267,7 +270,10 @@ describe("Sprint 4 part 2 - returns, reversal, BQ FLEET links and operations", {
     assert.equal(file.body.subarray(0, 2).toString(), "PK");
 
     const asset = (await tga.get(`/api/admin/assets/${ids["901-01-003"]}`).expect(200)).body.data;
-    assert.deepEqual(asset.operations.map((o) => [o.operationLabel, o.status, o.technician]).slice(0, 1), [["Maintenance", "rejected", "Test Tech Three"]]);
+    assert.deepEqual(
+      asset.operations.filter((o) => o.technician === "Test Tech Three").map((o) => [o.operationLabel, o.status, o.technician, o.recordedWithoutApproval]),
+      [["Maintenance", "approved", "Test Tech Three", true], ["Configuration", "rejected", "Test Tech Three", false]]
+    );
     assert.ok(asset.operations.some((o) => o.operationLabel === "New installation" && o.status === "approved"));
   });
 });

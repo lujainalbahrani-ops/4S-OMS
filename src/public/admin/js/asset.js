@@ -165,7 +165,7 @@
       if (o.status !== "pending" && o.decidedBy) meta.push((o.status === "approved" ? "approved by " : "rejected by ") + o.decidedBy);
       return {
         at: String(o.performedAt), kind: o.status, ref: o.reference, id: o.id,
-        title: o.categoryLabel + " " + o.operationLabel + " — " + OP_STATUS[o.status] + (o.returned ? " (returned)" : ""),
+        title: o.categoryLabel + " " + o.operationLabel + " — " + (o.recordedWithoutApproval ? "recorded (no approval needed)" : OP_STATUS[o.status]) + (o.returned ? " (returned)" : ""),
         meta: meta.join(" · ") + (o.status === "rejected" && o.decisionReason ? " — “" + o.decisionReason + "”" : ""),
       };
     });

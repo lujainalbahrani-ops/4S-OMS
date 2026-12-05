@@ -280,6 +280,7 @@ async function get(id, principal = null) {
       decisionReason: o.decision_reason,
       returned: o.is_returned,
       reversed: o.was_reversed,
+      recordedWithoutApproval: o.status === "approved" && o.operation === "mnt" && !o.decided_by,
     })),
   };
 }

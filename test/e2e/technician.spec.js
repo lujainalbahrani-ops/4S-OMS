@@ -20,6 +20,8 @@ function database() {
 test.beforeEach(() => {
   test.skip(process.env.E2E_NO_DB === "1" || !PASSWORD, "needs the local test database");
 });
+// Each test makes the (one) technician link, which replaces the other's: one after the other.
+test.describe.configure({ mode: "serial" });
 
 test("offline mode: the form opens without signal, keeps the operation on the phone and sends it later", async ({ page, context }) => {
   const db = database();
@@ -87,6 +89,50 @@ test("offline mode: the form opens without signal, keeps the operation on the ph
     }
     if (made.device) await db.query("DELETE FROM devices WHERE id = $1", [made.device]);
     if (made.sim) await db.query("DELETE FROM sim_cards WHERE id = $1", [made.sim]);
+    if (made.asset) await db.query("DELETE FROM assets WHERE id = $1", [made.asset]);
+    if (made.tech) await db.query("DELETE FROM technicians WHERE id = $1", [made.tech]);
+  }
+});
+
+test("PWAS Maintenance is offered when a PWAS is installed and is recorded at once, without approval", async ({ page }) => {
+  const db = database();
+  const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
+  const assetNo = `E2E-P${tag}`;
+  const made = {};
+  try {
+    made.tech = (await db.query("INSERT INTO technicians (display_name) VALUES ($1) RETURNING id", [`E2E PWAS ${tag}`])).rows[0].id;
+    made.asset = (await db.query("INSERT INTO assets (asset_no, description) VALUES ($1, 'E2E TRUCK') RETURNING id", [assetNo])).rows[0].id;
+    await db.query("INSERT INTO pwas_units (asset_no, model, installed_source) VALUES ($1, 'E2E-PWAS', 'import')", [assetNo]);
+
+    await page.goto("/admin/login.html");
+    await page.getByLabel("Email").fill(EMAIL);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/admin\/$/);
+    const key = (await (await page.request.post("/api/admin/technician-link", { data: {} })).json()).data.key;
+
+    await page.goto(`/t/#k=${key}`);
+    await page.locator("[data-tech]").selectOption({ label: `E2E PWAS ${tag}` });
+    await page.locator("[data-asset-q]").fill(assetNo);
+    await page.locator("[data-asset-results] button", { hasText: assetNo }).dispatchEvent("mousedown");
+    await expect(page.locator("[data-asset-chosen]")).toContainText(assetNo); // loaded (choosing an asset resets the operation)
+    await page.locator("[data-category] button", { hasText: "PWAS" }).click();
+    await expect(page.locator("[data-ops] button")).toHaveText(["Install", "Remove", "Maintenance"]);
+    await page.locator("[data-ops] button", { hasText: "Maintenance" }).click();
+    await expect(page.locator("[data-dyn]")).toContainText(`Maintenance on the PWAS of ${assetNo} (E2E-PWAS). Nothing changes on the asset, so no approval is needed`);
+    await page.locator("[data-photo-input]").setInputFiles({ name: "site.png", mimeType: "image/png", buffer: PNG });
+    await page.getByRole("button", { name: "Record maintenance" }).click();
+    await expect(page.getByRole("heading", { name: "Maintenance recorded" })).toBeVisible();
+    await expect(page.locator("[data-summary]")).toHaveText(`Maintenance · PWAS · Asset ${assetNo}`);
+    const tx = (await db.query("SELECT status, decided_by_user_id FROM transactions WHERE asset_id = $1", [made.asset])).rows;
+    expect(tx).toEqual([{ status: "approved", decided_by_user_id: null }]);
+  } finally {
+    const txIds = (await db.query("SELECT id FROM transactions WHERE asset_id = $1", [made.asset || null])).rows.map((r) => r.id);
+    if (txIds.length) {
+      await db.query("DELETE FROM attachments WHERE transaction_id = ANY($1::uuid[])", [txIds]);
+      await db.query("DELETE FROM transactions WHERE id = ANY($1::uuid[])", [txIds]);
+    }
+    await db.query("DELETE FROM pwas_units WHERE asset_no = $1", [assetNo]);
     if (made.asset) await db.query("DELETE FROM assets WHERE id = $1", [made.asset]);
     if (made.tech) await db.query("DELETE FROM technicians WHERE id = $1", [made.tech]);
   }

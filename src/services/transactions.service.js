@@ -17,9 +17,12 @@ const SIM_TO = { available: "Available", defective: "Defective", public: "Public
 
 function opLabel(cat, op) {
   if (cat === "weight_sensor" && op === "new") return "Installation";
-  if (cat === "pwas") return op === "new" ? "Install" : "Remove";
+  if (cat === "pwas" && op !== "mnt") return op === "new" ? "Install" : "Remove";
   return OP_LABEL[op];
 }
+
+/** Maintenance changes nothing on the asset, so it is recorded at once without approval (decision 5 Dec 2026). */
+const recordedWithoutApproval = (r) => r.status === "approved" && r.operation === "mnt" && !r.decided_by_user_id;
 
 const SELECT = `
   SELECT t.*, a.asset_no, a.description, a.maker,
@@ -59,6 +62,7 @@ function summary(r) {
     // Returned by an Operator and waiting for the approver's decision / reversed at least once (CR-5).
     returned: Boolean(r.is_returned),
     reversed: Boolean(r.was_reversed),
+    recordedWithoutApproval: recordedWithoutApproval(r),
   };
 }
 
@@ -96,7 +100,7 @@ function compare(r) {
   }
   if (cat === "pwas") {
     before.push(["PWAS", b.pwas ? `Installed · ${b.pwas.model}` : "Not installed"]);
-    after.push(["PWAS", op === "new" ? `Installed · ${r.pwas_model} (on approval)` : "Not installed (on approval)"]);
+    after.push(["PWAS", op === "new" ? `Installed · ${r.pwas_model} (on approval)` : op === "rem" ? "Not installed (on approval)" : "Maintenance recorded — nothing changes"]);
     return { before, after };
   }
   const cur = b[cat];
@@ -179,4 +183,4 @@ async function photo(transactionId, photoId) {
   return rows[0];
 }
 
-module.exports = { list, get, photo, compare, SELECT, CAT_LABEL, opLabel };
+module.exports = { list, get, photo, compare, SELECT, CAT_LABEL, opLabel, recordedWithoutApproval };
