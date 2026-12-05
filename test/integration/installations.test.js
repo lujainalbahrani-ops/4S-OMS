@@ -116,6 +116,8 @@ describe("Installation sheet import", { skip: !hasTestDatabase && NO_DB_REASON }
     assert.deepEqual(list.items.map((a) => a.assetNo), ["900-01-001", "900-01-002", "900-01-004", "RENT 1234-ABC"]);
     const a1 = list.items[0];
     assert.deepEqual([a1.gpsInstalled, a1.dashcamInstalled, a1.weightSensor, a1.department.name, a1.driver.badge], [true, true, true, "MGS Project", "90001"]);
+    const ws = await q("SELECT technician_name FROM equipment_records WHERE asset_id = $1", [ids["900-01-001"]]);
+    assert.deepEqual(ws, [{ technician_name: "Tester" }], "the weight sensor gets the row's Technician Name");
     const rent = list.items[3];
     assert.deepEqual([rent.inBqFleet, rent.department.name, rent.dashcamInstalled], [false, "Rig Move", false]);
     assert.equal((await operator.get("/api/admin/assets?dashcam=yes").expect(200)).body.data.total, 2);

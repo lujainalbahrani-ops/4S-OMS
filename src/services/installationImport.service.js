@@ -350,7 +350,7 @@ async function plan(c, parsed) {
 
     // Weight sensor (added only; the import never removes one).
     act.weight = r.weight && !(asset && weights.has(asset.id));
-    if (act.weight) out.weightAdd += 1;
+    if (act.weight) { act.weightTechnician = r.technician; out.weightAdd += 1; }
 
     // Department
     if (r.dept) {
@@ -496,7 +496,7 @@ async function apply(principal, { buffer, fileName }, requestId) {
       }
       // Weight sensor
       if (r.weight) {
-        await c.query("INSERT INTO equipment_records (asset_id, equipment_type, source, import_batch_id) VALUES ($1, 'weight_sensor', 'import', $2)", [assetId, batchId]);
+        await c.query("INSERT INTO equipment_records (asset_id, equipment_type, source, import_batch_id, technician_name) VALUES ($1, 'weight_sensor', 'import', $2, $3)", [assetId, batchId, r.weightTechnician || null]);
       }
       // Department (with history)
       if (r.dept) {

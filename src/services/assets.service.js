@@ -41,6 +41,14 @@ function summaryDto(r) {
   };
 }
 
+const LIST_JOINS = `
+    FROM assets a
+    LEFT JOIN departments d ON d.id = a.department_id
+    LEFT JOIN driver_assignments da ON da.asset_id = a.id AND da.ended_at IS NULL
+    LEFT JOIN employees e ON e.id = da.employee_id
+    LEFT JOIN LATERAL (SELECT expiry_date, document_type FROM asset_documents x
+                        WHERE x.asset_id = a.id AND x.expiry_date IS NOT NULL ORDER BY x.expiry_date LIMIT 1) nx ON true`;
+
 const LIST_SELECT = `
   SELECT a.*, d.name AS department_name,
          e.id AS driver_id, e.badge AS driver_badge, e.full_name AS driver_name,
@@ -49,16 +57,57 @@ const LIST_SELECT = `
          EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = 'dashcam' AND i.removed_at IS NULL) AS dashcam_installed,
          EXISTS (SELECT 1 FROM equipment_records w WHERE w.asset_id = a.id AND w.equipment_type = 'weight_sensor' AND w.removed_at IS NULL) AS weight_sensor,
          EXISTS (SELECT 1 FROM pwas_units p WHERE p.asset_no = upper(replace(a.asset_no, ' ', '')) AND p.removed_at IS NULL) AS pwas_installed
-    FROM assets a
-    LEFT JOIN departments d ON d.id = a.department_id
-    LEFT JOIN driver_assignments da ON da.asset_id = a.id AND da.ended_at IS NULL
-    LEFT JOIN employees e ON e.id = da.employee_id
-    LEFT JOIN LATERAL (SELECT expiry_date, document_type FROM asset_documents x
-                        WHERE x.asset_id = a.id AND x.expiry_date IS NOT NULL ORDER BY x.expiry_date LIMIT 1) nx ON true`;
+  ${LIST_JOINS}`;
+
+// The Excel export: every asset detail, with what is installed now. Each join gives at most one
+// row (one current driver, GPS, Dashcam, weight sensor and PWAS per asset; one document per type).
+// Weight sensor / PWAS date: the day of the technician's operation; the installation sheet and the
+// PWAS file have no such date (their record date is the import), so imported ones stay empty.
+const DOC_EXPIRY = (alias) => `coalesce(to_char(${alias}.expiry_date, 'YYYY-MM-DD'), nullif(concat_ws('/', ${alias}.exp_month, ${alias}.exp_year), ''))`;
+const RIYADH_DAY = (col) => `to_char(${col} AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM-DD')`;
+const EXPORT_SELECT = `
+  SELECT a.source_sn, a.asset_no, a.maker, a.description, a.use_text, a.chassis_full, a.model_year, a.color, a.serial_registration_no,
+         a.plate_no_ar, a.plate_no_en,
+         ${DOC_EXPIRY("reg")} AS registration_expiry, ${DOC_EXPIRY("mv")} AS mvpi_expiry, ${DOC_EXPIRY("oc")} AS operation_card_expiry,
+         d.name AS department_name,
+         e.badge AS driver_badge, e.full_name AS driver_name, e.position AS driver_position, e.id_number AS driver_id_number, e.mobile AS driver_mobile,
+         (g.id IS NOT NULL) AS gps_installed, to_char(g.installed_on, 'YYYY-MM-DD') AS gps_installed_on, gd.imei AS gps_imei,
+         gd.configuration_status AS gps_configuration, gs.iccid AS gps_iccid, gs.msisdn AS gps_msisdn, gs.profile AS gps_sim_profile,
+         g.technician_name AS gps_technician,
+         (w.id IS NOT NULL) AS weight_installed, w.technician_name AS weight_technician,
+         CASE WHEN w.source = 'technician' THEN ${RIYADH_DAY("coalesce(tw.performed_at, w.installed_at)")} END AS weight_installed_on,
+         (p.id IS NOT NULL) AS pwas_installed, p.model AS pwas_model, p.technician_name AS pwas_technician,
+         CASE WHEN p.installed_source = 'technician' THEN ${RIYADH_DAY("coalesce(tp.performed_at, p.installed_at)")} END AS pwas_installed_on,
+         (dc.id IS NOT NULL) AS dashcam_installed, to_char(dc.installed_on, 'YYYY-MM-DD') AS dashcam_installed_on, dd.imei AS dashcam_imei,
+         dd.serial_number AS dashcam_serial, dd.configuration_status AS dashcam_configuration, ai.serial_number AS ai_camera_no,
+         ds.iccid AS dashcam_iccid, ds.msisdn AS dashcam_msisdn, dc.technician_name AS dashcam_technician
+  ${LIST_JOINS}
+    LEFT JOIN asset_documents reg ON reg.asset_id = a.id AND reg.document_type = 'registration'
+    LEFT JOIN asset_documents mv ON mv.asset_id = a.id AND mv.document_type = 'mvpi'
+    LEFT JOIN asset_documents oc ON oc.asset_id = a.id AND oc.document_type = 'operation_card'
+    LEFT JOIN installations g ON g.asset_id = a.id AND g.device_type = 'gps' AND g.removed_at IS NULL
+    LEFT JOIN devices gd ON gd.id = g.device_id
+    LEFT JOIN sim_cards gs ON gs.id = g.sim_card_id
+    LEFT JOIN equipment_records w ON w.asset_id = a.id AND w.equipment_type = 'weight_sensor' AND w.removed_at IS NULL
+    LEFT JOIN transactions tw ON tw.id = w.installed_by_transaction_id
+    LEFT JOIN pwas_units p ON p.asset_no = upper(replace(a.asset_no, ' ', '')) AND p.removed_at IS NULL
+    LEFT JOIN transactions tp ON tp.id = p.transaction_id
+    LEFT JOIN installations dc ON dc.asset_id = a.id AND dc.device_type = 'dashcam' AND dc.removed_at IS NULL
+    LEFT JOIN devices dd ON dd.id = dc.device_id
+    LEFT JOIN devices ai ON ai.id = dc.ai_camera_id
+    LEFT JOIN sim_cards ds ON ds.id = dc.sim_card_id`;
+
+/** Every matching asset with all its details, for the Excel export (the fleet is a few thousand rows). */
+async function exportRows(filters = {}) {
+  const { whereSql, params } = filterSql(filters);
+  const { rows } = await db.query(`${EXPORT_SELECT} ${whereSql} ORDER BY a.asset_no LIMIT 20000`, params);
+  return rows;
+}
 
 const INSTALLED = (type) => `EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = '${type}' AND i.removed_at IS NULL)`;
 
-async function list({ q, departmentId, noDepartment, scope = "installed", presence, dashcam, expiry, page = 1, pageSize = 50, all = false } = {}) {
+/** The list filters as a WHERE clause over LIST_JOINS (aliases a, d, e, nx). */
+function filterSql({ q, departmentId, noDepartment, scope = "installed", presence, dashcam, expiry } = {}) {
   const where = [];
   const params = [];
   const add = (sql, value) => {
@@ -81,8 +130,11 @@ async function list({ q, departmentId, noDepartment, scope = "installed", presen
   if (presence === "missing") where.push("NOT a.source_present");
   if (expiry === "expired") where.push("nx.expiry_date < current_date");
   if (expiry === "soon") where.push(`nx.expiry_date BETWEEN current_date AND current_date + ${EXPIRY_SOON_DAYS}`);
-  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  return { whereSql: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
+}
 
+async function list({ page = 1, pageSize = 50, all = false, ...filters } = {}) {
+  const { whereSql, params } = filterSql(filters);
   if (all) {
     // Export: every matching asset (the fleet is a few thousand rows).
     const { rows } = await db.query(`${LIST_SELECT} ${whereSql} ORDER BY a.asset_no LIMIT 20000`, params);
@@ -356,4 +408,4 @@ async function unassignDriver(principal, id, requestId, { endReason = "unassigne
   return get(id, principal);
 }
 
-module.exports = { list, get, setDepartment, assignDriver, unassignDriver };
+module.exports = { list, exportRows, get, setDepartment, assignDriver, unassignDriver };

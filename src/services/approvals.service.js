@@ -124,7 +124,10 @@ async function approve(principal, id, requestId) {
       if (op === "new") {
         if (s.weightSensor) throw changed(`${name} has a weight sensor already.`);
         if (!s.gps) throw changed(`${name} has no GPS installed any more.`);
-        await c.query("INSERT INTO equipment_records (asset_id, equipment_type, source, installed_by_transaction_id) VALUES ($1, 'weight_sensor', 'technician', $2)", [assetId, t.id]);
+        await c.query(
+          "INSERT INTO equipment_records (asset_id, equipment_type, source, installed_by_transaction_id, technician_name) VALUES ($1, 'weight_sensor', 'technician', $2, $3)",
+          [assetId, t.id, t.technician_name]
+        );
       } else {
         if (!s.weightSensor) throw changed(`${name} has no weight sensor any more.`);
         if (op === "rem") await c.query("UPDATE equipment_records SET removed_at = now(), removed_by_transaction_id = $2 WHERE asset_id = $1 AND equipment_type = 'weight_sensor' AND removed_at IS NULL", [assetId, t.id]);
@@ -132,7 +135,10 @@ async function approve(principal, id, requestId) {
     } else if (cat === "pwas") {
       if (op === "new") {
         if (s.pwas) throw changed(`${name} has a PWAS already.`);
-        await c.query("INSERT INTO pwas_units (asset_no, model, installed_source, transaction_id, created_by_user_id) VALUES (upper($1), $2, 'technician', $3, $4)", [name.replace(/\s+/g, ""), t.pwas_model, t.id, principal.userId]);
+        await c.query(
+          "INSERT INTO pwas_units (asset_no, model, installed_source, transaction_id, created_by_user_id, technician_name) VALUES (upper($1), $2, 'technician', $3, $4, $5)",
+          [name.replace(/\s+/g, ""), t.pwas_model, t.id, principal.userId, t.technician_name]
+        );
       } else {
         if (!s.pwas) throw changed(`${name} has no PWAS any more.`);
         await c.query(

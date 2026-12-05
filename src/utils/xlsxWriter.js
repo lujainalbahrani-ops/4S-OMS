@@ -10,6 +10,7 @@ const { zipSync, strToU8 } = require("fflate");
  *   kind "date"  -> "YYYY-MM-DD" values stored as real Excel dates
  *   kind "general" (default) -> text or numbers as given
  *   list         -> drop-down of allowed values on the column
+ *   headerFill   -> header colour of the column, "FFRRGGBB" (default dark grey)
  *   notes        -> a sheet with one line of text per row instead of a table
  * Cells are inline strings, so no value ever becomes a formula.
  */
@@ -30,24 +31,28 @@ function colName(i) {
   return s;
 }
 
-// Style ids in cellXfs below.
+// Style ids in cellXfs below; header colours of their own (column.headerFill) follow from id 5.
 const S = { header: 1, text: 2, date: 3, wrap: 4 };
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+const solid = (rgb) => `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+const headerXf = (fillId) => `<xf numFmtId="49" fontId="1" fillId="${fillId}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>`;
+function stylesXml(headerFills) {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F3437"/><bgColor indexed="64"/></patternFill></fill></fills>
+<fills count="${3 + headerFills.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${solid("FF2F3437")}${headerFills.map(solid).join("")}</fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="5">
+<cellXfs count="${5 + headerFills.length}">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>
+${headerXf(2)}
 <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>${headerFills.map((_, i) => headerXf(3 + i)).join("")}
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
+}
 
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
 function excelDate(v) {
@@ -66,11 +71,11 @@ function cellXml(ref, v, kind) {
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
 }
 
-function tableSheet({ columns, rows = [] }) {
+function tableSheet({ columns, rows = [] }, headerStyle = () => S.header) {
   const cols = columns
     .map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || 16}" customWidth="1" style="${c.kind === "text" ? S.text : c.kind === "date" ? S.date : 0}"/>`)
     .join("");
-  const head = columns.map((c, i) => `<c r="${colName(i)}1" s="${S.header}" t="inlineStr"><is><t>${esc(c.header)}</t></is></c>`).join("");
+  const head = columns.map((c, i) => `<c r="${colName(i)}1" s="${headerStyle(c)}" t="inlineStr"><is><t>${esc(c.header)}</t></is></c>`).join("");
   const body = rows
     .map((row, r) => `<row r="${r + 2}">${columns.map((c, i) => cellXml(`${colName(i)}${r + 2}`, row[i], c.kind)).join("")}</row>`)
     .join("");
@@ -103,15 +108,17 @@ function buildWorkbook(sheets, { mtime } = {}) {
   const ct = "application/vnd.openxmlformats-officedocument.spreadsheetml";
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const sheetName = (n) => esc(String(n).replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+  const headerFills = [...new Set(sheets.flatMap((s) => (s.columns || []).map((c) => c.headerFill).filter((f) => /^FF[0-9A-F]{6}$/.test(f || ""))))];
+  const headerStyle = (c) => (headerFills.includes(c.headerFill) ? 5 + headerFills.indexOf(c.headerFill) : S.header);
   const files = {
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${ct}.worksheet+xml"/>`).join("")}</Types>`,
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets>${sheets.map((s, i) => `<sheet name="${sheetName(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>${sheets.some((s) => s.rows && s.rows.length) ? `<definedNames>${sheets.map((s, i) => (s.rows && s.rows.length ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${sheetName(s.name)}'!$A$1:$${colName(s.columns.length - 1)}$${s.rows.length + 1}</definedName>` : "")).join("")}</definedNames>` : ""}</workbook>`,
     "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
-    "xl/styles.xml": STYLES,
+    "xl/styles.xml": stylesXml(headerFills),
   };
   sheets.forEach((s, i) => {
-    files[`xl/worksheets/sheet${i + 1}.xml`] = s.notes ? notesSheet(s.notes) : tableSheet(s);
+    files[`xl/worksheets/sheet${i + 1}.xml`] = s.notes ? notesSheet(s.notes) : tableSheet(s, headerStyle);
   });
   const opts = mtime ? { mtime } : {};
   return Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, [strToU8(v), opts]]))));

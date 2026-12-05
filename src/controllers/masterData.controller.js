@@ -8,11 +8,66 @@ const employees = require("../services/employees.service");
 const assets = require("../services/assets.service");
 const googleAuth = require("../services/googleAuth.service");
 const fleetSync = require("../services/fleetSync.service");
+const { buildWorkbook } = require("../utils/xlsxWriter");
 
 /** Departments, employees (BQ EMP import), assets and the Google / BQ FLEET integration. */
 
 const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
 const INTEGRATIONS_PAGE = "/admin/integrations.html";
+
+// Assets "Export to Excel": the columns of the old installation sheet, section by section
+// (decision 5 Dec 2026). What is not installed leaves its section empty apart from "No".
+const yesNo = (v) => (v ? "Yes" : "No");
+const CONFIG = { configured: "Configured", requires_configuration: "Requires configuration" };
+const PROFILE = { m2mlight: "M2MLight", public: "Public", private_individual: "Private individual" };
+const SECTION = { fleet: "FF1F4E79", dept: "FF5B3A8C", driver: "FF385723", gps: "FF0B5563", weight: "FF7F6000", pwas: "FF843C0C", dashcam: "FF7A1F3D" };
+const xcol = (section, header, width, value, kind) => ({ col: { header, width, kind, headerFill: SECTION[section] }, value });
+const ASSET_EXPORT = [
+  xcol("fleet", "SN", 7, (r) => r.source_sn),
+  xcol("fleet", "Asset No.", 14, (r) => r.asset_no, "text"),
+  xcol("fleet", "Maker", 14, (r) => r.maker),
+  xcol("fleet", "Description", 24, (r) => r.description),
+  xcol("fleet", "Use", 16, (r) => r.use_text),
+  xcol("fleet", "Chassis No.", 22, (r) => r.chassis_full, "text"),
+  xcol("fleet", "M. Year", 8, (r) => r.model_year),
+  xcol("fleet", "Color", 10, (r) => r.color),
+  xcol("fleet", "Serial Reg. No.", 14, (r) => r.serial_registration_no, "text"),
+  xcol("fleet", "Plate No. (AR)", 14, (r) => r.plate_no_ar),
+  xcol("fleet", "Plate No. (EN)", 14, (r) => r.plate_no_en),
+  xcol("fleet", "Registration Expiry", 14, (r) => r.registration_expiry, "date"),
+  xcol("fleet", "MVPI Expiry", 12, (r) => r.mvpi_expiry, "date"),
+  xcol("fleet", "Operation Card Expiry", 14, (r) => r.operation_card_expiry, "date"),
+  xcol("dept", "Location/Dept", 24, (r) => r.department_name),
+  xcol("driver", "Badge No", 10, (r) => r.driver_badge, "text"),
+  xcol("driver", "Driver Name", 26, (r) => r.driver_name),
+  xcol("driver", "Position", 18, (r) => r.driver_position),
+  xcol("driver", "ID (Iqama) No", 13, (r) => r.driver_id_number, "text"),
+  xcol("driver", "Mobile", 13, (r) => r.driver_mobile, "text"),
+  xcol("gps", "GPS Device", 8, (r) => yesNo(r.gps_installed)),
+  xcol("gps", "GPS Installation Date", 13, (r) => r.gps_installed_on, "date"),
+  xcol("gps", "GPS IMEI No", 17, (r) => r.gps_imei, "text"),
+  xcol("gps", "GPS Configuration", 14, (r) => CONFIG[r.gps_configuration]),
+  xcol("gps", "GPS SIM Serial", 22, (r) => r.gps_iccid, "text"),
+  xcol("gps", "GPS SIM No", 14, (r) => r.gps_msisdn, "text"),
+  xcol("gps", "GPS SIM Profile", 12, (r) => PROFILE[r.gps_sim_profile]),
+  xcol("gps", "GPS Technician Name", 20, (r) => r.gps_technician),
+  xcol("weight", "Weight Sensor", 9, (r) => yesNo(r.weight_installed)),
+  xcol("weight", "Weight Sensor Installed On", 13, (r) => r.weight_installed_on, "date"),
+  xcol("weight", "Weight Sensor Technician Name", 20, (r) => r.weight_technician),
+  xcol("pwas", "PWAS", 7, (r) => yesNo(r.pwas_installed)),
+  xcol("pwas", "PWAS Model", 14, (r) => r.pwas_model),
+  xcol("pwas", "PWAS Installed On", 13, (r) => r.pwas_installed_on, "date"),
+  xcol("pwas", "PWAS Technician Name", 20, (r) => r.pwas_technician),
+  xcol("dashcam", "Dashcam", 9, (r) => yesNo(r.dashcam_installed)),
+  xcol("dashcam", "Dashcam Installation Date", 13, (r) => r.dashcam_installed_on, "date"),
+  xcol("dashcam", "Dashcam_IMEI No", 17, (r) => r.dashcam_imei, "text"),
+  xcol("dashcam", "Dashcam_Serial", 16, (r) => r.dashcam_serial, "text"),
+  xcol("dashcam", "Dashcam Configuration", 14, (r) => CONFIG[r.dashcam_configuration]),
+  xcol("dashcam", "A.I Camera No.", 16, (r) => r.ai_camera_no, "text"),
+  xcol("dashcam", "D_Sim ICCID", 22, (r) => r.dashcam_iccid, "text"),
+  xcol("dashcam", "D_Sim MSISDN", 14, (r) => r.dashcam_msisdn, "text"),
+  xcol("dashcam", "Dashcam Technician Name", 20, (r) => r.dashcam_technician),
+];
 
 function decodeFileName(req) {
   const raw = req.get("x-file-name") || "";
@@ -61,24 +116,14 @@ module.exports = {
   async listAssets(req, res) {
     ok(res, await assets.list(req.validated.query));
   },
-  /** Export to Excel: UTF-8 CSV with a byte-order mark, so Excel shows Arabic correctly. */
+  /** Export to Excel: every asset detail (ASSET_EXPORT), following the list's filters. */
   async exportAssets(req, res) {
-    const items = await assets.list({ ...req.validated.query, all: true });
-    const cell = (v) => {
-      let s = v === null || v === undefined ? "" : String(v);
-      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // never let a cell run as a formula in Excel
-      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const header = ["Asset Door No.", "Model", "Brand", "Department / Project", "Plate No. (EN)", "Plate No. (AR)", "GPS installed", "Dashcam installed", "Weight sensor"];
-    const lines = [header.map(cell).join(",")];
-    for (const a of items) {
-      const yn = (v) => (v ? "Yes" : "No");
-      lines.push([a.assetNo, a.description, a.maker, a.department ? a.department.name : "", a.plateNoEn, a.plateNoAr, yn(a.gpsInstalled), yn(a.dashcamInstalled), yn(a.weightSensor)].map(cell).join(","));
-    }
-    const stamp = new Date().toISOString().slice(0, 10);
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="assets-${stamp}.csv"`);
-    res.send("﻿" + lines.join("\r\n") + "\r\n");
+    const rows = await assets.exportRows(req.validated.query);
+    const buf = buildWorkbook([{ name: "Assets", columns: ASSET_EXPORT.map((c) => c.col), rows: rows.map((r) => ASSET_EXPORT.map((c) => c.value(r) ?? "")) }]);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="assets-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buf);
   },
   async getAsset(req, res) {
     ok(res, await assets.get(req.validated.params.id, req.principal));

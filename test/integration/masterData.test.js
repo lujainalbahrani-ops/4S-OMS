@@ -368,12 +368,75 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.equal(res.body.data.driver, null);
     });
 
-    test("Export to Excel gives a UTF-8 CSV that Excel opens with Arabic intact", async () => {
-      const res = await operator.get("/api/admin/assets/export?scope=all").expect(200);
-      assert.match(res.headers["content-type"], /text\/csv/);
-      assert.match(res.headers["content-disposition"], /attachment; filename="assets-\d{4}-\d{2}-\d{2}\.csv"/);
-      assert.ok(res.text.startsWith("﻿Asset Door No.,Model,Brand,"));
-      assert.match(res.text, /900-00-001,PICKUP TEST,OTHERMAKER,[^,]*,1001-JBA,أ ب ح 1001,No,No,No/);
+    test("Export to Excel: every asset detail, section by section, as in the old installation sheet", async () => {
+      // What is installed on 900-00-002 (fictional): GPS with SIM, weight sensor, PWAS, Dashcam with AI camera and SIM.
+      const one = async (sql, p) => (await env.pool.query(sql, p)).rows[0];
+      const dev = (type, imei, serial) => one("INSERT INTO devices (device_type, imei, serial_number, configuration_status, inventory_status) VALUES ($1, $2, $3, $4, 'installed') RETURNING id",
+        [type, imei, serial, type === "ai_camera" ? null : type === "gps" ? "configured" : "requires_configuration"]);
+      const sim = (cat, iccid, msisdn) => one("INSERT INTO sim_cards (iccid, msisdn, sim_category, profile, status) VALUES ($1, $2, $3, 'm2mlight', 'available') RETURNING id", [iccid, msisdn, cat]);
+      const gps = await dev("gps", "352000000000017", null);
+      const dc = await dev("dashcam", "352000000000025", "TSTDC90002");
+      const ai = await dev("ai_camera", null, "TSTAI90002");
+      const gSim = await sim("gps", "8996600000000090002", "966570000002");
+      const dSim = await sim("dashcam", "8996600000000190002", "966580000002");
+      await env.pool.query(
+        `INSERT INTO installations (asset_id, device_type, device_id, sim_card_id, ai_camera_id, installed_on, technician_name, source)
+         VALUES ($1, 'gps', $2, $3, NULL, '2026-10-05', 'Test Tech GPS', 'import'), ($1, 'dashcam', $4, $5, $6, '2026-10-06', 'Test Tech DC', 'import')`,
+        [assetB, gps.id, gSim.id, dc.id, dSim.id, ai.id]
+      );
+      await env.pool.query("INSERT INTO equipment_records (asset_id, equipment_type, source, installed_at, technician_name) VALUES ($1, 'weight_sensor', 'technician', '2026-10-07T09:00:00Z', 'Test Tech WS')", [assetB]);
+      // An imported weight sensor: the import date is not an installation date, so it is left empty.
+      await env.pool.query("INSERT INTO equipment_records (asset_id, equipment_type, source, technician_name) VALUES ($1, 'weight_sensor', 'import', 'Test Tech Sheet')", [assetA]);
+      await env.pool.query("INSERT INTO pwas_units (asset_no, model, installed_source, installed_at, technician_name) VALUES ('900-00-002', 'TESTPWAS', 'technician', '2026-10-08T22:30:00Z', 'Test Tech PW')");
+
+      const readXlsx = require("read-excel-file/node").default;
+      const binary = (r, cb) => { const parts = []; r.on("data", (d) => parts.push(d)); r.on("end", () => cb(null, Buffer.concat(parts))); };
+      const res = await operator.get("/api/admin/assets/export?scope=all").buffer(true).parse(binary).expect(200);
+      assert.match(res.headers["content-type"], /spreadsheetml\.sheet/);
+      assert.match(res.headers["content-disposition"], /attachment; filename="assets-\d{4}-\d{2}-\d{2}\.xlsx"/);
+      const [sheet] = await readXlsx(res.body);
+      const [head, ...rows] = sheet.data;
+      assert.deepEqual(head, [
+        "SN", "Asset No.", "Maker", "Description", "Use", "Chassis No.", "M. Year", "Color", "Serial Reg. No.", "Plate No. (AR)", "Plate No. (EN)",
+        "Registration Expiry", "MVPI Expiry", "Operation Card Expiry",
+        "Location/Dept",
+        "Badge No", "Driver Name", "Position", "ID (Iqama) No", "Mobile",
+        "GPS Device", "GPS Installation Date", "GPS IMEI No", "GPS Configuration", "GPS SIM Serial", "GPS SIM No", "GPS SIM Profile", "GPS Technician Name",
+        "Weight Sensor", "Weight Sensor Installed On", "Weight Sensor Technician Name",
+        "PWAS", "PWAS Model", "PWAS Installed On", "PWAS Technician Name",
+        "Dashcam", "Dashcam Installation Date", "Dashcam_IMEI No", "Dashcam_Serial", "Dashcam Configuration", "A.I Camera No.", "D_Sim ICCID", "D_Sim MSISDN", "Dashcam Technician Name",
+      ]);
+      assert.deepEqual(rows.map((r) => r[1]), ["900-00-001", "900-00-002", "900-00-003"]);
+      const day = (s) => new Date(`${s}T00:00:00Z`);
+      const b = Object.fromEntries(head.map((h, i) => [h, rows[1][i]]));
+      assert.deepEqual(
+        [b.SN, b.Maker, b["Chassis No."], b["M. Year"], b["Plate No. (AR)"], b["Plate No. (EN)"], b["Registration Expiry"], b["MVPI Expiry"], b["Operation Card Expiry"]],
+        [2, "TESTMAKER", "TESTCHASSIS00002AB122", 2022, "أ ب ح 1002", "1002-JBA", day("2027-03-15"), null, day("2026-11-01")]
+      );
+      // The driver's ID and mobile are filled for everyone who can export (decision 5 Dec 2026).
+      assert.deepEqual([b["Badge No"], b["Driver Name"], b.Position, b["ID (Iqama) No"], b.Mobile], ["90001", "Test Driver One", "Senior Driver", "1000000001", "966500000001"]);
+      assert.deepEqual(
+        [b["GPS Device"], b["GPS Installation Date"], b["GPS IMEI No"], b["GPS Configuration"], b["GPS SIM Serial"], b["GPS SIM No"], b["GPS SIM Profile"], b["GPS Technician Name"]],
+        ["Yes", day("2026-10-05"), "352000000000017", "Configured", "8996600000000090002", "966570000002", "M2MLight", "Test Tech GPS"]
+      );
+      assert.deepEqual([b["Weight Sensor"], b["Weight Sensor Installed On"], b["Weight Sensor Technician Name"]], ["Yes", day("2026-10-07"), "Test Tech WS"]);
+      // Installed at 22:30 UTC = the next day in Riyadh.
+      assert.deepEqual([b.PWAS, b["PWAS Model"], b["PWAS Installed On"], b["PWAS Technician Name"]], ["Yes", "TESTPWAS", day("2026-10-09"), "Test Tech PW"]);
+      assert.deepEqual(
+        [b.Dashcam, b["Dashcam Installation Date"], b["Dashcam_IMEI No"], b.Dashcam_Serial, b["Dashcam Configuration"], b["A.I Camera No."], b["D_Sim ICCID"], b["D_Sim MSISDN"], b["Dashcam Technician Name"]],
+        ["Yes", day("2026-10-06"), "352000000000025", "TSTDC90002", "Requires configuration", "TSTAI90002", "8996600000000190002", "966580000002", "Test Tech DC"]
+      );
+      // Nothing installed: "No" and the rest of each section empty.
+      const a = Object.fromEntries(head.map((h, i) => [h, rows[0][i]]));
+      assert.deepEqual(
+        [a.Maker, a["GPS Device"], a["GPS IMEI No"], a.PWAS, a["PWAS Model"], a.Dashcam, a["D_Sim ICCID"], a["Badge No"]],
+        ["OTHERMAKER", "No", null, "No", null, "No", null, null]
+      );
+      assert.deepEqual([a["Weight Sensor"], a["Weight Sensor Installed On"], a["Weight Sensor Technician Name"]], ["Yes", null, "Test Tech Sheet"]);
+
+      // The list filters apply: the Assets module (GPS installed) has 900-00-002 only.
+      const installed = await operator.get("/api/admin/assets/export").buffer(true).parse(binary).expect(200);
+      assert.deepEqual((await readXlsx(installed.body))[0].data.slice(1).map((r) => r[1]), ["900-00-002"]);
     });
 
     test("an inactive employee cannot be assigned", async () => {

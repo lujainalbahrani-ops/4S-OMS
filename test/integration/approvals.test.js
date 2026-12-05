@@ -134,7 +134,8 @@ describe("Sprint 4 - approvals and FMS Updates", { skip: !hasTestDatabase && NO_
 
     const ws = await submit({ assetId: ids["900-03-003"], category: "weight_sensor", operation: "new" });
     await approve(ws).expect(200);
-    assert.equal((await one("SELECT count(*)::int AS n FROM equipment_records WHERE asset_id = $1 AND removed_at IS NULL", [ids["900-03-003"]])).n, 1);
+    const sensors = await q("SELECT technician_name FROM equipment_records WHERE asset_id = $1 AND removed_at IS NULL", [ids["900-03-003"]]);
+    assert.deepEqual(sensors, [{ technician_name: "Test Tech One" }], "one weight sensor, with the operation's technician");
 
     const types = (await q("SELECT f.task_type FROM fms_tasks f ORDER BY f.created_at")).map((r) => r.task_type);
     assert.deepEqual(types, ["gps_new", "gps_rep", "dc_rem"], "configuration and weight sensor do not create FMS tasks");
@@ -178,7 +179,8 @@ describe("Sprint 4 - approvals and FMS Updates", { skip: !hasTestDatabase && NO_
     const pwas = await submit({ newAssetNo: "NEW-0003", newAssetReason: "new_asset", newAssetChassis5: "AB999", category: "pwas", operation: "new", pwasModel: "HQ-YX924" });
     await approve(pwas).expect(200);
     assert.equal((await one("SELECT bq_link_status FROM assets WHERE asset_no = 'NEW-0003'")).bq_link_status, "awaiting");
-    assert.equal((await one("SELECT model, installed_source FROM pwas_units WHERE asset_no = 'NEW-0003' AND removed_at IS NULL")).installed_source, "technician");
+    const unit = await one("SELECT installed_source, technician_name FROM pwas_units WHERE asset_no = 'NEW-0003' AND removed_at IS NULL");
+    assert.deepEqual(unit, { installed_source: "technician", technician_name: "Test Tech One" });
   });
 
   test("FMS Updates: operators confirm with an optional note; department and driver changes create tasks too", async () => {
