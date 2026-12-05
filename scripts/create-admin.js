@@ -100,7 +100,7 @@ async function main() {
   if (existing.rows.length) throw new Error(`A user with the email ${email} already exists.`);
 
   console.log(`Creating System Administrator "${name}" <${email}> in database "${config.db.name}".`);
-  console.log(`Password rules: ${config.auth.passwordMinLength} to 128 characters. Typing is hidden.`);
+  console.log("Any password (not empty). Typing is hidden.");
   const pw1 = await askHidden("Password: ");
   checkPasswordPolicy(pw1);
   const pw2 = await askHidden("Repeat password: ");

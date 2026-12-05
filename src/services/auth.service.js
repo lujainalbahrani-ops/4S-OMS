@@ -97,9 +97,6 @@ async function changeOwnPassword(principal, { currentPassword, newPassword, requ
     throw AppError.validation([{ field: "currentPassword", message: "Current password is not correct" }]);
   }
   checkPasswordPolicy(newPassword);
-  if (await verifyPassword(newPassword, rows[0].password_hash)) {
-    throw AppError.validation([{ field: "newPassword", message: "The new password must be different from the current one" }]);
-  }
   const hash = await hashPassword(newPassword);
   return db.withTransaction(async (c) => {
     await c.query(

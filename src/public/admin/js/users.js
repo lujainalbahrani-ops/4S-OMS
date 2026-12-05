@@ -14,21 +14,20 @@
     return el("span", { className: "badge-row" }, out);
   }
 
-  /** Password + Repeat password chosen by the administrator (policy checked again by the server). */
+  /** Password + Repeat password chosen by the administrator (no password rules: only not empty). */
   function passwordFields(label) {
-    var MIN = 8;
-    var pw = el("input", { className: "input", type: "password", maxlength: "128", autocomplete: "new-password", required: true });
-    var repeat = el("input", { className: "input", type: "password", maxlength: "128", autocomplete: "new-password", required: true });
+    var pw = el("input", { className: "input", type: "password", maxlength: "1024", autocomplete: "new-password", required: true });
+    var repeat = el("input", { className: "input", type: "password", maxlength: "1024", autocomplete: "new-password", required: true });
     var show = el("input", { type: "checkbox" });
     show.addEventListener("change", function () { pw.type = repeat.type = show.checked ? "text" : "password"; });
     return {
       nodes: [
-        ui.field(label, pw, "At least " + MIN + " characters. Share it with the user privately."),
+        ui.field(label, pw, "Share it with the user privately."),
         ui.field("Repeat password", repeat),
         el("label", { className: "toggle" }, [show, el("span", { text: "Show password" })]),
       ],
       value: function () {
-        if (pw.value.length < MIN) throw { message: "The password must be at least " + MIN + " characters." };
+        if (!pw.value) throw { message: "Enter a password." };
         if (pw.value !== repeat.value) throw { message: "The two passwords do not match." };
         return pw.value;
       },

@@ -171,14 +171,12 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       const roles = (await admin.get("/api/admin/roles").expect(200)).body.data;
       const operator = roles.find((r) => r.code === "operator");
       const base = { email: "Sara@Test.local", displayName: "Sara M.", roleIds: [operator.id] };
-      // A password is required and must meet the password policy.
+      // A password is required, but there are no password rules (decision 5 Dec 2026): only empty is refused.
       await admin.post("/api/admin/users").send(base).expect(400);
-      const short = await admin.post("/api/admin/users").send({ ...base, password: "short" }).expect(400);
-      assert.equal(short.body.errors[0].field, "password");
-      // The minimum is 8 characters (decision 3 Dec 2026): 7 is refused, 8 is accepted.
-      await admin.post("/api/admin/users").send({ ...base, email: "seven@test.local", password: "Ab1-xyz" }).expect(400);
-      await admin.post("/api/admin/users").send({ ...base, email: "eight@test.local", password: "Ab1-wxyz" }).expect(201);
-      assert.equal((await signIn("eight@test.local", "Ab1-wxyz")).res.status, 200);
+      const empty = await admin.post("/api/admin/users").send({ ...base, password: "" }).expect(400);
+      assert.equal(empty.body.errors[0].field, "password");
+      await admin.post("/api/admin/users").send({ ...base, email: "one@test.local", password: "1" }).expect(201);
+      assert.equal((await signIn("one@test.local", "1")).res.status, 200);
 
       const created = await admin.post("/api/admin/users").send({ ...base, password: OTHER_PW }).expect(201);
       assert.equal(created.body.data.user.email, "sara@test.local");
@@ -210,7 +208,7 @@ describe("Sprint 1 - access control", { skip: !hasTestDatabase && NO_DB_REASON }
       const { agent } = await signIn("sara@test.local", OTHER_PW);
       const sara = (await admin.get("/api/admin/users").expect(200)).body.data.find((u) => u.email === "sara@test.local");
       await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({}).expect(400);
-      await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({ password: "short" }).expect(400);
+      await admin.post(`/api/admin/users/${sara.id}/reset-password`).send({ password: "" }).expect(400);
       await agent.get("/api/auth/me").expect(200); // a refused reset changes nothing
 
       await env.pool.query("UPDATE users SET locked_until = now() + interval '1 hour', failed_login_count = 9 WHERE id = $1", [sara.id]);

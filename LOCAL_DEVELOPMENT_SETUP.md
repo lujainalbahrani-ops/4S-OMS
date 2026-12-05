@@ -101,13 +101,13 @@ Expected: `db:check` prints `OK - connected to "its_dev"…`. `db:migrate` appli
 
 ### Create your System Administrator account (once)
 
-There are no default accounts. Create yours in a terminal; you type the password twice with hidden input (at least 8 characters):
+There are no default accounts. Create yours in a terminal; you type the password twice with hidden input (any password, not empty):
 
 ```powershell
 npm run admin:create -- --email you@company.com --name "Your Name"
 ```
 
-Add every other user afterwards from **Users & Roles** in the application; you choose each user's password when adding them (at least 8 characters) and share it with them privately. **Reset password** on the same screen sets a new password you choose. Users can still change their own password from the user menu.
+Add every other user afterwards from **Users & Roles** in the application; you choose each user's password when adding them (there are no password rules) and share it with them privately. **Reset password** on the same screen sets a new password you choose. Users can still change their own password from the user menu.
 
 ## 7. Start the application
 

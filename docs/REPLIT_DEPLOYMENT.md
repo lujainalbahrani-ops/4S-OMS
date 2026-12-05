@@ -102,7 +102,7 @@ When asked, paste the **production** `DATABASE_URL` (Publishing → Adjust setti
 secrets); it is typed hidden, used for this command only and never stored. Then type the password
 twice. Use your own work email. Sign in at `<APP_BASE_URL>/admin/login.html` and add the other users
 under **Users & Roles**, each with one of the six user types (`docs/PERMISSIONS_MATRIX.md`). You choose
-each user's password (at least 8 characters) and share it with them privately; they can sign in at
+each user's password (any password; there are no password rules) and share it with them privately; they can sign in at
 once. **Reset password** there sets a new password you choose.
 
 There is one System Administrator for now. **If you ever cannot sign in** (forgotten password, or the

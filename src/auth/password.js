@@ -5,21 +5,13 @@ const { getConfig } = require("../config/env");
 const AppError = require("../utils/AppError");
 
 const BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
-const MAX_LENGTH = 128;
 
-/** Validate a plain-text password against the configured policy. */
+/**
+ * No password rules (decision 5 Dec 2026): any password is accepted, only an empty one
+ * is refused. (Requests still cap text fields at 1,024 characters.)
+ */
 function checkPasswordPolicy(plain) {
-  const min = getConfig().auth.passwordMinLength;
-  if (typeof plain !== "string") throw AppError.validation([{ field: "password", message: "Password is required" }]);
-  if (BCRYPT_HASH.test(plain)) {
-    // Mirrors the DMS safeguard: never store a value that is already a hash.
-    throw AppError.validation([{ field: "password", message: "Password must not be a pre-hashed value" }]);
-  }
-  if (plain.length < min || plain.length > MAX_LENGTH) {
-    throw AppError.validation([
-      { field: "password", message: `Password must be between ${min} and ${MAX_LENGTH} characters` },
-    ]);
-  }
+  if (typeof plain !== "string" || plain === "") throw AppError.validation([{ field: "password", message: "Password is required" }]);
 }
 
 async function hashPassword(plain) {

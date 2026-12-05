@@ -23,7 +23,7 @@ const changePassword = Joi.object({
 
 const idParam = Joi.object({ id: uuid.required() });
 
-// The administrator chooses the password; the service checks it against the password policy.
+// The administrator chooses the password; there are no password rules (only not empty).
 const adminPassword = Joi.string().max(1024).required();
 
 const createUser = Joi.object({

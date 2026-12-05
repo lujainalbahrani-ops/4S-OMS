@@ -176,7 +176,6 @@ function buildConfig(source = process.env) {
     },
     auth: {
       bcryptCost: 12,
-      passwordMinLength: toInt(source.PASSWORD_MIN_LENGTH, 8, { min: 8, max: 128, name: "PASSWORD_MIN_LENGTH" }),
     },
     technician: {
       submissionEnabled: toBool(source.TECHNICIAN_SUBMISSION_ENABLED, false),

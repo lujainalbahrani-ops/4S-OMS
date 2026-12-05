@@ -83,10 +83,11 @@ test("passwords are hashed with bcrypt cost 12 and verified", async () => {
   assert.equal(await verifyPassword("anything", "not-a-hash"), false);
 });
 
-test("password policy rejects short and pre-hashed values", async () => {
-  await assert.rejects(hashPassword("short"), (err) => err.code === "VALIDATION_ERROR");
-  const hash = await hashPassword("another-long-test-passphrase");
-  await assert.rejects(hashPassword(hash), (err) => err.code === "VALIDATION_ERROR" && /pre-hashed/.test(err.details[0].message));
+test("no password rules: any non-empty password is accepted, an empty one is refused", async () => {
+  await assert.rejects(hashPassword(""), (err) => err.code === "VALIDATION_ERROR");
+  await assert.rejects(hashPassword(undefined), (err) => err.code === "VALIDATION_ERROR");
+  assert.equal(await verifyPassword("1", await hashPassword("1")), true);
+  assert.equal(await verifyPassword("abc", await hashPassword("abc")), true);
 });
 
 test("logger redacts secrets recursively", () => {
