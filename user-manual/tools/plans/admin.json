@@ -1,0 +1,932 @@
+{
+ "role": "admin",
+ "base": "http://127.0.0.1:3299",
+ "outDir": "../../captures/admin",
+ "viewport": {
+  "width": 1440,
+  "height": 900
+ },
+ "preShots": [
+  {
+   "id": "login",
+   "url": "/admin/login.html",
+   "clip": "[data-login-form]",
+   "pad": 28,
+   "marks": {
+    "email": "input[name=email]",
+    "password": "input[name=password]",
+    "remember": {
+     "sel": "input[name=remember]",
+     "pad": 3
+    },
+    "submit": "[data-login-form] button[type=submit]"
+   }
+  }
+ ],
+ "shots": [
+  {
+   "id": "change-password",
+   "url": "/admin/login.html?change=1&next=%2Fadmin%2Fdashboard.html",
+   "clip": "[data-change-form]",
+   "pad": 24,
+   "marks": {
+    "current": "[data-change-form] input >> nth=0",
+    "new": "[data-change-form] input >> nth=1",
+    "repeat": "[data-change-form] input >> nth=2",
+    "save": "[data-change-form] button[type=submit]"
+   }
+  },
+  {
+   "id": "shell",
+   "url": "/admin/dashboard.html",
+   "marks": {
+    "sidebar": {
+     "sel": "[data-nav]",
+     "pad": 0
+    },
+    "crumb": "[data-topbar-title]",
+    "head": {
+     "sel": ".page-header, main h1",
+     "pad": 6
+    },
+    "theme": "[data-theme-button]",
+    "bell": "[data-bell]",
+    "user": "[data-user-menu]",
+    "collapse": "[data-nav-toggle]"
+   }
+  },
+  {
+   "id": "sidebar",
+   "url": "/admin/dashboard.html",
+   "clip": "aside",
+   "marks": {}
+  },
+  {
+   "id": "usermenu",
+   "url": "/admin/dashboard.html",
+   "steps": [
+    {
+     "click": "[data-user-menu]"
+    }
+   ],
+   "clip": "#usermenu-panel",
+   "pad": 14,
+   "marks": {
+    "identity": ".usermenu__head",
+    "theme": "[data-theme-toggle]",
+    "change": "#usermenu-panel a.usermenu__item",
+    "signout": "#usermenu-panel [data-sign-out]"
+   },
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "bell",
+   "url": "/admin/fms.html",
+   "steps": [
+    {
+     "click": "[data-bell]",
+     "wait": 1200
+    }
+   ],
+   "clip": {
+    "x": 836,
+    "y": 4,
+    "width": 410,
+    "height": 640
+   },
+   "marks": {
+    "bell": "[data-bell]",
+    "markall": ".bell__head button",
+    "item": "[data-notification] >> nth=0"
+   },
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "dash-top",
+   "url": "/admin/dashboard.html",
+   "clip": {
+    "x": 0,
+    "y": 0,
+    "width": 1440,
+    "height": 528
+   },
+   "marks": {
+    "filter": "[data-dept]",
+    "installed": "[data-installed]"
+   }
+  },
+  {
+   "id": "dash-pending",
+   "url": "/admin/dashboard.html",
+   "clip": "[data-pending]",
+   "clipUnion": false,
+   "pad": 14,
+   "marks": {}
+  },
+  {
+   "id": "dash-attention",
+   "url": "/admin/dashboard.html",
+   "vh": 1100,
+   "clip": "[data-attention]",
+   "pad": 14,
+   "marks": {}
+  },
+  {
+   "id": "dash-cards",
+   "url": "/admin/dashboard.html",
+   "vh": 2100,
+   "clip": {
+    "x": 280,
+    "y": 985,
+    "width": 1145,
+    "height": 1050
+   },
+   "marks": {
+    "offline": "[data-offline]",
+    "stock": "[data-stock]",
+    "ranking": "[data-ranking]",
+    "period": "[data-period=month]"
+   }
+  },
+  {
+   "id": "appr-queue",
+   "url": "/admin/approvals.html",
+   "vh": 1180,
+   "steps": [
+    {
+     "click": ".queue__item[data-tx=\"TX-2026-000087\"]",
+     "wait": 1300
+    }
+   ],
+   "clip": {
+    "x": 280,
+    "y": 286,
+    "width": 1145,
+    "height": 880
+   },
+   "marks": {
+    "search": "[data-search]",
+    "queue": "[data-queue]",
+    "detail": "[data-detail] dl.kv-list",
+    "photos": "[data-detail] .photo-grid",
+    "reject": "[data-reject]",
+    "approve": "[data-approve]"
+   }
+  },
+  {
+   "id": "appr-detail",
+   "url": "/admin/approvals.html",
+   "vh": 1400,
+   "steps": [
+    {
+     "click": ".queue__item[data-tx=\"TX-2026-000089\"]",
+     "wait": 1300
+    }
+   ],
+   "clip": "[data-detail]",
+   "marks": {
+    "reject": "[data-reject]",
+    "approve": "[data-approve]"
+   }
+  },
+  {
+   "id": "appr-approve",
+   "url": "/admin/approvals.html",
+   "vh": 1180,
+   "steps": [
+    {
+     "click": ".queue__item[data-tx=\"TX-2026-000087\"]",
+     "wait": 1300
+    },
+    {
+     "click": "[data-approve]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "appr-reject",
+   "url": "/admin/approvals.html",
+   "vh": 1180,
+   "steps": [
+    {
+     "click": ".queue__item[data-tx=\"TX-2026-000087\"]",
+     "wait": 1300
+    },
+    {
+     "click": "[data-reject]",
+     "wait": 700
+    },
+    {
+     "fill": "dialog[open] textarea",
+     "value": "Photo of the SIM label is missing"
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {
+    "reason": "dialog[open] textarea"
+   },
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "appr-approved",
+   "url": "/admin/approvals.html",
+   "vh": 1300,
+   "steps": [
+    {
+     "click": "[data-status=approved]",
+     "wait": 1200
+    },
+    {
+     "click": ".queue__item >> nth=0",
+     "wait": 1300
+    }
+   ],
+   "clip": {
+    "x": 280,
+    "y": 286,
+    "width": 1145,
+    "height": 900
+   },
+   "marks": {
+    "decided": "[data-detail] .inline-alert >> nth=0"
+   }
+  },
+  {
+   "id": "appr-returned",
+   "url": "/admin/approvals.html",
+   "vh": 1000,
+   "steps": [
+    {
+     "click": "[data-status=returned]",
+     "wait": 1300
+    }
+   ],
+   "clip": ".return-card .card__body, .return-card .dialog__actions",
+   "clipUnion": true,
+   "pad": 0,
+   "marks": {
+    "card": ".return-card .compare",
+    "keep": "[data-keep] >> nth=0",
+    "reverse": "[data-reverse] >> nth=0"
+   }
+  },
+  {
+   "id": "appr-bq",
+   "url": "/admin/approvals.html",
+   "vh": 1000,
+   "steps": [
+    {
+     "click": "[data-status=bq]",
+     "wait": 1300
+    }
+   ],
+   "clip": "[data-panel=bq]",
+   "pad": 0,
+   "marks": {
+    "choose": "[data-panel=bq] button >> nth=0"
+   }
+  },
+  {
+   "id": "fms-list",
+   "url": "/admin/fms.html",
+   "marks": {
+    "stats": "[data-stats]",
+    "status": {
+     "sel": "[data-status]",
+     "union": true
+    },
+    "row": "[data-fms-row] >> nth=0",
+    "details": "[data-fms] >> nth=0"
+   }
+  },
+  {
+   "id": "fms-detail",
+   "url": "/admin/fms.html",
+   "vh": 1200,
+   "steps": [
+    {
+     "click": "[data-fms=\"FMS-000070\"]",
+     "wait": 900
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {
+    "check": "dialog[open] input[type=checkbox]",
+    "confirm": "dialog[open] .btn--primary"
+   },
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "drivers",
+   "url": "/admin/drivers.html",
+   "marks": {
+    "tabs": {
+     "sel": ".tabs__tab",
+     "union": true
+    },
+    "inspect": "[data-inspect] >> nth=0"
+   }
+  },
+  {
+   "id": "drivers-inspect",
+   "url": "/admin/drivers.html",
+   "steps": [
+    {
+     "click": "[data-inspect=\"41037\"]",
+     "wait": 900
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {
+    "cancel": "[data-cancel-assignment] >> nth=0"
+   },
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "drivers-none",
+   "url": "/admin/drivers.html",
+   "steps": [
+    {
+     "click": "[data-tab=nodriver]",
+     "wait": 900
+    }
+   ],
+   "marks": {}
+  },
+  {
+   "id": "ops-top",
+   "url": "/admin/operations.html",
+   "marks": {
+    "filters": {
+     "sel": "[data-f], [data-preset], [data-clear]",
+     "union": true
+    },
+    "kpis": "[data-kpis]",
+    "export": "[data-export]"
+   }
+  },
+  {
+   "id": "ops-list",
+   "url": "/admin/operations.html",
+   "vh": 2000,
+   "clip": {
+    "x": 280,
+    "y": 885,
+    "width": 1170,
+    "height": 1000
+   },
+   "marks": {
+    "summary": "[data-sum-body]",
+    "status": {
+     "sel": "[data-st]",
+     "union": true
+    }
+   }
+  },
+  {
+   "id": "assets",
+   "url": "/admin/assets.html",
+   "marks": {
+    "search": "[data-search]",
+    "dept": "[data-department]",
+    "seg": {
+     "sel": "[data-dc]",
+     "union": true
+    },
+    "export": "[data-export]",
+    "import": "[data-import]",
+    "row": "tr[data-asset-row] >> nth=0"
+   }
+  },
+  {
+   "id": "assets-import",
+   "url": "/admin/assets.html",
+   "steps": [
+    {
+     "click": "[data-import]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "asset-profile",
+   "url": "/admin/assets.html",
+   "steps": [
+    {
+     "fill": "[data-search]",
+     "value": "007-12-345",
+     "wait": 900
+    },
+    {
+     "click": "tr[data-asset-row] >> nth=0",
+     "wait": 1600
+    }
+   ],
+   "marks": {
+    "head": ".profile-head",
+    "fleet": "section.card:has([data-document])",
+    "dept": "section.card:has-text('Department / project') >> nth=0",
+    "driver": "section.card:has-text('Badge') >> nth=0"
+   }
+  },
+  {
+   "id": "asset-dept",
+   "url": "/admin/assets.html",
+   "steps": [
+    {
+     "fill": "[data-search]",
+     "value": "007-12-345",
+     "wait": 900
+    },
+    {
+     "click": "tr[data-asset-row] >> nth=0",
+     "wait": 1600
+    },
+    {
+     "click": "[data-change-department]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "asset-driver",
+   "url": "/admin/assets.html",
+   "steps": [
+    {
+     "fill": "[data-search]",
+     "value": "007-12-345",
+     "wait": 900
+    },
+    {
+     "click": "tr[data-asset-row] >> nth=0",
+     "wait": 1600
+    },
+    {
+     "click": "[data-assign-driver]",
+     "wait": 800
+    },
+    {
+     "type": "dialog[open] input",
+     "value": "Sul",
+     "wait": 1200
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {
+    "search": "dialog[open] input >> nth=0"
+   },
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "asset-profile-lower",
+   "url": "/admin/assets.html",
+   "vh": 2000,
+   "steps": [
+    {
+     "fill": "[data-search]",
+     "value": "007-12-345",
+     "wait": 900
+    },
+    {
+     "click": "tr[data-asset-row] >> nth=0",
+     "wait": 1600
+    }
+   ],
+   "clip": {
+    "x": 280,
+    "y": 850,
+    "width": 1145,
+    "height": 1060
+   },
+   "marks": {
+    "device": "[data-device-card=gps]",
+    "history": "[data-asset-op] >> nth=0"
+   }
+  },
+  {
+   "id": "devices",
+   "url": "/admin/devices.html#gps",
+   "marks": {
+    "tabs": {
+     "sel": ".tabs__tab",
+     "union": true
+    },
+    "filters": "[data-device-filters]",
+    "search": "[data-search]",
+    "export": "[data-export-menu]",
+    "add": "[data-add]",
+    "update": "[data-update-device] >> nth=0"
+   }
+  },
+  {
+   "id": "device-add",
+   "url": "/admin/devices.html#gps",
+   "steps": [
+    {
+     "click": "[data-add]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "device-update",
+   "url": "/admin/devices.html#gps",
+   "steps": [
+    {
+     "click": "[data-update-device] >> nth=0",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "devices-dashcam",
+   "url": "/admin/devices.html#dashcam",
+   "waitMs": 1400,
+   "clip": {
+    "x": 280,
+    "y": 150,
+    "width": 1145,
+    "height": 560
+   },
+   "marks": {}
+  },
+  {
+   "id": "devices-pwas",
+   "url": "/admin/devices.html#pwas",
+   "waitMs": 1400,
+   "clip": {
+    "x": 280,
+    "y": 150,
+    "width": 1145,
+    "height": 560
+   },
+   "marks": {}
+  },
+  {
+   "id": "sims",
+   "url": "/admin/sims.html",
+   "marks": {
+    "tabs": {
+     "sel": ".tabs__tab",
+     "union": true
+    },
+    "status": "[data-status-group]",
+    "search": "[data-search]",
+    "export": "[data-export-menu]",
+    "add": "[data-add]"
+   }
+  },
+  {
+   "id": "sim-add",
+   "url": "/admin/sims.html",
+   "vh": 1100,
+   "steps": [
+    {
+     "click": "[data-add]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "sim-update",
+   "url": "/admin/sims.html",
+   "vh": 1100,
+   "steps": [
+    {
+     "click": "[data-update-status] >> nth=0",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "offline",
+   "url": "/admin/offline.html",
+   "vh": 1040,
+   "marks": {
+    "stats": "[data-stats]",
+    "tabs": {
+     "sel": ".tabs__tab",
+     "union": true
+    },
+    "filters": {
+     "sel": "[data-search], [data-dept], [data-simtype]",
+     "union": true
+    },
+    "row": "tr[data-offline-row] >> nth=0",
+    "import": "[data-import]"
+   }
+  },
+  {
+   "id": "offline-update",
+   "url": "/admin/offline.html",
+   "vh": 1100,
+   "steps": [
+    {
+     "click": "[data-update=\"007-02-087\"]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "cons-analysis",
+   "url": "/admin/consumption.html",
+   "vh": 1000,
+   "steps": [
+    {
+     "select": "[data-month]",
+     "value": {
+      "index": 1
+     },
+     "wait": 1500
+    }
+   ],
+   "marks": {
+    "month": "[data-month]",
+    "kpis": "[data-kpis]",
+    "warn": {
+     "sel": "[data-warn]",
+     "union": true
+    },
+    "import": "[data-import]"
+   }
+  },
+  {
+   "id": "cons-charts",
+   "url": "/admin/consumption.html",
+   "vh": 2400,
+   "steps": [
+    {
+     "select": "[data-month]",
+     "value": {
+      "index": 1
+     },
+     "wait": 1500
+    }
+   ],
+   "clip": "section.card:has([data-week-chart]), section.card:has([data-bands])",
+   "clipUnion": true,
+   "pad": 0,
+   "marks": {}
+  },
+  {
+   "id": "cons-imports",
+   "url": "/admin/consumption.html",
+   "steps": [
+    {
+     "click": "[data-tab=imports]",
+     "wait": 900
+    }
+   ],
+   "clip": {
+    "x": 280,
+    "y": 150,
+    "width": 1145,
+    "height": 620
+   },
+   "marks": {}
+  },
+  {
+   "id": "cons-import",
+   "url": "/admin/consumption.html",
+   "steps": [
+    {
+     "click": "[data-import]",
+     "wait": 800
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "cancellation",
+   "url": "/admin/cancellation.html",
+   "marks": {
+    "stats": "[data-stats]",
+    "new": "[data-new]",
+    "row": "[data-batch-row] >> nth=0",
+    "open": "[data-open-batch] >> nth=0"
+   }
+  },
+  {
+   "id": "cancellation-batch",
+   "url": "/admin/cancellation.html",
+   "vh": 1100,
+   "steps": [
+    {
+     "click": "[data-open-batch=\"CB-2026-005\"]",
+     "wait": 1000
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "wasl-new",
+   "url": "/admin/wasl.html",
+   "marks": {
+    "tabs": {
+     "sel": ".tabs__tab",
+     "union": true
+    },
+    "create": "[data-wasl] >> nth=0"
+   }
+  },
+  {
+   "id": "wasl-form",
+   "url": "/admin/wasl.html",
+   "vh": 1500,
+   "steps": [
+    {
+     "click": "[data-wasl=\"007-11-240\"]",
+     "wait": 1200
+    }
+   ],
+   "clip": "dialog[open]",
+   "marks": {},
+   "after": [
+    {
+     "press": "Escape",
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "id": "wasl-log",
+   "url": "/admin/wasl.html",
+   "steps": [
+    {
+     "click": "[data-tab=log]",
+     "wait": 1000
+    }
+   ],
+   "clip": {
+    "x": 280,
+    "y": 220,
+    "width": 1145,
+    "height": 560
+   },
+   "marks": {}
+  },
+  {
+   "id": "wasl-expiring",
+   "url": "/admin/wasl.html",
+   "steps": [
+    {
+     "click": "[data-tab=exp]",
+     "wait": 1000
+    }
+   ],
+   "clip": {
+    "x": 280,
+    "y": 220,
+    "width": 1145,
+    "height": 520
+   },
+   "marks": {}
+  },
+  {
+   "id": "wasl-drivers",
+   "url": "/admin/wasl.html",
+   "steps": [
+    {
+     "click": "[data-tab=drv]",
+     "wait": 1000
+    }
+   ],
+   "marks": {}
+  },
+  {
+   "id": "lookup",
+   "url": "/admin/lookup.html",
+   "vh": 1000,
+   "marks": {
+    "tabs": {
+     "sel": ".tabs__tab",
+     "union": true
+    },
+    "template": "[data-template]",
+    "import": "[data-import]",
+    "tiles": "[data-run-body] > *:first-child"
+   }
+  },
+  {
+   "id": "lookup-driver",
+   "url": "/admin/lookup.html",
+   "vh": 1000,
+   "steps": [
+    {
+     "click": "[data-kind=driver]",
+     "wait": 1000
+    }
+   ],
+   "marks": {}
+  }
+ ]
+}

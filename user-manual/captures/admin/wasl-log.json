@@ -1,0 +1,9 @@
+{
+ "id": "wasl-log",
+ "role": "admin",
+ "url": "/admin/wasl.html",
+ "theme": "dark",
+ "w": 1145,
+ "h": 560,
+ "marks": {}
+}

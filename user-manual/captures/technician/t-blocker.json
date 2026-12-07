@@ -1,0 +1,16 @@
+{
+ "id": "t-blocker",
+ "role": "technician",
+ "url": "/t/#k={KEY}",
+ "theme": "light (the technician form has no dark theme)",
+ "w": 412,
+ "h": 839,
+ "marks": {
+  "warning": {
+   "x": 0.03155339805825243,
+   "y": 0.8675879022646007,
+   "w": 0.9368932038834952,
+   "h": 0.11110697258641239
+  }
+ }
+}

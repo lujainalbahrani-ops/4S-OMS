@@ -1,0 +1,16 @@
+{
+ "id": "appr-approved",
+ "role": "admin",
+ "url": "/admin/approvals.html",
+ "theme": "dark",
+ "w": 1145,
+ "h": 900,
+ "marks": {
+  "decided": {
+   "x": 0.3650518558951965,
+   "y": 0.77078125,
+   "w": 0.6043668122270742,
+   "h": 0.05722222222222222
+  }
+ }
+}

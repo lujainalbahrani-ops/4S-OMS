@@ -1,0 +1,9 @@
+{
+ "id": "wasl-form",
+ "role": "admin",
+ "url": "/admin/wasl.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 1295,
+ "marks": {}
+}

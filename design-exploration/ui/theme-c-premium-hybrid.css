@@ -1,0 +1,63 @@
+/* Variation C — Premium Hybrid: mostly bright surfaces, selective dark glass (sidebar, greeting,
+   detail headers) and refined gradient accents. */
+:root {
+  --bg: #f6f6f8;
+  --blob-1: #ffd6bd; --blob-2: #e0d6ff; --blob-3: #ffd9e6; --blob-opacity: .45; --blob-blur: 120px;
+  --text: #15171f; --text-2: #4c505e; --text-3: #848897;
+  --line: rgba(21, 23, 31, .08);
+  --glass: rgba(255, 255, 255, .8); --glass-strong: rgba(255, 255, 255, .92); --glass-border: rgba(21, 23, 31, .06);
+  --glass-blur: 18px; --glass-shadow: 0 1px 2px rgba(20, 20, 40, .05), 0 10px 30px rgba(20, 20, 40, .06);
+  --card-hover-shadow: 0 2px 4px rgba(20, 20, 40, .06), 0 18px 40px rgba(20, 20, 40, .12);
+  --hover-shadow: 0 6px 18px rgba(20, 20, 40, .12);
+  --accent: #f06424; --accent-text: #d1531a; --accent-soft: rgba(240, 100, 36, .11); --accent-ring: rgba(240, 100, 36, .18);
+  --accent-grad: linear-gradient(90deg, #f06424, #e0457b, #7b5cf0);
+  --violet: #6d4fe0; --violet-soft: rgba(109, 79, 224, .11);
+  --ok: #167f52; --ok-soft: rgba(22, 127, 82, .1); --ok-bar: #3dba85;
+  --warn: #a66d0c; --warn-soft: rgba(220, 160, 30, .16);
+  --bad: #d13b3b; --bad-soft: rgba(209, 59, 59, .1); --bad-border: rgba(209, 59, 59, .25);
+  --info: #2f69d6; --info-soft: rgba(47, 105, 214, .1);
+  --neutral-soft: rgba(21, 23, 31, .06);
+  --focus: rgba(240, 100, 36, .55);
+  /* dark glass sidebar */
+  --sidebar-bg: linear-gradient(180deg, rgba(22, 22, 32, .96), rgba(30, 24, 44, .96)); --sidebar-text: #e9e8f2; --sidebar-muted: #8f8ca6; --sidebar-border: rgba(255, 255, 255, .08);
+  --sidebar-hover: rgba(255, 255, 255, .07); --sidebar-active-bg: linear-gradient(135deg, rgba(240, 100, 36, .95), rgba(224, 69, 123, .95)); --sidebar-active-text: #fff;
+  --sidebar-active-shadow: 0 8px 22px rgba(240, 100, 36, .3);
+  --count-bg: rgba(255, 255, 255, .16); --count-text: #fff;
+  --brand-mark-bg: linear-gradient(135deg, #f06424, #e0457b); --brand-mark-shadow: 0 8px 20px rgba(240, 100, 36, .35);
+  --topbar-bg: rgba(246, 246, 248, .78); --topbar-border: rgba(21, 23, 31, .06);
+  --field-bg: #fff; --field-bg-focus: #fff; --field-border: rgba(21, 23, 31, .1);
+  --dot-ring: #f6f6f8; --avatar-bg: linear-gradient(135deg, #f06424, #7b5cf0);
+  --sample-bg: rgba(21, 23, 31, .06); --sample-text: #4c505e;
+  --pop-bg: rgba(255, 255, 255, .95); --pop-shadow: 0 18px 48px rgba(20, 20, 40, .18);
+  --row-hover: rgba(21, 23, 31, .035); --row-selected: rgba(240, 100, 36, .08);
+  /* dark glass greeting */
+  --hero-bg: radial-gradient(120% 140% at 100% 0%, rgba(240, 100, 36, .35), transparent 55%), radial-gradient(90% 120% at 70% 120%, rgba(123, 92, 240, .45), transparent 60%), linear-gradient(135deg, #17161f, #231b33);
+  --hero-text: #fff; --hero-sub: rgba(255, 255, 255, .72); --hero-border: rgba(255, 255, 255, .08);
+  --hero-shadow: 0 20px 44px rgba(30, 20, 50, .28); --hero-glow: radial-gradient(rgba(240, 100, 36, .5), transparent 70%);
+  --hero-btn-bg: rgba(255, 255, 255, .08); --hero-btn-bg-hover: rgba(255, 255, 255, .14); --hero-btn-border: rgba(255, 255, 255, .16); --hero-btn-text: #fff;
+  --btn-bg: #fff; --btn-bg-hover: #fff; --btn-border: rgba(21, 23, 31, .1); --btn-text: #15171f;
+  --primary-bg: linear-gradient(135deg, #f06424, #e0457b); --primary-bg-hover: linear-gradient(135deg, #f27436, #e5568a); --on-primary: #fff;
+  --primary-shadow: 0 6px 18px rgba(240, 100, 36, .3); --primary-shadow-hover: 0 10px 24px rgba(240, 100, 36, .38);
+  --seg-bg: rgba(21, 23, 31, .04); --seg-thumb: #fff; --seg-thumb-shadow: 0 2px 8px rgba(20, 20, 40, .12);
+  --chip-on-bg: #17161f; --chip-on-text: #fff; --chip-on-shadow: 0 4px 12px rgba(20, 20, 40, .2);
+  --th-bg: rgba(246, 246, 248, .9);
+  --track: rgba(21, 23, 31, .07); --grid-line: rgba(21, 23, 31, .08);
+  --chart-1: #f06424; --chart-1b: #f59a6b; --chart-2: #7b5cf0; --chart-2b: #ad98f6;
+  --tooltip-bg: #17161f; --tooltip-text: #fff;
+  --scrim: rgba(15, 12, 25, .22);
+  --drawer-bg: rgba(255, 255, 255, .96); --drawer-shadow: 0 28px 70px rgba(20, 20, 40, .28);
+  --drawer-head-bg: radial-gradient(100% 160% at 100% 0%, rgba(240, 100, 36, .35), transparent 55%), linear-gradient(135deg, #17161f, #251c36);
+  --drawer-head-text: #fff; --drawer-head-sub: rgba(255, 255, 255, .7);
+  --drawer-close-bg: rgba(255, 255, 255, .08); --drawer-close-border: rgba(255, 255, 255, .16); --drawer-foot-bg: #fafafb;
+  --eqcard-bg: #fff;
+  --qcard-on-bg: #fff; --qcard-on-border: rgba(240, 100, 36, .4); --qcard-on-shadow: 0 10px 28px rgba(240, 100, 36, .12);
+  --after-bg: rgba(22, 127, 82, .05); --after-border: rgba(22, 127, 82, .25);
+  --photo-bg: linear-gradient(135deg, #24202f, #3a2a4a); --photo-icon: rgba(255, 255, 255, .7);
+  --empty-art: linear-gradient(135deg, #f06424, #7b5cf0); --empty-icon: #fff;
+  --skeleton: rgba(21, 23, 31, .06); --skeleton-shine: rgba(255, 255, 255, .8);
+  --toast-bg: rgba(23, 22, 31, .94); --toast-text: #fff; --toast-sub: rgba(255, 255, 255, .7);
+}
+.sidebar .nav__item, .sidebar .brand__name { color: var(--sidebar-text); }
+.sidebar .avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, .15); }
+.drawer__head .dept { color: #fff; }
+.toast .toast__icon { background: rgba(255, 255, 255, .1); }

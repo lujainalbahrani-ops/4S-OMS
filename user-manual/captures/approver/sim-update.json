@@ -1,0 +1,9 @@
+{
+ "id": "sim-update",
+ "role": "approver",
+ "url": "/admin/sims.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 502,
+ "marks": {}
+}

@@ -35,11 +35,11 @@ const SHEET = {
   approver:       "F    F    V    V    F    V    F    F    F    -    -    V    V",
   operator:       "F    -    F    F    -    F    V    V    V    -    -    V    -",
   viewer:         "V    -    V    V    -    V    V    V    V    -    -    V    -",
-  tga_agent:      "V    -    V    V    V    V    V    V    V    V    F    V    V",
+  tga_agent:      "V    V    V    V    V    V    V    V    V    V    F    V    V",
 };
 // Per screen: [view permission, full-access permission] (Dashboard and Operations have nothing to edit).
 const SCREENS = [
-  ["dashboard.view", "dashboard.view"], ["operations.approve", "operations.approve"], ["fms.view", "fms.confirm"],
+  ["dashboard.view", "dashboard.view"], ["approvals.view", "operations.approve"], ["fms.view", "fms.confirm"],
   ["assets.view", "assets.manage"], ["operations.view", "operations.view"], ["assets.view", "assets.manage"],
   ["devices.view", "devices.manage"], ["sims.view", "sims.manage"], ["offline.view", "offline.manage"],
   ["lookup.view", "lookup.run"], ["wasl.manage", "wasl.manage"], ["consumption.view", "consumption.import"],

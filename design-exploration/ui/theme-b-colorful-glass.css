@@ -1,0 +1,59 @@
+/* Variation B — Colorful Glass: expressive orange, coral, pink and violet gradients, translucent surfaces. */
+:root {
+  --bg: linear-gradient(135deg, #ffe3cf 0%, #ffd3dc 38%, #eadbff 72%, #dfe6ff 100%) fixed;
+  --blob-1: #ff9a62; --blob-2: #c86bff; --blob-3: #ff6f9c; --blob-opacity: .5; --blob-blur: 100px;
+  --text: #1d1630; --text-2: #4f4566; --text-3: #7d7393;
+  --line: rgba(60, 30, 90, .09);
+  --glass: rgba(255, 255, 255, .5); --glass-strong: rgba(255, 255, 255, .66); --glass-border: rgba(255, 255, 255, .75);
+  --glass-blur: 26px; --glass-saturate: 180%;
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 14px 40px rgba(120, 40, 120, .14);
+  --card-hover-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 22px 48px rgba(150, 50, 130, .22);
+  --hover-shadow: 0 8px 22px rgba(150, 50, 130, .2);
+  --accent: #f26a21; --accent-text: #c94f12; --accent-soft: rgba(242, 106, 33, .15); --accent-ring: rgba(242, 106, 33, .22);
+  --accent-grad: linear-gradient(90deg, #ff8a3d, #ff4f8b, #8b5cf6);
+  --violet: #7a4fe0; --violet-soft: rgba(122, 79, 224, .15);
+  --ok: #158a56; --ok-soft: rgba(21, 138, 86, .14); --ok-bar: #3fbf88;
+  --warn: #a8700f; --warn-soft: rgba(230, 170, 40, .22);
+  --bad: #d63a5a; --bad-soft: rgba(214, 58, 90, .14); --bad-border: rgba(214, 58, 90, .3);
+  --info: #3168d6; --info-soft: rgba(49, 104, 214, .14);
+  --neutral-soft: rgba(60, 30, 90, .08);
+  --focus: rgba(122, 79, 224, .6);
+  --sidebar-bg: rgba(255, 255, 255, .38); --sidebar-text: #2a2040; --sidebar-muted: #8a7fa0; --sidebar-border: rgba(255, 255, 255, .6);
+  --sidebar-hover: rgba(255, 255, 255, .6); --sidebar-active-bg: linear-gradient(135deg, #ff8a3d, #ff5a7e 55%, #a35cf0); --sidebar-active-text: #fff;
+  --sidebar-active-shadow: 0 8px 20px rgba(255, 90, 126, .35);
+  --count-bg: rgba(255, 255, 255, .85); --count-text: #d2421f;
+  --brand-mark-bg: linear-gradient(135deg, #ff8a3d, #ff4f8b); --brand-mark-shadow: 0 8px 20px rgba(255, 79, 139, .35);
+  --topbar-bg: rgba(255, 255, 255, .3); --topbar-border: rgba(255, 255, 255, .55);
+  --field-bg: rgba(255, 255, 255, .58); --field-bg-focus: rgba(255, 255, 255, .9); --field-border: rgba(255, 255, 255, .8);
+  --dot-ring: #ffe3d6; --avatar-bg: linear-gradient(135deg, #ff8a3d, #8b5cf6);
+  --sample-bg: rgba(255, 255, 255, .6); --sample-text: #7a4fe0;
+  --pop-bg: rgba(255, 255, 255, .8); --pop-shadow: 0 22px 54px rgba(120, 40, 120, .25);
+  --row-hover: rgba(255, 255, 255, .55); --row-selected: rgba(255, 138, 61, .16);
+  --hero-bg: linear-gradient(120deg, #ff8a3d 0%, #ff5a7e 48%, #9b5cf3 100%); --hero-text: #fff; --hero-sub: rgba(255, 255, 255, .88);
+  --hero-border: rgba(255, 255, 255, .45); --hero-shadow: 0 18px 44px rgba(255, 90, 126, .32); --hero-glow: radial-gradient(rgba(255, 255, 255, .55), transparent 70%);
+  --hero-btn-bg: rgba(255, 255, 255, .22); --hero-btn-bg-hover: rgba(255, 255, 255, .32); --hero-btn-border: rgba(255, 255, 255, .55); --hero-btn-text: #fff;
+  --btn-bg: rgba(255, 255, 255, .6); --btn-bg-hover: rgba(255, 255, 255, .85); --btn-border: rgba(255, 255, 255, .85); --btn-text: #1d1630;
+  --primary-bg: linear-gradient(135deg, #ff8a3d, #ff4f8b); --primary-bg-hover: linear-gradient(135deg, #ff9850, #ff6198); --on-primary: #fff;
+  --primary-shadow: 0 8px 20px rgba(255, 79, 139, .35); --primary-shadow-hover: 0 12px 26px rgba(255, 79, 139, .42);
+  --seg-bg: rgba(255, 255, 255, .4); --seg-thumb: rgba(255, 255, 255, .95); --seg-thumb-shadow: 0 4px 12px rgba(120, 40, 120, .18);
+  --chip-on-bg: linear-gradient(135deg, #ff8a3d, #ff4f8b); --chip-on-text: #fff; --chip-on-shadow: 0 6px 14px rgba(255, 79, 139, .3);
+  --th-bg: rgba(255, 255, 255, .4);
+  --track: rgba(60, 30, 90, .09); --grid-line: rgba(60, 30, 90, .1);
+  --chart-1: #ff7a3d; --chart-1b: #ff5a8a; --chart-2: #9b5cf3; --chart-2b: #c49bff;
+  --tooltip-bg: #2a1d40; --tooltip-text: #fff;
+  --scrim: rgba(60, 20, 70, .18);
+  --drawer-bg: rgba(255, 255, 255, .78); --drawer-shadow: 0 28px 70px rgba(120, 40, 120, .3);
+  --drawer-head-bg: linear-gradient(120deg, #ff8a3d, #ff5a7e 50%, #9b5cf3); --drawer-head-text: #fff; --drawer-head-sub: rgba(255, 255, 255, .88);
+  --drawer-close-bg: rgba(255, 255, 255, .22); --drawer-close-border: rgba(255, 255, 255, .5); --drawer-foot-bg: rgba(255, 255, 255, .45);
+  --eqcard-bg: rgba(255, 255, 255, .62);
+  --qcard-on-bg: rgba(255, 255, 255, .85); --qcard-on-border: rgba(255, 90, 126, .5); --qcard-on-shadow: 0 12px 30px rgba(255, 90, 126, .25);
+  --after-bg: rgba(21, 138, 86, .08); --after-border: rgba(21, 138, 86, .3);
+  --photo-bg: linear-gradient(135deg, #ffc9a8, #ffb3c9 50%, #d6bfff); --photo-icon: #fff;
+  --empty-art: linear-gradient(135deg, #ff8a3d, #ff4f8b, #9b5cf3); --empty-icon: #fff;
+  --skeleton: rgba(255, 255, 255, .45); --skeleton-shine: rgba(255, 255, 255, .8);
+  --toast-bg: rgba(255, 255, 255, .85); --toast-text: #1d1630; --toast-sub: #6b5f80;
+}
+.drawer__head .dept__dot { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+.drawer__head .dept { color: #fff; }
+.hero .btn--primary { background: #fff; color: #e2475f; box-shadow: 0 8px 20px rgba(120, 30, 80, .22); }
+.hero .btn--primary:hover { background: #fff; }

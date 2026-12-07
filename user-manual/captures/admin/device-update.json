@@ -1,0 +1,9 @@
+{
+ "id": "device-update",
+ "role": "admin",
+ "url": "/admin/devices.html#gps",
+ "theme": "dark",
+ "w": 720,
+ "h": 580,
+ "marks": {}
+}

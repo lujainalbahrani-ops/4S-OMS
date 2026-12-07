@@ -1,0 +1,9 @@
+{
+ "id": "lookup-driver",
+ "role": "tga_agent",
+ "url": "/admin/lookup.html",
+ "theme": "dark",
+ "w": 1440,
+ "h": 1000,
+ "marks": {}
+}

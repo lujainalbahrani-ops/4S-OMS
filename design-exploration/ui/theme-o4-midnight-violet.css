@@ -1,0 +1,24 @@
+/* Option 4 · Midnight Violet — bright pages, deep violet (not black) greeting and headers, periwinkle highlights. */
+:root {
+  --bg: #f4f4fa;
+  --blob-1: #d6d2ff; --blob-2: #e4d6ff; --blob-3: #d3e4ff; --blob-blur: 110px;
+  --accent: #5b48d6; --accent-text: #4936bd; --accent-soft: rgba(91, 72, 214, .11); --accent-ring: rgba(91, 72, 214, .2);
+  --accent-grad: linear-gradient(90deg, #5b48d6, #8f7dff);
+  --violet: #3e7bd6; --violet-soft: rgba(62, 123, 214, .12);
+  --warn: #8a6d00; --warn-soft: rgba(212, 177, 6, .18); --focus: rgba(91, 72, 214, .55);
+  --sidebar-active-bg: linear-gradient(135deg, #3b2a8f, #5b48d6); --sidebar-active-text: #fff; --sidebar-active-shadow: 0 8px 22px rgba(59, 42, 143, .35);
+  --avatar-bg: linear-gradient(135deg, #3b2a8f, #8f7dff);
+  --row-hover: rgba(91, 72, 214, .045); --row-selected: rgba(91, 72, 214, .09);
+  --hero-bg: radial-gradient(100% 140% at 100% 0%, rgba(143, 125, 255, .55), transparent 55%), radial-gradient(80% 120% at 0% 120%, rgba(80, 140, 255, .35), transparent 60%), linear-gradient(135deg, #24185e, #3b2a8f);
+  --hero-glow: radial-gradient(rgba(143, 125, 255, .55), transparent 70%); --hero-chip-bg: rgba(255, 255, 255, .9);
+  --hero-btn-bg: rgba(255, 255, 255, .1); --hero-btn-bg-hover: rgba(255, 255, 255, .18); --hero-btn-border: rgba(255, 255, 255, .22);
+  --primary-bg: linear-gradient(135deg, #5b48d6, #7a63f0); --primary-bg-hover: linear-gradient(135deg, #6754db, #866ff3);
+  --primary-shadow: 0 6px 18px rgba(91, 72, 214, .32); --primary-shadow-hover: 0 10px 24px rgba(91, 72, 214, .4);
+  --chip-on-bg: #2d2170; --chip-on-shadow: 0 4px 12px rgba(45, 33, 112, .25);
+  --chart-1: #5b48d6; --chart-1b: #a99df0; --chart-2: #4f9bf0; --chart-2b: #a9cdf7;
+  --drawer-head-bg: radial-gradient(100% 160% at 100% 0%, rgba(143, 125, 255, .5), transparent 55%), linear-gradient(135deg, #24185e, #3b2a8f);
+  --qcard-on-border: rgba(91, 72, 214, .45); --qcard-on-shadow: 0 10px 28px rgba(91, 72, 214, .15);
+  --photo-bg: linear-gradient(135deg, #2d2170, #4b3cb0); --photo-icon: rgba(255, 255, 255, .8);
+  --empty-art: linear-gradient(135deg, #3b2a8f, #8f7dff);
+}
+.hero .btn--primary { background: #fff; color: #3b2a8f; box-shadow: 0 8px 20px rgba(20, 10, 60, .3); }

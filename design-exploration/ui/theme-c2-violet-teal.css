@@ -1,0 +1,23 @@
+/* Premium Hybrid · Violet + Teal — no orange: violet with a second colour that goes with it. Loaded after theme-c-premium-hybrid.css. */
+:root {
+  --blob-1: #cdeee9; --blob-2: #ddd3ff; --blob-3: #e9e4ff;
+  --accent: #0f9f93; --accent-text: #0b7d73; --accent-soft: rgba(15, 159, 147, .11); --accent-ring: rgba(15, 159, 147, .18);
+  --accent-grad: linear-gradient(90deg, #7b5cf0, #0f9f93);
+  --violet: #6d4fe0; --violet-soft: rgba(109, 79, 224, .11);
+  --warn: #8a6d00; --warn-soft: rgba(212, 177, 6, .17);
+  --focus: rgba(109, 79, 224, .55);
+  --sidebar-active-bg: linear-gradient(135deg, #7b5cf0, #0f9f93); --sidebar-active-shadow: 0 8px 22px rgba(109, 79, 224, .32);
+  --brand-mark-bg: linear-gradient(135deg, #7b5cf0, #0f9f93); --brand-mark-shadow: 0 8px 20px rgba(109, 79, 224, .35);
+  --avatar-bg: linear-gradient(135deg, #7b5cf0, #0f9f93);
+  --row-selected: rgba(15, 159, 147, .11);
+  --hero-bg: radial-gradient(120% 140% at 100% 0%, rgba(15, 159, 147, .55), transparent 55%), radial-gradient(90% 120% at 70% 120%, rgba(109, 79, 224, .55), transparent 60%), linear-gradient(135deg, #15141d, #211a33);
+  --hero-glow: radial-gradient(rgba(15, 159, 147, .5), transparent 70%);
+  --primary-bg: linear-gradient(135deg, #7b5cf0, #0f9f93); --primary-bg-hover: linear-gradient(135deg, #7b5cf0, #0f9f93);
+  --primary-shadow: 0 6px 18px rgba(109, 79, 224, .32); --primary-shadow-hover: 0 10px 24px rgba(109, 79, 224, .4);
+  --chart-1: #14b3a5; --chart-1b: #7fd9cf; --chart-2: #7b5cf0; --chart-2b: #b3a1f7;
+  --drawer-head-bg: radial-gradient(100% 160% at 100% 0%, rgba(15, 159, 147, .45), transparent 55%), linear-gradient(135deg, #15141d, #221a36);
+  --qcard-on-border: rgba(109, 79, 224, .45); --qcard-on-shadow: 0 10px 28px rgba(109, 79, 224, .14);
+  --empty-art: linear-gradient(135deg, #7b5cf0, #0f9f93);
+  --hero-chip-bg: rgba(255, 255, 255, .88);
+}
+.btn--primary:hover { filter: brightness(1.06); }

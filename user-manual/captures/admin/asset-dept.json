@@ -1,0 +1,9 @@
+{
+ "id": "asset-dept",
+ "role": "admin",
+ "url": "/admin/assets.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 259,
+ "marks": {}
+}

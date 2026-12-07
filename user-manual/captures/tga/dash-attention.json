@@ -1,0 +1,9 @@
+{
+ "id": "dash-attention",
+ "role": "tga_agent",
+ "url": "/admin/dashboard.html",
+ "theme": "dark",
+ "w": 1140,
+ "h": 256,
+ "marks": {}
+}

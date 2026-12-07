@@ -1,0 +1,9 @@
+{
+ "id": "assets-import",
+ "role": "approver",
+ "url": "/admin/assets.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 519,
+ "marks": {}
+}

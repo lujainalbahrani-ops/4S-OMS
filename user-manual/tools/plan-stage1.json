@@ -1,0 +1,213 @@
+﻿{
+    "width":  1440,
+    "height":  900,
+    "scale":  2,
+    "loginShot":  true,
+    "themes":  [
+                   "light",
+                   "dark"
+               ],
+    "shots":  [
+                  {
+                      "name":  "dashboard",
+                      "url":  "/admin/dashboard.html"
+                  },
+                  {
+                      "name":  "dashboard-full",
+                      "url":  "/admin/dashboard.html",
+                      "fullPage":  true,
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "approvals-pending",
+                      "url":  "/admin/approvals.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "approvals-approved",
+                      "url":  "/admin/approvals.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-status=\u0027approved\u0027]"
+                                    }
+                                ]
+                  },
+                  {
+                      "name":  "approvals-returned",
+                      "url":  "/admin/approvals.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-status=\u0027returned\u0027]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "approvals-bq",
+                      "url":  "/admin/approvals.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-status=\u0027bq\u0027]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "fms",
+                      "url":  "/admin/fms.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "drivers",
+                      "url":  "/admin/drivers.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "operations",
+                      "url":  "/admin/operations.html"
+                  },
+                  {
+                      "name":  "operations-full",
+                      "url":  "/admin/operations.html",
+                      "fullPage":  true,
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "assets",
+                      "url":  "/admin/assets.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "asset-profile",
+                      "url":  "/admin/assets.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-asset-row]"
+                                    }
+                                ],
+                      "fullPage":  true
+                  },
+                  {
+                      "name":  "devices-gps",
+                      "url":  "/admin/devices.html"
+                  },
+                  {
+                      "name":  "devices-dashcam",
+                      "url":  "/admin/devices.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-type=\u0027dashcam\u0027]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "devices-pwas",
+                      "url":  "/admin/devices.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-type=\u0027pwas\u0027]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "sims",
+                      "url":  "/admin/sims.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "offline",
+                      "url":  "/admin/offline.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "consumption",
+                      "url":  "/admin/consumption.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "cancellation",
+                      "url":  "/admin/cancellation.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "wasl",
+                      "url":  "/admin/wasl.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "lookup",
+                      "url":  "/admin/lookup.html",
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "devices-update-dialog",
+                      "url":  "/admin/devices.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-update-device]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "sims-dashcam",
+                      "url":  "/admin/sims.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-category=\u0027dashcam\u0027]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  },
+                  {
+                      "name":  "approvals-rejected",
+                      "url":  "/admin/approvals.html",
+                      "steps":  [
+                                    {
+                                        "click":  "[data-status=\u0027rejected\u0027]"
+                                    }
+                                ],
+                      "themes":  [
+                                     "light"
+                                 ]
+                  }
+              ]
+}

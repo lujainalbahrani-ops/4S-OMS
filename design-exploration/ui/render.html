@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4S-OMS style render</title>
+  <!-- Used only to render the style images (design-exploration/images). ?theme=a|b|c -->
+  <link rel="stylesheet" href="base.css" />
+  <script>
+    (function () {
+      var t = (new URLSearchParams(location.search).get("theme") || "a").toLowerCase();
+      var f = { a: "theme-a-soft-glass.css", b: "theme-b-colorful-glass.css", c: "theme-c-premium-hybrid.css", c1: "theme-c-premium-hybrid.css", c2: "theme-c-premium-hybrid.css", c3: "theme-c-premium-hybrid.css", c3g: "theme-c-premium-hybrid.css" }[t] || "theme-a-soft-glass.css";
+      var extra = { c1: ["theme-c1-violet-rose.css"], c2: ["theme-c2-violet-teal.css"], c3: ["theme-c3-violet-blue.css"],
+        o1: ["theme-o1-lavender-mist.css", "sidebar-glass.css"], o2: ["theme-o2-violet-bloom.css", "sidebar-glass.css"],
+        o3: ["theme-o3-violet-aqua.css", "sidebar-glass.css"], o4: ["theme-o4-midnight-violet.css", "sidebar-glass.css"], o5: ["theme-o5-velvet.css", "sidebar-glass.css"], o6: ["theme-o6-crimson.css", "sidebar-glass.css"], o7: ["theme-o7-crimson-light.css", "sidebar-glass.css"], o8: ["theme-o8-velvet-light.css", "sidebar-glass.css"], c3g: ["theme-c3-violet-blue.css", "sidebar-glass.css"] }[t] || [];
+      if (/^o/.test(t)) f = "theme-c-premium-hybrid.css";
+      document.write('<link rel="stylesheet" href="' + f + '">' + extra.map(function (x) { return '<link rel="stylesheet" href="' + x + '">'; }).join(""));
+    })();
+  </script>
+</head>
+<body>
+  <script src="../shared/sample-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

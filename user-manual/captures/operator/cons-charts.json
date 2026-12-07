@@ -1,0 +1,9 @@
+{
+ "id": "cons-charts",
+ "role": "operator",
+ "url": "/admin/consumption.html",
+ "theme": "dark",
+ "w": 1112,
+ "h": 501,
+ "marks": {}
+}

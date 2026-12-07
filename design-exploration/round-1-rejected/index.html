@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4S-OMS redesign · four design concepts</title>
+  <style>
+    @font-face { font-family: "Fira Sans"; font-weight: 400; src: url("../src/public/shared/fonts/fira-sans-latin-400-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fira Sans"; font-weight: 600; src: url("../src/public/shared/fonts/fira-sans-latin-600-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Fira Sans"; font-weight: 700; src: url("../src/public/shared/fonts/fira-sans-latin-700-normal.woff2") format("woff2"); }
+    :root { --ink: #14171c; --muted: #5d636c; --line: #d9dcdf; --paper: #f5f6f5; --accent: #2340d8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 "Fira Sans", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+    header { background: var(--ink); color: #fff; padding: 36px 48px 30px; }
+    header .mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; background: #c62828; font-weight: 700; margin-right: 12px; vertical-align: middle; }
+    header h1 { display: inline; font-size: 26px; font-weight: 600; vertical-align: middle; }
+    header p { max-width: 980px; color: #c9ced6; margin: 14px 0 0; }
+    .note { display: inline-block; margin-top: 14px; padding: 4px 10px; border: 1px solid #4a515b; border-radius: 3px; font-size: 13px; color: #e4e7eb; }
+    main { padding: 32px 48px 64px; display: grid; gap: 40px; }
+    .concept { background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+    .concept__head { display: flex; align-items: baseline; gap: 18px; padding: 22px 26px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .concept__head .letter { font-size: 13px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+    .concept__head h2 { margin: 0; font-size: 22px; }
+    .concept__head .open { margin-left: auto; display: flex; gap: 10px; }
+    .btn { display: inline-block; padding: 8px 14px; border: 1px solid var(--ink); border-radius: 3px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .btn--solid { background: var(--ink); color: #fff; }
+    .btn:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 18px 26px; }
+    figure { margin: 0; }
+    figure a { display: block; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; background: #e9ebec; aspect-ratio: 16 / 10; }
+    figure img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+    figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .about { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 26px; padding: 6px 26px 24px; }
+    .about h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .about ul { margin: 0; padding-left: 18px; }
+    .about p { margin: 0; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); font-size: 14px; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    th { background: #eef0f1; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .missing { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 13px; }
+    @media (max-width: 1100px) { .shots, .about { grid-template-columns: 1fr; } main, header { padding-left: 20px; padding-right: 20px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="mark" aria-hidden="true">BQ</span><h1>4S-OMS redesign — four design concepts</h1>
+    <p>Each concept is a clickable prototype of three screens of the real product: the main Dashboard, the Asset Explorer and one representative workflow. They all show the same fictional sample fleet (240 assets), so you can compare them fairly. Click a screenshot or <b>Open prototype</b> to try it. Nothing in the live application has been changed.</p>
+    <span class="note">Sample data only · design exploration · no orange theme (as requested)</span>
+  </header>
+  <main id="concepts"></main>
+  <script>
+    var CONCEPTS = [
+      {
+        id: "concept-01", letter: "A", name: "Industrial Digital Twin",
+        idea: "Every asset is a precise technical drawing of the vehicle, with its GPS, Dashcam, AI camera, weight sensor and PWAS as live hotspots. The fleet becomes a yard of small vehicle drawings, and you review a change as a before/after on the vehicle itself.",
+        workflow: "Approval review on the twin (before/after, GPS-first rule)",
+        strengths: ["Shows what is physically fitted, and where, at a glance", "Strongest identity: unmistakably industrial", "Before/after on the vehicle makes approvals easy to judge"],
+        tradeoffs: ["A drawing is needed for each vehicle type (9 kinds today)", "Less suited to bulk, list-heavy work (inventory, SIMs)", "Highest build effort for the asset screens"],
+      },
+      {
+        id: "concept-02", letter: "B", name: "Spatial Command Center",
+        idea: "An operations room organised by where the fleet is assigned (project sites and stores, at approximate positions) and what needs action now: mission queues, a site inspector, and a 24-hour operations timeline. A command palette is the main navigation.",
+        workflow: "Keyboard-first approval triage (J/K · A · R · D)",
+        strengths: ["Puts the work queues first: fastest for daily operators", "The project/site view matches how the fleet is split (Yanbu, MGS, Jafurah…)", "The command palette scales to all modules"],
+        tradeoffs: ["The map must be honest: no vehicle positions exist, only sites", "A dark operations-room feel may tire on long data-entry sessions", "The keyboard flow needs training to pay off"],
+      },
+      {
+        id: "concept-03", letter: "C", name: "Precision Industrial",
+        idea: "The product as a precision instrument datasheet: Swiss grid, paper-white, ink-black inverse panels, large numerals and beautifully dense tables. Its beauty comes from typography and alignment, not decoration.",
+        workflow: "SIM lifecycle: consumption → Public SIMs → cancellation batch",
+        strengths: ["Best for dense data work (registers, inventory, SIMs, audit)", "Calm and highly legible; prints and exports naturally", "Lowest risk and effort to apply across all modules"],
+        tradeoffs: ["Less spectacular visually than A, B or D", "Relationships between items are shown as tables, not visuals", "Relies on strict typographic discipline in every screen"],
+      },
+      {
+        id: "concept-04", letter: "D", name: "Connected Asset Universe",
+        idea: "Everything is a relationship: asset, GPS, SIM, Dashcam, AI camera, driver, department and previous devices. You navigate by following connections; problems such as duplicate drivers become visible as links.",
+        workflow: "Trace an ICCID / IMEI / badge, then resolve a duplicate driver",
+        strengths: ["Makes the relationships and their history obvious", "Answers \"where is this SIM / device / driver?\" in one step", "Duplicate drivers and history become visible as links"],
+        tradeoffs: ["Graphs need care to stay legible at 240+ assets (2,000+ in production)", "Less natural for routine list work and data entry", "Graph rendering adds technical complexity"],
+      },
+    ];
+    var SCREENS = [["dashboard", "Main Dashboard"], ["assets", "Asset Explorer"], ["workflow", "Workflow"]];
+    var main = document.getElementById("concepts");
+    CONCEPTS.forEach(function (c) {
+      var shots = SCREENS.map(function (s) {
+        return '<figure><a href="' + c.id + '/index.html#' + s[0] + '" aria-label="Open ' + c.name + ' — ' + s[1] + '"><img src="' + c.id + '/screenshots/' + s[0] + '.png" alt="' + c.name + ' — ' + s[1] + ' screenshot" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'missing\',textContent:\'Screenshot not made yet\'}))"></a><figcaption>' + s[1] + (s[0] === "workflow" ? " — " + c.workflow : "") + '</figcaption></figure>';
+      }).join("");
+      var li = function (a) { return "<ul>" + a.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"; };
+      main.insertAdjacentHTML("beforeend",
+        '<section class="concept" id="' + c.id + '"><div class="concept__head"><span class="letter">CONCEPT ' + c.letter + '</span><h2>' + c.name + '</h2>' +
+        '<span class="open"><a class="btn" href="' + c.id + '/README.md">Design notes</a><a class="btn btn--solid" href="' + c.id + '/index.html">Open prototype</a></span></div>' +
+        '<div class="shots">' + shots + '</div>' +
+        '<div class="about"><div><h3>Idea</h3><p>' + c.idea + '</p></div><div><h3>Strengths</h3>' + li(c.strengths) + '</div><div><h3>Trade-offs</h3>' + li(c.tradeoffs) + '</div></div></section>');
+    });
+    main.insertAdjacentHTML("beforeend",
+      '<section><h2>Side by side</h2><table><thead><tr><th>Concept</th><th>Navigation</th><th>Light / dark</th><th>Typography</th><th>Visualization</th><th>Best for</th></tr></thead><tbody>' +
+      '<tr><td><b>A</b> Digital Twin</td><td>Sheet index + module menu</td><td>Dark drawing stage, light data sheets</td><td>Bahnschrift (DIN-like) + Cascadia Mono</td><td>Vehicle drawings with equipment hotspots; history scrubber</td><td>Understanding one asset; reviewing installations</td></tr>' +
+      '<tr><td><b>B</b> Command Center</td><td>Command palette + 3 modes</td><td>Dark map stage, light queues and inspector</td><td>Segoe UI Variable + Cascadia Mono</td><td>Site map with ring glyphs; 24-hour timeline</td><td>Daily triage of approvals, FMS, offline GPS</td></tr>' +
+      '<tr><td><b>C</b> Precision Industrial</td><td>Numbered section index + mega-index</td><td>Paper-white, ink header, inverse spec sheets</td><td>Fira Sans + Fira Code, large numerals</td><td>Tables with micro-bars, dot plots, step ledgers</td><td>Dense data work across every module</td></tr>' +
+      '<tr><td><b>D</b> Asset Universe</td><td>Lens dock + universal search</td><td>Light graph canvas, dark inspector drawers</td><td>Segoe UI Variable + Cascadia Mono</td><td>Fleet constellation; ego-network; path tracing</td><td>Investigations: where is this SIM / device / driver</td></tr>' +
+      '</tbody></table></section>');
+  </script>
+</body>
+</html>

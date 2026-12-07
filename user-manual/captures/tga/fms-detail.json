@@ -1,0 +1,9 @@
+{
+ "id": "fms-detail",
+ "role": "tga_agent",
+ "url": "/admin/fms.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 498,
+ "marks": {}
+}

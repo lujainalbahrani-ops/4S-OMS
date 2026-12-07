@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4S-OMS · Spatial Command Center (concept 02)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#stage">Skip to stage</a>
+
+  <header class="top" role="banner">
+    <div class="brand">
+      <span class="bq" aria-hidden="true">BQ</span>
+      <span class="brand-text"><b>4S-OMS</b><span>Operations &amp; Maintenance System</span></span>
+    </div>
+
+    <nav class="modes" aria-label="Mode">
+      <a href="#dashboard" data-mode="dashboard" class="mode"><span>Command</span><kbd>1</kbd></a>
+      <a href="#assets" data-mode="assets" class="mode"><span>Assets</span><kbd>2</kbd></a>
+      <a href="#workflow" data-mode="workflow" class="mode"><span>Triage</span><b class="mode-count" id="modeCount">9</b><kbd>3</kbd></a>
+    </nav>
+
+    <button class="omni" id="omniBtn" type="button" aria-haspopup="dialog" aria-label="Open command palette">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
+      <span>Jump to a module, asset no., IMEI or ICCID</span>
+      <kbd>Ctrl</kbd><kbd>K</kbd>
+    </button>
+
+    <div class="top-right">
+      <span class="sample-tag" title="All figures are generated sample data">Sample data — design exploration</span>
+      <button class="icon-btn" id="helpBtn" type="button" aria-label="Keyboard shortcuts"><span aria-hidden="true">?</span></button>
+      <span class="who"><span class="avatar" aria-hidden="true">L</span><span class="who-t"><b>Lujain (sample)</b><span>System Administrator</span></span></span>
+    </div>
+  </header>
+
+  <div class="shell" id="shell" data-mode="dashboard">
+    <aside class="left" id="left" aria-label="Side panel"></aside>
+
+    <section class="stage" id="stage" tabindex="-1" aria-label="Stage">
+      <svg id="map" class="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Approximate outline of Saudi Arabia with company sites" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="pins" id="pins"></div>
+      <div class="stage-ui" id="stageUi"></div>
+      <div class="overlay" id="overlay"></div>
+    </section>
+
+    <aside class="right" id="right" aria-label="Inspector"></aside>
+
+    <footer class="timeline" id="timeline" aria-label="Operations timeline"></footer>
+  </div>
+
+  <div class="palette-wrap" id="palette" hidden>
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="pal-in">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
+        <input id="palInput" type="text" autocomplete="off" spellcheck="false" placeholder="Module, asset no. (007-…), IMEI (35…), ICCID (89966…) or action" aria-label="Search">
+        <kbd>Esc</kbd>
+      </div>
+      <div class="pal-list" id="palList" role="listbox"></div>
+      <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>Esc</kbd> close</span><span class="pal-note">Searches the sample fleet only</span></div>
+    </div>
+  </div>
+
+  <div class="keys-wrap" id="keys" hidden>
+    <div class="keys" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+      <div class="keys-h"><b>Keyboard</b><button type="button" class="icon-btn light" data-close-keys aria-label="Close shortcuts">×</button></div>
+      <div class="keys-grid">
+        <div><h4>Everywhere</h4>
+          <p><kbd>Ctrl</kbd><kbd>K</kbd> Command palette</p>
+          <p><kbd>/</kbd> Command palette</p>
+          <p><kbd>1</kbd> Command · <kbd>2</kbd> Assets · <kbd>3</kbd> Triage</p>
+          <p><kbd>?</kbd> This sheet</p>
+        </div>
+        <div><h4>Triage</h4>
+          <p><kbd>J</kbd> / <kbd>K</kbd> Next / previous operation</p>
+          <p><kbd>A</kbd> Approve</p>
+          <p><kbd>R</kbd> Reject (reason ≥ 3 characters, <kbd>↵</kbd> to confirm)</p>
+          <p><kbd>D</kbd> Defer to the end of the queue</p>
+        </div>
+        <div><h4>Command &amp; Assets</h4>
+          <p><kbd>[</kbd> / <kbd>]</kbd> Previous / next site</p>
+          <p><kbd>Esc</kbd> Clear the queue filter</p>
+          <p><kbd>↵</kbd> on a site: open its sector scope</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../shared/sample-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

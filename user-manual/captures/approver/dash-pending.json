@@ -1,0 +1,9 @@
+{
+ "id": "dash-pending",
+ "role": "approver",
+ "url": "/admin/dashboard.html",
+ "theme": "dark",
+ "w": 859,
+ "h": 156,
+ "marks": {}
+}

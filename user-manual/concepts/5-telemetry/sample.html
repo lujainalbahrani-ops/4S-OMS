@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept 5 · Telemetry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, on screen first: a control room at night
+   IDEA a dashcam / telematics feed: viewfinder brackets, REC light, timestamp and satellite overlay
+   PICTURE the depot photograph as a live camera feed with on-screen display data
+   COLOUR graphite ground, white ink, Bin Quraya red as the REC light, the app's violet-blue for signal
+   TYPE Chakra Petch (display) + Inter + JetBrains Mono for overlay data
+   LAYOUT A4 portrait, dark; screenshots framed as feeds; steps as a data log */
+@page { size: A4; margin: 0; }
+:root { --bg:#0e1014; --panel:#161921; --ink:#eef0f5; --muted:#8b91a1; --rec:#ff3b3f; --sig:#7c8cff; --sig2:#58a6ff; --line:#2a2f3b; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #050608; font-family: "Inter", sans-serif; color: var(--ink); }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: var(--bg); margin: 0 auto 12px; page-break-after: always; }
+.mono { font-family: "JetBrains Mono", monospace; }
+.feed { position: relative; }
+.br { position: absolute; width: 9mm; height: 9mm; border: .7mm solid var(--ink); }
+.br.tl { left: -3mm; top: -3mm; border-right: 0; border-bottom: 0; }
+.br.tr { right: -3mm; top: -3mm; border-left: 0; border-bottom: 0; }
+.br.bl { left: -3mm; bottom: -3mm; border-right: 0; border-top: 0; }
+.br.bR { right: -3mm; bottom: -3mm; border-left: 0; border-top: 0; }
+.osd { position: absolute; font: 500 7.6pt "JetBrains Mono"; color: #fff; text-shadow: 0 0 2px #000; display: flex; gap: 3mm; align-items: center; }
+.rec { display: inline-flex; align-items: center; gap: 1.4mm; color: #fff; font-weight: 700; }
+.rec::before { content: ""; width: 2.6mm; height: 2.6mm; border-radius: 50%; background: var(--rec); box-shadow: 0 0 6px var(--rec); }
+
+/* cover */
+.cfeed { position: absolute; left: 14mm; right: 14mm; top: 14mm; height: 176mm; }
+.cfeed .img { position: absolute; inset: 0; background: url("../../assets/img/depot-technician.jpg") 28% 40% / cover; filter: saturate(.75) contrast(1.05); }
+.cfeed .img::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px), linear-gradient(180deg, rgba(14,16,20,.35), rgba(14,16,20,0) 30%, rgba(14,16,20,0) 70%, rgba(14,16,20,.6)); }
+.cross { position: absolute; left: 46%; top: 22%; width: 22mm; height: 22mm; margin: -11mm 0 0 -11mm; border: .4mm solid rgba(255,255,255,.85); border-radius: 50%; }
+.cross::before, .cross::after { content: ""; position: absolute; background: rgba(255,255,255,.85); }
+.cross::before { left: 50%; top: -4mm; bottom: -4mm; width: .4mm; }
+.cross::after { top: 50%; left: -4mm; right: -4mm; height: .4mm; }
+.tagbox { position: absolute; left: 50.5%; top: 14%; font: 500 7pt "JetBrains Mono"; background: rgba(14,16,20,.75); border: .3mm solid var(--sig); color: #fff; padding: 1mm 1.6mm; }
+.ctitle { position: absolute; left: 14mm; right: 14mm; top: 200mm; }
+.ctitle .sub { font: 500 9pt "JetBrains Mono"; color: var(--sig); }
+.ctitle h1 { font: 700 74pt/.88 "Chakra Petch"; letter-spacing: -.02em; margin-top: 3mm; }
+.ctitle h2 { font: 500 17pt/1.2 "Chakra Petch"; color: #c9cddb; margin-top: 2mm; }
+.wave { position: absolute; left: 14mm; width: 182mm; bottom: 26mm; height: 14mm; }
+.cfoot { position: absolute; left: 14mm; right: 14mm; bottom: 12mm; display: flex; justify-content: space-between; font: 500 7.6pt "JetBrains Mono"; color: var(--muted); border-top: .3mm solid var(--line); padding-top: 2mm; }
+
+/* inner */
+.ihead { position: absolute; left: 14mm; right: 14mm; top: 13mm; display: flex; justify-content: space-between; align-items: center; font: 500 7.6pt "JetBrains Mono"; color: var(--muted); }
+.ihead .ch { color: var(--sig); }
+h2.t { position: absolute; left: 14mm; right: 14mm; top: 22mm; font: 700 28pt/1 "Chakra Petch"; letter-spacing: -.01em; }
+.lede { position: absolute; left: 14mm; right: 50mm; top: 36mm; font-size: 10pt; line-height: 1.5; color: #c9cddb; }
+.sfeed { position: absolute; left: 17mm; right: 17mm; top: 54mm; }
+.sfeed img { width: 100%; display: block; }
+.sfeed .osd.top { left: 2mm; top: -6.5mm; right: 2mm; justify-content: space-between; color: var(--muted); }
+.lock { position: absolute; border: .45mm solid var(--sig2); box-shadow: 0 0 0 .3mm rgba(0,0,0,.6), 0 0 8px rgba(88,166,255,.55); }
+.lock i { position: absolute; left: -.45mm; top: -5mm; font: 700 7pt/1 "JetBrains Mono"; font-style: normal; background: var(--sig2); color: #0e1014; padding: .8mm 1.4mm; white-space: nowrap; }
+.log { position: absolute; left: 14mm; width: 116mm; top: 172mm; }
+.log h4, .side h4 { font: 500 7.4pt "JetBrains Mono"; color: var(--muted); margin-bottom: 2mm; }
+.row { display: grid; grid-template-columns: 13mm 1fr; gap: 3mm; padding: 2.4mm 0; border-top: .3mm solid var(--line); font-size: 9.3pt; line-height: 1.45; color: #d9dce6; }
+.row .k { font: 700 9pt "JetBrains Mono"; color: var(--sig2); }
+.row b { color: #fff; font-weight: 600; }
+.side { position: absolute; left: 138mm; right: 14mm; top: 172mm; }
+.card { background: var(--panel); border: .3mm solid var(--line); border-radius: 1.6mm; padding: 3mm; margin-bottom: 3mm; font-size: 8.4pt; line-height: 1.45; color: #d9dce6; }
+.card.alert { border-color: rgba(255,59,63,.6); }
+.card.alert h4 { color: var(--rec); }
+.lvl { display: flex; justify-content: space-between; padding: .8mm 0; }
+.lvl span:last-child { font: 700 7.4pt "JetBrains Mono"; color: var(--sig2); }
+.lvl.v span:last-child { color: var(--muted); }
+.ifoot { position: absolute; left: 14mm; right: 14mm; bottom: 11mm; display: flex; justify-content: space-between; font: 500 7.4pt "JetBrains Mono"; color: var(--muted); border-top: .3mm solid var(--line); padding-top: 2mm; }
+</style>
+</head>
+<body>
+
+<section class="page" id="cover">
+  <div class="cfeed feed">
+    <div class="img"></div>
+    <span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bR"></span>
+    <div class="osd" style="left:4mm;top:4mm"><span class="rec">REC</span><span>CH1 · CAB</span></div>
+    <div class="osd" style="right:4mm;top:4mm"><span>GPS FIX 3D</span><span>SAT 11</span><span>LTE ▂▄▆█</span></div>
+    <div class="cross"></div>
+    <div class="tagbox">DASHCAM · INSTALL · PENDING APPROVAL</div>
+    <div class="osd" style="left:4mm;bottom:4mm"><span>2026-12-06 06:42:18</span><span>0 km/h</span></div>
+    <div class="osd" style="right:4mm;bottom:4mm"><span>ASSET 007-xx-xxx</span></div>
+  </div>
+  <div class="ctitle">
+    <div class="sub">Bin Quraya · Operations &amp; Maintenance System</div>
+    <h1>4S-OMS</h1>
+    <h2>User manual · Operator's edition</h2>
+  </div>
+  <svg class="wave" viewBox="0 0 600 40" preserveAspectRatio="none" id="wave"></svg>
+  <div class="cfoot"><span>Edition 1 · December 2026</span><span>GPS · Dashcam · AI camera · PWAS · SIM</span></div>
+</section>
+
+<section class="page" id="inner">
+  <div class="ihead"><span><span class="ch">CH 5.2</span> · Fleet &amp; Inventory › Devices</span><span class="rec">LIVE</span></div>
+  <h2 class="t">Update a device's status</h2>
+  <p class="lede">Technicians can select only devices registered here, so these statuses decide what the phone form offers in the field.</p>
+  <div class="sfeed feed">
+    <span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br bR"></span>
+    <div class="osd top"><span>SRC devices.html · TAB GPS · THEME DARK</span><span>PERSONAL DATA MASKED</span></div>
+    <img src="../../captures/admin/devices.png" alt="The Devices screen in the dark theme">
+    <div class="lock" style="left:21.4%;top:32.6%;width:40.6%;height:5.4%"><i>01 TYPE</i></div>
+    <div class="lock" style="left:22%;top:41.4%;width:13.2%;height:4.6%"><i>02 SEARCH</i></div>
+    <div class="lock" style="left:41.4%;top:41.4%;width:54.4%;height:4.6%"><i>03 STATUS</i></div>
+    <div class="lock" style="left:87.2%;top:57.6%;width:8.8%;height:4.2%"><i>04 UPDATE</i></div>
+  </div>
+  <div class="log">
+    <h4>Procedure</h4>
+    <div class="row"><span class="k">01</span><span>Choose the device type: <b>GPS</b>, <b>Dashcam</b>, <b>AI camera</b> or <b>PWAS</b>. Each tab shows its count.</span></div>
+    <div class="row"><span class="k">02</span><span>Search by <b>IMEI or location</b>.</span></div>
+    <div class="row"><span class="k">03</span><span>Or filter: <b>Installed</b>, <b>In stock</b>, <b>Reserved</b>, <b>Maintenance / Defective / Retired</b>, <b>Requires configuration</b>.</span></div>
+    <div class="row"><span class="k">04</span><span>Select <b>Update status</b>, change what is needed, give a <b>Reason for change</b> (3+ characters), then <b>Save changes</b>. It is written to the audit log.</span></div>
+  </div>
+  <div class="side">
+    <div class="card"><h4>Access</h4>
+      <div class="lvl"><span>Admin, Approver</span><span>FULL</span></div>
+      <div class="lvl v"><span>Operator, Viewer, TGA</span><span>VIEW</span></div>
+    </div>
+    <div class="card alert"><h4>Locked</h4>Installed devices change only through an approved Removal or Device replacement. Reserved ones are released when the operation is decided.</div>
+  </div>
+  <div class="ifoot"><span>4S-OMS User Manual</span><span>42</span></div>
+</section>
+
+<script>
+{
+  let s = 3, d = "M0 20";
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let x = 4; x <= 600; x += 4) { const amp = x > 250 && x < 330 ? 17 : 4 + r() * 5; d += ` L${x} ${(20 + (r() - .5) * 2 * amp).toFixed(1)}`; }
+  document.getElementById("wave").innerHTML = `<path d="${d}" fill="none" stroke="#7c8cff" stroke-width="1.2" vector-effect="non-scaling-stroke"/><line x1="0" y1="20" x2="600" y2="20" stroke="#2a2f3b" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+}
+</script>
+</body>
+</html>

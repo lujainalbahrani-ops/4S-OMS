@@ -23,8 +23,11 @@
     ["C30:C39", "Driver ID (Iqama) picture — from WASL drivers"],
     ["B40 – C57", "Truck & trailer picture and C.R copy — left empty"],
   ];
-  var state = { tab: "new", q: "" };
+  // One search text per tab (kept while switching tabs).
+  // sel: trucks ticked for "Create WASL forms" (several at once), kept while switching tabs.
+  var state = { tab: "new", qs: { new: "", exp: "", all: "", log: "" }, expStatus: "", logStatus: "", sel: {} };
   var seq = 0;
+  var MAX_BATCH = 20;
 
   function badge(text, tone) { return el("span", { className: "badge badge--" + (tone || "neutral"), text: text }); }
   function ocBadge(o) { return badge(o.text, o.tone); }
@@ -35,9 +38,69 @@
   function note(text) { return el("span", { className: "toolbar__note", text: text }); }
   function table(head, rows, emptyText) {
     return el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact" }, [
-      el("thead", {}, [el("tr", {}, head.map(function (h) { return el("th", { text: h }); }))]),
+      el("thead", {}, [el("tr", {}, head.map(function (h) { return typeof h === "string" ? el("th", { text: h }) : el("th", { className: "wasl-check" }, [h]); }))]),
       el("tbody", {}, rows.length ? rows : [ui.emptyState("circle-check", emptyText, head.length)]),
     ])]);
+  }
+
+  // ---- ticking trucks for several WASL forms at once
+  var selBar = null; // the selection bar of the tab on screen
+  function selCount() { return Object.keys(state.sel).length; }
+  function updateSelBar() {
+    if (!selBar) return;
+    var n = selCount();
+    selBar.hidden = n === 0;
+    ui.clear(selBar);
+    if (!n) return;
+    selBar.append(
+      el("span", { className: "wasl-selbar__text", text: n + (n === 1 ? " truck" : " trucks") + " ticked" + (n >= MAX_BATCH ? " (the most at once)" : "") + ": " + Object.keys(state.sel).map(function (k) { return state.sel[k].assetNo; }).join(", ") }),
+      el("div", { className: "toolbar__end" }, [
+        el("button", { type: "button", className: "btn btn--secondary btn--small", text: "Clear", onclick: function () { state.sel = {}; render(); } }),
+        el("button", { type: "button", className: "btn btn--primary btn--small", "data-batch": "", text: "Create " + n + " WASL form" + (n === 1 ? "" : "s") + " in one file", onclick: openBatch }),
+      ])
+    );
+  }
+  function selectionBar() {
+    selBar = el("div", { className: "toolbar wasl-selbar", "data-selbar": "" });
+    updateSelBar();
+    return selBar;
+  }
+  function tick(t, on) {
+    if (on && !state.sel[t.id] && selCount() >= MAX_BATCH) { ui.toast("At most " + MAX_BATCH + " trucks at once", "danger"); return false; }
+    if (on) state.sel[t.id] = { id: t.id, assetNo: t.assetNo, model: t.model };
+    else delete state.sel[t.id];
+    return true;
+  }
+  function selCell(t) {
+    var box = el("input", { type: "checkbox", className: "checkbox", "aria-label": "Tick " + t.assetNo, "data-tick": t.assetNo, checked: Boolean(state.sel[t.id]) });
+    box.addEventListener("change", function () {
+      if (!tick(t, box.checked)) box.checked = false;
+      updateSelBar();
+      syncHead();
+    });
+    return el("td", { className: "wasl-check" }, [box]);
+  }
+  // Header box: tick or clear every truck shown.
+  var headBox = null;
+  var headList = [];
+  function headCheck(list) {
+    headList = list;
+    headBox = el("input", { type: "checkbox", className: "checkbox", "aria-label": "Tick every truck shown", "data-tick-all": "" });
+    headBox.addEventListener("change", function () {
+      var on = headBox.checked;
+      for (var i = 0; i < headList.length; i++) if (!tick(headList[i], on)) break;
+      document.querySelectorAll("[data-tick]").forEach(function (b) { var t = headList.filter(function (x) { return x.assetNo === b.getAttribute("data-tick"); })[0]; if (t) b.checked = Boolean(state.sel[t.id]); });
+      updateSelBar();
+      syncHead();
+    });
+    setTimeout(syncHead, 0);
+    return headBox;
+  }
+  function syncHead() {
+    if (!headBox) return;
+    var n = headList.filter(function (t) { return state.sel[t.id]; }).length;
+    headBox.checked = headList.length > 0 && n === headList.length;
+    headBox.indeterminate = n > 0 && n < headList.length;
   }
   function createBtn(t) {
     return el("button", { type: "button", className: "btn btn--primary btn--small", "data-wasl": t.assetNo, text: "Create WASL form", onclick: function () { openForm(t.id); } });
@@ -78,6 +141,11 @@
       try { body = await res.json(); } catch (e) { /* not JSON */ }
       throw new Error((body && body.message) || "The download failed (" + res.status + ")");
     }
+    if (!name) {
+      // The server's file name (Content-Disposition filename*=UTF-8''…).
+      var m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("Content-Disposition") || "");
+      name = m ? decodeURIComponent(m[1]) : "WASL export.xlsx";
+    }
     var blob = await res.blob();
     var a = el("a", { href: URL.createObjectURL(blob), download: name });
     document.body.appendChild(a);
@@ -93,49 +161,100 @@
     document.querySelector("[data-count-log]").textContent = o.counts.openForms ? String(o.counts.openForms) : "";
   }
 
+  // ---- search box and Excel export of a tab (the export follows the search)
+  function qOf(tab) { return state.qs[tab] ? "?q=" + encodeURIComponent(state.qs[tab]) : ""; }
+  // Export URL of a tab: its search, and on Expiring the chosen filter button.
+  function exportQuery(tab) {
+    var p = new URLSearchParams();
+    if (state.qs[tab]) p.set("q", state.qs[tab]);
+    if (tab === "exp" && state.expStatus) p.set("status", state.expStatus);
+    if (tab === "log" && state.logStatus) p.set("status", state.logStatus);
+    var s = p.toString();
+    return s ? "?" + s : "";
+  }
+  function searchBox(tab, placeholder, rerender) {
+    var input = el("input", { className: "input", type: "search", placeholder: placeholder, value: state.qs[tab], "data-search": tab, "aria-label": placeholder });
+    input.addEventListener("input", ui.debounce(function () {
+      state.qs[tab] = input.value.trim();
+      rerender().then(function () {
+        var s = document.querySelector('[data-search="' + tab + '"]');
+        if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+      }).catch(fail);
+    }, 300));
+    return el("div", { className: "input-wrap toolbar__search toolbar__search--wide" }, [ui.icon("search"), input]);
+  }
+  function exportBtn(tab, kind) {
+    var b = el("button", { type: "button", className: "btn btn--secondary", "data-wexport": kind, title: "Exports the rows shown (search and filter applied)" }, [ui.icon("download"), "Export to Excel"]);
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      download("/api/admin/wasl/export/" + kind + exportQuery(tab)).then(function () { ui.toast("Exported to Excel"); }).catch(fail).then(function () { b.disabled = false; });
+    });
+    return b;
+  }
+  function countNote(n, what) { return el("span", { className: "muted toolbar__count", text: n + " " + what }); }
+  function emptyText(tab, text) { return state.qs[tab] ? "Nothing matches “" + state.qs[tab] + "”." : text; }
+
   async function renderNew() {
-    var list = await global.ItsApi.get("/api/admin/wasl/new-installations");
+    var mine = ++seq;
+    var list = await global.ItsApi.get("/api/admin/wasl/new-installations" + qOf("new"));
+    if (mine !== seq) return;
     panel().appendChild(card([
-      toolbar([note("Approved GPS installations and replacements on 007- trucks. A truck leaves this list once its WASL form is exported; it is then tracked in the WASL forms log.")]),
-      table(["Door No.", "Model", "Operation", "Approved", "Operation card", ""], list.map(function (t) {
+      toolbar([searchBox("new", "Search door number, model, plate or technician…", renderNew), countNote(list.length, list.length === 1 ? "truck" : "trucks")]),
+      toolbar([note("Approved GPS installations and replacements on 007- trucks. A truck leaves this list once its WASL form is exported; it is then tracked in the WASL forms log. Tick several trucks to create their forms in one file.")]),
+      selectionBar(),
+      table([headCheck(list), "Door No.", "Model", "Operation", "Approved", "Operation card", ""], list.map(function (t) {
         return el("tr", { "data-truck": t.assetNo }, [
-          doorCell(t), modelCell(t),
+          selCell(t), doorCell(t), modelCell(t),
           el("td", {}, [badge("GPS", "neutral"), " " + t.approval.operation, el("span", { className: "cell-sub", text: "by " + t.approval.technician })]),
           el("td", { className: "nowrap", text: ui.formatDateTime(t.approval.at) }),
           el("td", {}, [ocBadge(t.operationCard)]),
           el("td", { className: "table__actions" }, [createBtn(t)]),
         ]);
-      }), "No new GPS installations waiting for a WASL form."),
+      }), emptyText("new", "No new GPS installations waiting for a WASL form.")),
     ]));
   }
 
   async function renderExp() {
-    var list = await global.ItsApi.get("/api/admin/wasl/expiring");
+    var mine = ++seq;
+    var found = await global.ItsApi.get("/api/admin/wasl/expiring" + qOf("exp"));
+    if (mine !== seq) return;
+    // Filter buttons: All · Expired · Expiring soon (counts follow the search).
+    var tone = { expired: "danger", soon: "warning" };
+    var countOf = function (s) { return s ? found.filter(function (t) { return t.operationCard.tone === tone[s]; }).length : found.length; };
+    var list = state.expStatus ? found.filter(function (t) { return t.operationCard.tone === tone[state.expStatus]; }) : found;
+    var seg = el("div", { className: "segmented", role: "group", "aria-label": "Operation card" }, [["", "All"], ["expired", "Expired"], ["soon", "Expiring soon"]].map(function (o) {
+      return el("button", {
+        type: "button", className: "segmented__btn", "aria-pressed": String(state.expStatus === o[0]), "data-exp-status": o[0],
+        text: o[1] + " (" + countOf(o[0]) + ")",
+        onclick: function () { if (state.expStatus !== o[0]) { state.expStatus = o[0]; renderExp().catch(fail); } },
+      });
+    }));
+    var empty = state.expStatus === "expired" ? "No expired operation cards." : state.expStatus === "soon" ? "No operation cards expire within 30 days." : "No operation cards expire within 30 days, and none have expired.";
     panel().appendChild(card([
+      toolbar([searchBox("exp", "Search door number, model or plate…", renderExp), seg, countNote(list.length, list.length === 1 ? "truck" : "trucks"), el("div", { className: "toolbar__end" }, [exportBtn("exp", "expiring")])]),
       toolbar([note("Operation cards expiring within 30 days, and already expired ones. Trucks 20 years or older (by M.Year) do not need an operation card and are not listed.")]),
-      table(["Door No.", "Model · M.Year", "Operation card", "Registration", "MVPI", ""], list.map(function (t) {
+      selectionBar(),
+      table([headCheck(list), "Door No.", "Model · M.Year", "Operation card", "Registration", "MVPI", ""], list.map(function (t) {
         return el("tr", { "data-truck": t.assetNo }, [
-          doorCell(t), el("td", { text: (t.model || "—") + " · " + (t.modelYear || "—") }),
+          selCell(t), doorCell(t), el("td", { text: (t.model || "—") + " · " + (t.modelYear || "—") }),
           el("td", {}, [ocBadge(t.operationCard), el("span", { className: "cell-sub", text: t.operationCard.date ? ui.formatDate(t.operationCard.date) : "" })]),
           el("td", {}, [ocBadge(t.registration)]), el("td", {}, [ocBadge(t.mvpi)]),
           el("td", { className: "table__actions" }, [createBtn(t)]),
         ]);
-      }), "No operation cards expire within 30 days."),
+      }), emptyText("exp", empty)),
     ]));
   }
 
   async function renderAll() {
     var mine = ++seq;
-    var d = await global.ItsApi.get("/api/admin/wasl/trucks" + (state.q ? "?q=" + encodeURIComponent(state.q) : ""));
+    var d = await global.ItsApi.get("/api/admin/wasl/trucks" + qOf("all"));
     if (mine !== seq) return;
-    var box = panel();
-    var search = el("input", { className: "input", type: "search", placeholder: "Search door number, model or plate…", value: state.q, "data-search": "" });
-    search.addEventListener("input", ui.debounce(function () { state.q = search.value.trim(); renderAll().then(function () { var s = document.querySelector("[data-search]"); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }).catch(fail); }, 300));
-    box.appendChild(card([
-      toolbar([el("div", { className: "input-wrap toolbar__search toolbar__search--wide" }, [ui.icon("search"), search]), el("span", { className: "muted toolbar__count", text: d.items.length + " of " + d.total + " trucks with GPS" })]),
-      table(["Door No.", "Model", "Plate", "M.Year", "Operation card", "Last WASL form", ""], d.items.map(function (t) {
+    panel().appendChild(card([
+      toolbar([searchBox("all", "Search door number, model or plate…", renderAll), el("span", { className: "muted toolbar__count", text: d.items.length + " of " + d.total + " trucks with GPS" }), el("div", { className: "toolbar__end" }, [exportBtn("all", "trucks")])]),
+      selectionBar(),
+      table([headCheck(d.items), "Door No.", "Model", "Plate", "M.Year", "Operation card", "Last WASL form", ""], d.items.map(function (t) {
         return el("tr", { "data-truck": t.assetNo }, [
-          doorCell(t), el("td", { text: t.model || "—" }), el("td", { className: "mono", text: t.plate || "—" }), el("td", { text: t.modelYear || "—" }),
+          selCell(t), doorCell(t), el("td", { text: t.model || "—" }), el("td", { className: "mono", text: t.plate || "—" }), el("td", { text: t.modelYear || "—" }),
           el("td", {}, [ocBadge(t.operationCard)]),
           el("td", {}, t.lastForm ? [statusBadge(t.lastForm.status), " ", el("span", { className: "mono muted", text: t.lastForm.reference })] : [el("span", { className: "muted", text: "—" })]),
           el("td", { className: "table__actions" }, [createBtn(t)]),
@@ -145,13 +264,28 @@
   }
 
   async function renderLog() {
-    var list = await global.ItsApi.get("/api/admin/wasl/forms");
+    var mine = ++seq;
+    var found = await global.ItsApi.get("/api/admin/wasl/forms" + qOf("log"));
+    if (mine !== seq) return;
+    // Filter buttons: All and each status (counts follow the search).
+    var countOf = function (s) { return s ? found.filter(function (w) { return w.status === s; }).length : found.length; };
+    var list = state.logStatus ? found.filter(function (w) { return w.status === state.logStatus; }) : found;
+    var seg = el("div", { className: "segmented", role: "group", "aria-label": "Status" }, [""].concat(STATUSES).map(function (s) {
+      return el("button", {
+        type: "button", className: "segmented__btn", "aria-pressed": String(state.logStatus === s), "data-log-status": s,
+        text: (s || "All") + " (" + countOf(s) + ")",
+        onclick: function () { if (state.logStatus !== s) { state.logStatus = s; renderLog().catch(fail); } },
+      });
+    }));
     panel().appendChild(card([
+      toolbar([searchBox("log", "Search form, door number, driver or remark…", renderLog), seg, countNote(list.length, list.length === 1 ? "form" : "forms"), el("div", { className: "toolbar__end" }, [exportBtn("log", "forms")])]),
       toolbar([note("Every exported WASL form stays here. Update the status as it moves on; OC Printed completes the process.")]),
       table(["Form", "Truck", "Driver", "Exported", "Status", "Latest remark", ""], list.map(function (w) {
         var dl = el("button", { type: "button", className: "btn btn--secondary btn--small", title: "Download " + w.fileName, "data-wdl": w.reference, text: "⤓" });
         dl.addEventListener("click", function () { download("/api/admin/wasl/forms/" + w.id + "/file", w.fileName).then(function () { ui.toast("Downloaded " + w.fileName); }).catch(fail); });
         var st = el("button", { type: "button", className: "btn btn--secondary btn--small", "data-wst": w.reference, text: "Update status", onclick: function () { openStatus(w.id); } });
+        var actions = [dl, st];
+        if (isSysAdmin()) actions.push(el("button", { type: "button", className: "btn btn--secondary btn--small", title: "Delete " + w.reference, "aria-label": "Delete " + w.reference, "data-wdel": w.reference, text: "Delete", onclick: function () { deleteForm(w); } }));
         return el("tr", { "data-form": w.reference }, [
           el("td", { className: "mono", text: w.reference }),
           el("td", { className: "mono" }, [el("strong", { text: w.assetNo })]),
@@ -159,9 +293,9 @@
           el("td", {}, [el("span", { className: "nowrap", text: ui.formatDateTime(w.exportedAt) }), el("span", { className: "cell-sub", text: "by " + (w.exportedBy || "—") })]),
           el("td", {}, [statusBadge(w.status), w.status === "OC Printed" ? el("span", { className: "cell-sub", text: "completed" }) : null]),
           el("td", { className: "cell-wrap", text: w.lastRemark || "—" }),
-          el("td", { className: "table__actions" }, [el("div", { className: "cb-actions" }, [dl, st])]),
+          el("td", { className: "table__actions" }, [el("div", { className: "cb-actions" }, actions)]),
         ]);
-      }), "No WASL form has been exported yet."),
+      }), emptyText("log", state.logStatus ? "No WASL form is " + state.logStatus + "." : "No WASL form has been exported yet.")),
     ]));
   }
 
@@ -228,6 +362,7 @@
   function fail(err) { ui.toast(ui.errorText(err), "danger"); }
   function render() {
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === state.tab)); });
+    seq++; // a list still loading for the previous tab is not drawn
     var fn = { new: renderNew, exp: renderExp, all: renderAll, log: renderLog, drv: renderDrivers, tpl: renderTemplate }[state.tab];
     fn().catch(fail);
     loadCounts().catch(function () {});
@@ -360,6 +495,156 @@
     check();
   }
 
+  // ---- several WASL forms at once → one Excel file, a tab per truck
+  async function postForFile(url, fd) {
+    var res = await fetch(url, { method: "POST", body: fd, credentials: "same-origin" });
+    if (!res.ok) {
+      var body = null;
+      try { body = await res.json(); } catch (e) { /* not JSON */ }
+      var list = body && body.errors ? body.errors.map(function (x) { return x.message; }) : [];
+      throw new Error(list.length ? list.join(" · ") : (body && body.message) || "The export failed (" + res.status + ")");
+    }
+    var m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("Content-Disposition") || "");
+    var name = m ? decodeURIComponent(m[1]) : "WASL Forms.xlsx";
+    var a = el("a", { href: URL.createObjectURL(await res.blob()), download: name });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+    return { fileName: name, references: (res.headers.get("X-Wasl-References") || "").split(",").filter(Boolean) };
+  }
+
+  async function openBatch() {
+    var picked = Object.keys(state.sel).map(function (k) { return state.sel[k]; });
+    if (!picked.length) return;
+    var tpl;
+    var drivers;
+    var trucks;
+    try {
+      tpl = await global.ItsApi.get("/api/admin/wasl/template");
+      if (!tpl) return ui.toast("WASL template: upload the vendor's WASL Form on the WASL template tab first", "danger");
+      drivers = await global.ItsApi.get("/api/admin/wasl/drivers");
+      trucks = await Promise.all(picked.map(function (s) { return global.ItsApi.get("/api/admin/wasl/trucks/" + s.id + "/form").then(function (p) { return p.truck; }); }));
+    } catch (err) {
+      return fail(err);
+    }
+    var byId = {};
+    drivers.forEach(function (x) { byId[x.id] = x; });
+    var rows = trucks.map(function (t) { return { t: t, drv: "", ist: null }; });
+
+    var d = ui.openDialog({
+      title: "Create " + rows.length + " WASL forms · one file",
+      icon: "file-check",
+      submitLabel: "⤓ Export " + rows.length + " WASL forms",
+      onSubmit: async function () {
+        if (problems().length) throw new Error("Before exporting: " + problems().join(" · ") + ".");
+        submit.textContent = "Building file…";
+        try {
+          var fd = new FormData();
+          fd.append("items", JSON.stringify(rows.map(function (r) { return { assetId: r.t.id, driverId: r.drv }; })));
+          rows.forEach(function (r, i) { fd.append("istimara_" + i, r.ist.blob, "istimara-" + r.t.assetNo + ".jpg"); });
+          var out = await postForFile("/api/admin/wasl/forms/batch", fd);
+          ui.toast("Exported “" + out.fileName + "” — " + out.references.length + " forms added to the WASL forms log (" + out.references.join(", ") + ")");
+          state.sel = {};
+          render();
+        } finally {
+          submit.textContent = "⤓ Export " + rows.length + " WASL forms";
+        }
+      },
+    });
+    d.dialog.classList.add("dialog--wide", "dialog--xwide");
+    var submit = d.dialog.querySelector("button[type=submit]");
+    var msg = el("div", { className: "wasl-msg" });
+
+    function driverOptions(sel) {
+      return [el("option", { value: "", text: "Select driver…" })].concat(drivers.map(function (x) { return el("option", { value: x.id, text: x.name, selected: x.id === sel }); }));
+    }
+    function problems() {
+      var m = [];
+      rows.forEach(function (r) {
+        var p = [];
+        var dv = byId[r.drv];
+        if (!dv) p.push("choose the driver");
+        else {
+          if (!dv.dob) p.push("add " + dv.name + "'s birth date in WASL drivers");
+          if (!dv.iqama) p.push("add " + dv.name + "'s Iqama picture in WASL drivers");
+        }
+        if (!r.ist) p.push("upload the Istimara");
+        if (p.length) m.push(r.t.assetNo + ": " + p.join(", "));
+      });
+      return m;
+    }
+    function check() {
+      var m = problems();
+      ui.clear(msg).appendChild(m.length
+        ? el("div", { className: "muted" }, [el("p", { text: "Before exporting:" }), el("ul", { className: "wasl-todo" }, m.map(function (x) { return el("li", { text: x }); }))])
+        : el("div", { className: "inline-alert inline-alert--success" }, [ui.icon("circle-check"), el("p", { text: "Ready — one Excel file with a tab for each truck (named with its door number). Each form is also added to the WASL forms log with its own number." })]));
+      submit.disabled = m.length > 0;
+    }
+    new MutationObserver(function () { if (problems().length && !submit.disabled) submit.disabled = true; }).observe(submit, { attributes: true, attributeFilter: ["disabled"] });
+
+    // Same driver for every truck (the usual case), then change any row if needed.
+    var allSel = el("select", { className: "input", "data-field": "driver-all", "aria-label": "Driver for every truck" }, [el("option", { value: "", text: "Same driver for every truck…" })].concat(drivers.map(function (x) { return el("option", { value: x.id, text: x.name }); })));
+    allSel.addEventListener("change", function () {
+      if (!allSel.value) return;
+      rows.forEach(function (r) { r.drv = allSel.value; });
+      draw();
+    });
+
+    var body = el("tbody");
+    function draw() {
+      ui.clear(body);
+      rows.forEach(function (r, i) {
+        var sel = el("select", { className: "input", "data-row-driver": r.t.assetNo, "aria-label": "Driver for " + r.t.assetNo }, driverOptions(r.drv));
+        sel.addEventListener("change", function () { r.drv = sel.value; drawDriver(); check(); });
+        var file = el("input", { type: "file", accept: "image/png,image/jpeg", className: "visually-hidden" });
+        file.addEventListener("change", function () {
+          var f = file.files[0];
+          if (!f) return;
+          toJpeg(f, 1600).then(function (pic) { r.ist = pic; draw(); }).catch(fail);
+        });
+        var istCell = el("td", {}, [
+          r.ist ? el("img", { className: "wasl-thumb", src: r.ist.url, alt: "Istimara of " + r.t.assetNo }) : null,
+          file,
+          el("button", { type: "button", className: "btn btn--small " + (r.ist ? "btn--secondary" : "btn--primary"), "data-row-ist": r.t.assetNo, text: r.ist ? "Change" : "Upload Istimara", onclick: function () { file.value = ""; file.click(); } }),
+        ]);
+        var drvNote = el("span", { className: "cell-sub" });
+        function drawDriver() {
+          var dv = byId[r.drv];
+          drvNote.textContent = !dv ? "" : !dv.dob ? "Birth date missing" : !dv.iqama ? "Iqama picture missing" : "ID " + dv.idNumber + " · Iqama attached";
+          drvNote.className = "cell-sub" + (dv && (!dv.dob || !dv.iqama) ? " text-warning" : "");
+        }
+        drawDriver();
+        var rm = rows.length > 1 ? el("button", { type: "button", className: "btn btn--secondary btn--small", title: "Leave " + r.t.assetNo + " out", "aria-label": "Leave " + r.t.assetNo + " out", text: "✕", onclick: function () {
+          rows.splice(i, 1);
+          delete state.sel[r.t.id];
+          var box = document.querySelector('[data-tick="' + r.t.assetNo + '"]');
+          if (box) box.checked = false;
+          updateSelBar();
+          syncHead();
+          d.dialog.querySelector(".dialog__title").textContent = "Create " + rows.length + " WASL forms · one file";
+          submit.textContent = "⤓ Export " + rows.length + " WASL forms";
+          draw();
+        } }) : null;
+        var dash = function (v) { return v ? el("span", { className: "mono", text: v }) : el("span", { className: "muted", text: "—" }); };
+        body.appendChild(el("tr", { "data-batch-row": r.t.assetNo }, [
+          el("td", {}, [el("strong", { className: "mono", text: r.t.assetNo }), el("span", { className: "cell-sub", text: (r.t.model || "") + (r.t.modelYear ? " · " + r.t.modelYear : "") })]),
+          el("td", {}, [dash(r.t.plate)]), el("td", {}, [dash(r.t.gpsImei)]), el("td", {}, [dash(r.t.serialReg)]),
+          el("td", {}, [sel, drvNote]), istCell, el("td", { className: "table__actions" }, [rm]),
+        ]));
+      });
+      check();
+    }
+
+    d.body.appendChild(el("p", { className: "muted", text: "Each truck becomes a tab of the file, filled into the vendor's template exactly as a single WASL form. Vehicle details come from BQ FLEET; the driver's details and Iqama picture from WASL drivers." }));
+    d.body.appendChild(el("div", { className: "toolbar wasl-batch__all" }, [ui.field("Driver", allSel)]));
+    d.body.appendChild(el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact wasl-batch" }, [
+      el("thead", {}, [el("tr", {}, ["Door No.", "Plate", "GPS IMEI", "Serial Reg. No.", "Driver", "Istimara", ""].map(function (h) { return el("th", { text: h }); }))]),
+      body,
+    ])]));
+    d.body.appendChild(msg);
+    draw();
+  }
+
   // ---- status of an exported form
   async function openStatus(id) {
     var w;
@@ -451,6 +736,26 @@
     d.body.appendChild(el("div", { className: "field" }, [el("span", { className: "field__label", text: "Iqama picture" }), el("div", { className: "pic-row" }, [box, file, el("button", { type: "button", className: "btn btn--secondary btn--small", text: "Choose picture…", onclick: function () { file.value = ""; file.click(); } })])]));
     d.body.appendChild(el("p", { className: "field__hint", text: "The ID number, date of birth and Iqama picture are personal data: they are kept privately and used only to fill WASL forms." }));
     setTimeout(function () { name.focus(); }, 50);
+  }
+
+  // ---- delete a WASL form (System Administrator only; the server checks it too)
+  function isSysAdmin() {
+    var p = global.ItsSession && global.ItsSession.principal;
+    return Boolean(p && (p.roles || []).indexOf("system_administrator") !== -1);
+  }
+  function deleteForm(w) {
+    var d = ui.openDialog({
+      title: "Delete WASL form " + w.reference + "?",
+      icon: "trash-2",
+      submitLabel: "Delete form",
+      onSubmit: async function () {
+        await global.ItsApi.del("/api/admin/wasl/forms/" + w.id);
+        ui.toast("WASL form " + w.reference + " deleted");
+        render();
+      },
+    });
+    d.body.appendChild(el("p", { text: "Use this only for a form made by mistake or for testing. The form (" + w.assetNo + ", " + w.driver + "), its status history and the exported Excel file are deleted and cannot be brought back. The audit log keeps a record of the deletion." }));
+    d.body.appendChild(el("p", { className: "field__hint", text: "If the truck still needs a WASL form, it shows again under New GPS installations. The number " + w.reference + " is not used again." }));
   }
 
   function removeDriver(dv) {

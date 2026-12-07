@@ -1,0 +1,821 @@
+{
+ "role": "tga_agent",
+ "email": "preview-tga@test.local",
+ "landing": "/admin/dashboard.html",
+ "userMenu": "LALatifa Al-Otaibi",
+ "nav": [
+  {
+   "id": "dashboard",
+   "label": "Dashboard",
+   "href": "/admin/dashboard.html"
+  },
+  {
+   "id": "fms",
+   "label": "FMS Updates7",
+   "href": "/admin/fms.html"
+  },
+  {
+   "id": "drivers",
+   "label": "Duplicate Drivers3",
+   "href": "/admin/drivers.html"
+  },
+  {
+   "id": "operations",
+   "label": "Operations",
+   "href": "/admin/operations.html"
+  },
+  {
+   "id": "assets",
+   "label": "Assets",
+   "href": "/admin/assets.html"
+  },
+  {
+   "id": "devices",
+   "label": "Devices",
+   "href": "/admin/devices.html"
+  },
+  {
+   "id": "sims",
+   "label": "SIM Cards",
+   "href": "/admin/sims.html"
+  },
+  {
+   "id": "offline",
+   "label": "Offline GPS5",
+   "href": "/admin/offline.html"
+  },
+  {
+   "id": "consumption",
+   "label": "SIM Consumption",
+   "href": "/admin/consumption.html"
+  },
+  {
+   "id": "cancellation",
+   "label": "Cancellation Batches",
+   "href": "/admin/cancellation.html"
+  },
+  {
+   "id": "wasl",
+   "label": "WASL & TGA",
+   "href": "/admin/wasl.html"
+  },
+  {
+   "id": "lookup",
+   "label": "AI Lookup",
+   "href": "/admin/lookup.html"
+  }
+ ],
+ "pages": [
+  {
+   "id": "dashboard",
+   "label": "Dashboard",
+   "href": "/admin/dashboard.html",
+   "theme": "dark",
+   "h1": [
+    "Fleet installation overview"
+   ],
+   "lead": [],
+   "buttons": [
+    "Logistics",
+    "Facility",
+    "MGS Project",
+    "Rig Move",
+    "Jafurah Project",
+    "Transportation",
+    "Ras Tanura Project",
+    "Yanbu Project",
+    "Workshop Administration",
+    "4S",
+    "Today",
+    "Week",
+    "Month",
+    "All"
+   ],
+   "tabs": [],
+   "headers": [],
+   "inputs": [
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": "Department / project",
+     "options": [
+      "All departments / projects",
+      "4S",
+      "Logistics",
+      "Facility",
+      "MGS Project",
+      "Jafurah Project",
+      "Ras Tanura Project",
+      "Yanbu Project",
+      "Rig Move",
+      "Transportation",
+      "Workshop Administration"
+     ]
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 0
+  },
+  {
+   "id": "fms",
+   "label": "FMS Updates7",
+   "href": "/admin/fms.html",
+   "theme": "dark",
+   "h1": [
+    "FMS Updates"
+   ],
+   "lead": [],
+   "buttons": [
+    "Waiting",
+    "Confirmed (log)",
+    "All",
+    "Show details"
+   ],
+   "tabs": [],
+   "headers": [
+    [
+     "Change",
+     "Asset",
+     "What to update in FMS",
+     "Triggered by",
+     "FMS status",
+     "Actions"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "Asset, change or operator…",
+     "aria": "Search FMS updates"
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 8
+  },
+  {
+   "id": "drivers",
+   "label": "Duplicate Drivers3",
+   "href": "/admin/drivers.html",
+   "theme": "dark",
+   "h1": [
+    "Duplicate Drivers"
+   ],
+   "lead": [],
+   "buttons": [
+    "Duplicate drivers3",
+    "No Driver8",
+    "Inspect"
+   ],
+   "tabs": [
+    "Duplicate drivers3",
+    "No Driver8"
+   ],
+   "headers": [
+    [
+     "Driver badge",
+     "Driver name",
+     "Assigned assets",
+     "Assets",
+     "Actions"
+    ]
+   ],
+   "inputs": [],
+   "headings": [],
+   "denied": false,
+   "rows": 3
+  },
+  {
+   "id": "operations",
+   "label": "Operations",
+   "href": "/admin/operations.html",
+   "theme": "dark",
+   "h1": [
+    "Operations"
+   ],
+   "lead": [],
+   "buttons": [
+    "Export report (Excel)",
+    "Today",
+    "This week",
+    "This month",
+    "Last month",
+    "Clear filters",
+    "Ahmed Rafiq4",
+    "Joseph Mathew3",
+    "Rajesh Kumar3",
+    "Bilal Siddiqui2",
+    "Imran Qureshi2",
+    "Khalid Nasser2",
+    "Tariq Mahmood2",
+    "3",
+    "1",
+    "4",
+    "2",
+    "9",
+    "18",
+    "7",
+    "11",
+    "All statuses",
+    "Pending",
+    "Approved",
+    "Rejected"
+   ],
+   "tabs": [],
+   "headers": [
+    [
+     "Technician",
+     "Installations",
+     "Device repl.",
+     "SIM repl.",
+     "Removals",
+     "Configuration",
+     "Maintenance",
+     "AI camera repl.",
+     "Total",
+     "Approved",
+     "Rejected",
+     "Pending"
+    ],
+    [
+     "Transaction",
+     "Asset No.",
+     "Department / Project",
+     "Device",
+     "Operation",
+     "Technician",
+     "Performed",
+     "Reviewer",
+     "Status"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "All technicians",
+      "Ahmed Rafiq",
+      "Bilal Siddiqui",
+      "Imran Qureshi",
+      "Joseph Mathew",
+      "Khalid Nasser",
+      "Rajesh Kumar",
+      "Sameer Hassan",
+      "Tariq Mahmood"
+     ]
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "All departments / projects",
+      "4S",
+      "Logistics",
+      "Facility",
+      "MGS Project",
+      "Jafurah Project",
+      "Ras Tanura Project",
+      "Yanbu Project",
+      "Rig Move",
+      "Transportation",
+      "Workshop Administration"
+     ]
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "All devices",
+      "GPS",
+      "Dashcam",
+      "Weight sensor",
+      "PWAS"
+     ]
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "All operation types",
+      "Installations",
+      "Device replacement",
+      "SIM replacement",
+      "Removals",
+      "Configuration",
+      "Maintenance",
+      "AI camera replacement"
+     ]
+    },
+    {
+     "tag": "input",
+     "type": "date",
+     "name": "",
+     "placeholder": null,
+     "aria": null
+    },
+    {
+     "tag": "input",
+     "type": "date",
+     "name": "",
+     "placeholder": null,
+     "aria": null
+    },
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "Transaction ID or Asset No.",
+     "aria": "Search operations"
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 26
+  },
+  {
+   "id": "assets",
+   "label": "Assets",
+   "href": "/admin/assets.html",
+   "theme": "dark",
+   "h1": [
+    "Assets"
+   ],
+   "lead": [],
+   "buttons": [
+    "Export to Excel",
+    "All",
+    "With Dashcam",
+    "GPS only",
+    "Previous",
+    "Next"
+   ],
+   "tabs": [],
+   "headers": [
+    [
+     "Asset Door No.",
+     "Model",
+     "Department / Project",
+     "GPS installed",
+     "Dashcam installed",
+     "Weight sensor",
+     ""
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "Search door number, model or department/project…",
+     "aria": "Search assets"
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": "Department / project",
+     "options": [
+      "All departments / projects",
+      "4S",
+      "Logistics",
+      "Facility",
+      "MGS Project",
+      "Jafurah Project",
+      "Ras Tanura Project",
+      "Yanbu Project",
+      "Rig Move",
+      "Transportation",
+      "Workshop Administration"
+     ]
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 50
+  },
+  {
+   "id": "devices",
+   "label": "Devices",
+   "href": "/admin/devices.html",
+   "theme": "dark",
+   "h1": [
+    "Devices"
+   ],
+   "lead": [],
+   "buttons": [
+    "GPS111",
+    "Dashcam48",
+    "AI camera24",
+    "PWAS4",
+    "All111",
+    "Installed60",
+    "In stock35",
+    "Reserved5",
+    "Maintenance / Defective / Retired11",
+    "Requires configuration17",
+    "Previous",
+    "Next"
+   ],
+   "tabs": [
+    "GPS111",
+    "Dashcam48",
+    "AI camera24",
+    "PWAS4"
+   ],
+   "headers": [
+    [
+     "IMEI",
+     "Asset No.",
+     "Configuration",
+     "Inventory status",
+     "Location",
+     "Since",
+     "Actions"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "IMEI or location",
+     "aria": "Search"
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 50
+  },
+  {
+   "id": "sims",
+   "label": "SIM Cards",
+   "href": "/admin/sims.html",
+   "theme": "dark",
+   "h1": [
+    "SIM Cards"
+   ],
+   "lead": [],
+   "buttons": [
+    "GPS SIMs130",
+    "Dashcam SIMs50",
+    "All",
+    "Available",
+    "Public",
+    "Private",
+    "Defective",
+    "Previous",
+    "Next"
+   ],
+   "tabs": [
+    "GPS SIMs130",
+    "Dashcam SIMs50"
+   ],
+   "headers": [
+    [
+     "ICCID",
+     "MSISDN",
+     "IMSI",
+     "Profile",
+     "Status",
+     "Activation",
+     "Usage",
+     "Installed on",
+     "Location",
+     "Actions"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "ICCID, MSISDN or IMSI",
+     "aria": "Search SIM cards"
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 50
+  },
+  {
+   "id": "offline",
+   "label": "Offline GPS5",
+   "href": "/admin/offline.html",
+   "theme": "dark",
+   "h1": [
+    "Offline GPS devices"
+   ],
+   "lead": [],
+   "buttons": [
+    "Export",
+    "Offline5",
+    "Completed11"
+   ],
+   "tabs": [
+    "Offline5",
+    "Completed11"
+   ],
+   "headers": [
+    [
+     "Asset No.",
+     "Department / Project",
+     "GPS IMEI",
+     "SIM ICCID · SIM No",
+     "SIM Type",
+     "Configuration",
+     "Offline since",
+     ""
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "Asset, IMEI, ICCID or SIM No",
+     "aria": "Search offline devices"
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": "Department / project",
+     "options": [
+      "All departments / projects",
+      "4S",
+      "Logistics",
+      "Facility",
+      "MGS Project",
+      "Jafurah Project",
+      "Ras Tanura Project",
+      "Yanbu Project",
+      "Rig Move",
+      "Transportation",
+      "Workshop Administration"
+     ]
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": "SIM type",
+     "options": [
+      "All SIM types",
+      "Public",
+      "M2MLight"
+     ]
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 5
+  },
+  {
+   "id": "consumption",
+   "label": "SIM Consumption",
+   "href": "/admin/consumption.html",
+   "theme": "dark",
+   "h1": [
+    "SIM Consumption"
+   ],
+   "lead": [],
+   "buttons": [
+    "Analysis",
+    "Imports8",
+    "≥ 100 % (0)",
+    "≥ 80 % (0)",
+    "Installed, 0 % (6)",
+    "To review (0)"
+   ],
+   "tabs": [
+    "Analysis",
+    "Imports8"
+   ],
+   "headers": [
+    [
+     "SIM (ICCID)",
+     "MSISDN",
+     "SIM",
+     "Used this month",
+     "This week",
+     "Reached in",
+     "Installed on"
+    ],
+    [
+     "Week",
+     "Usage till",
+     "SIMs",
+     "GPS",
+     "Dashcam",
+     "≥ 80 %",
+     "≥ 100 %"
+    ],
+    [
+     "Billing month",
+     "Usage till",
+     "GPS SIMs",
+     "GPS",
+     "Dashcam SIMs",
+     "Dashcam",
+     "≥ 100 %"
+    ],
+    [
+     "SIM (ICCID)",
+     "SIM",
+     "Used",
+     "Installed on"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "Dec 2026 billing month (Nov 28, 2026 – Dec 27, 2026)",
+      "Nov 2026 billing month (Oct 28, 2026 – Nov 27, 2026)",
+      "Oct 2026 billing month (Sep 28, 2026 – Oct 27, 2026)"
+     ]
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 15
+  },
+  {
+   "id": "cancellation",
+   "label": "Cancellation Batches",
+   "href": "/admin/cancellation.html",
+   "theme": "dark",
+   "h1": [
+    "Cancellation Batches"
+   ],
+   "lead": [],
+   "buttons": [
+    "Open",
+    "Export"
+   ],
+   "tabs": [],
+   "headers": [
+    [
+     "Batch",
+     "SIMs",
+     "Created",
+     "Progress",
+     "Sent to IOT",
+     "IOT confirmation",
+     "Status",
+     "Actions"
+    ],
+    [
+     "SIM",
+     "ICCID",
+     "SIM No",
+     "SIM Type",
+     "SIM Status",
+     "Activated",
+     "Status (old workbook)"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "input",
+     "type": "search",
+     "name": "",
+     "placeholder": "Search ICCID, SIM No or note",
+     "aria": null
+    },
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "GPS and Dashcam",
+      "GPS",
+      "Dashcam"
+     ]
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 17
+  },
+  {
+   "id": "wasl",
+   "label": "WASL & TGA",
+   "href": "/admin/wasl.html",
+   "theme": "dark",
+   "h1": [
+    "WASL & TGA"
+   ],
+   "lead": [],
+   "buttons": [
+    "New GPS installations5",
+    "Operation cards expiring5",
+    "All trucks",
+    "WASL forms log5",
+    "WASL drivers",
+    "WASL template",
+    "Create WASL form"
+   ],
+   "tabs": [
+    "New GPS installations5",
+    "Operation cards expiring5",
+    "All trucks",
+    "WASL forms log5",
+    "WASL drivers",
+    "WASL template"
+   ],
+   "headers": [
+    [
+     "Door No.",
+     "Model",
+     "Operation",
+     "Approved",
+     "Operation card",
+     ""
+    ]
+   ],
+   "inputs": [],
+   "headings": [],
+   "denied": false,
+   "rows": 5
+  },
+  {
+   "id": "lookup",
+   "label": "AI Lookup",
+   "href": "/admin/lookup.html",
+   "theme": "dark",
+   "h1": [
+    "AI Lookup"
+   ],
+   "lead": [],
+   "buttons": [
+    "Department Lookup",
+    "Driver Lookup",
+    "Template"
+   ],
+   "tabs": [
+    "Department Lookup",
+    "Driver Lookup"
+   ],
+   "headers": [
+    [
+     "Asset No.",
+     "In the system",
+     "In the file",
+     ""
+    ],
+    [
+     "Row",
+     "Asset No.",
+     "Department / project in the file",
+     "Reason"
+    ]
+   ],
+   "inputs": [
+    {
+     "tag": "select",
+     "type": "select-one",
+     "name": "",
+     "placeholder": null,
+     "aria": null,
+     "options": [
+      "Nov 11, 2026, 01:00 PM · AI Lookup - departments (fleet photos Nov).xlsx · 2 to confirm"
+     ]
+    }
+   ],
+   "headings": [],
+   "denied": false,
+   "rows": 7
+  }
+ ],
+ "errors": [
+  "401 GET /api/auth/me"
+ ]
+}

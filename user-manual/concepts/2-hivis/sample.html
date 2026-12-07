@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept 2 · Hi-Vis Field Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, in the field: tough, legible, quick to scan with gloves on
+   IDEA a technician's hi-vis vest and a ring-bound field guide with thumb-index tabs
+   PICTURE the vest itself: fluorescent field crossed by two retro-reflective stripes
+   COLOUR black, fluorescent yellow-green, reflective silver, white; one red for warnings
+   TYPE Barlow Condensed 800 + Barlow
+   LAYOUT A4 portrait; right-edge thumb tabs; big black step numerals; screenshot in a heavy frame */
+@page { size: A4; margin: 0; }
+:root { --fluo:#d6f21a; --fluo-d:#b9d400; --ink:#0d0f0c; --steel:#c9ccc8; --paper:#ffffff; --warn:#e3262e; --muted:#555a54; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #8d918b; font-family: "Barlow", sans-serif; color: var(--ink); }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: var(--paper); margin: 0 auto 12px; page-break-after: always; }
+.cond { font-family: "Barlow Condensed", sans-serif; }
+
+/* cover */
+#cover { background: var(--ink); color: #fff; }
+.vest { position: absolute; left: 0; right: 0; top: 0; height: 168mm; background: var(--fluo); overflow: hidden; }
+.vest::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(0,0,0,.025) 0 2px, transparent 2px 6px); }
+.stripe { position: absolute; left: -5mm; right: -5mm; height: 17mm; background: linear-gradient(180deg, #e9ebe7 0%, #b7bab5 45%, #f4f5f2 55%, #a9ada7 100%); box-shadow: 0 0 0 2.2mm #8fa600; }
+.stripe::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 1px, transparent 1px 4px); mix-blend-mode: overlay; }
+.stripe.s1 { top: 104mm; } .stripe.s2 { top: 132mm; }
+.cover-photo { position: absolute; left: 0; right: 0; top: 168mm; bottom: 0; background: url("../../assets/img/depot-technician.jpg") 18% 30% / cover; filter: grayscale(1) contrast(1.15) brightness(.55); }
+.cover-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,15,12,.2), rgba(13,15,12,.85)); }
+.cover-head { position: absolute; left: 16mm; top: 16mm; right: 30mm; color: var(--ink); }
+.cover-head .eyebrow { font: 700 12pt "Barlow Condensed"; letter-spacing: .02em; }
+.cover-head h1 { font: 800 112pt/.82 "Barlow Condensed"; letter-spacing: -.035em; margin-top: 6mm; }
+.cover-head h2 { font: 700 30pt/1 "Barlow Condensed"; margin-top: 3mm; }
+.cover-foot { position: absolute; left: 16mm; right: 30mm; bottom: 14mm; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8mm; }
+.cover-foot p { font-size: 11pt; line-height: 1.45; max-width: 105mm; color: #e9ece6; }
+.cover-foot .ed { font: 600 10pt "Barlow Condensed"; color: var(--fluo); text-align: right; }
+.cover-foot img { height: 13mm; display: block; margin-bottom: 2mm; margin-left: auto; }
+.tabs { position: absolute; right: 0; top: 16mm; width: 13mm; display: flex; flex-direction: column; gap: 1.4mm; }
+.tabs span { writing-mode: vertical-rl; transform: rotate(180deg); background: var(--ink); color: var(--fluo); font: 700 8.5pt "Barlow Condensed"; padding: 3mm 0; text-align: center; height: 27mm; border-radius: 0 2mm 2mm 0; letter-spacing: .02em; }
+#cover .tabs span { background: #1d211b; }
+.tabs span.on { background: var(--fluo); color: var(--ink); width: 14mm; margin-left: -1mm; }
+
+/* inner page */
+.top { position: absolute; left: 0; right: 0; top: 0; height: 30mm; background: var(--ink); color: #fff; padding: 9mm 28mm 0 14mm; }
+.top .crumb { font: 700 10pt "Barlow Condensed"; color: var(--fluo); }
+.top h2 { font: 800 30pt/1 "Barlow Condensed"; letter-spacing: -.01em; margin-top: 1mm; }
+.top .num { position: absolute; right: 28mm; top: 7mm; font: 800 40pt/1 "Barlow Condensed"; color: var(--fluo); }
+.hazard { position: absolute; left: 0; right: 0; top: 30mm; height: 2.6mm; background: repeating-linear-gradient(-45deg, var(--fluo) 0 4mm, var(--ink) 4mm 8mm); }
+.body { position: absolute; left: 14mm; right: 28mm; top: 39mm; bottom: 16mm; }
+.lede { font-size: 11pt; line-height: 1.45; color: #2b2f29; max-width: 150mm; }
+.frame { margin-top: 5mm; border: 2.6mm solid var(--ink); border-radius: 2.6mm; position: relative; line-height: 0; background: var(--ink); }
+.frame img { width: 100%; display: block; border-radius: .6mm; }
+.cap { position: absolute; left: 0; bottom: -7.5mm; font: 600 8pt "Barlow Condensed"; color: var(--muted); line-height: 1; }
+.hl { position: absolute; border: 1mm solid var(--fluo); border-radius: 1.4mm; box-shadow: 0 0 0 .5mm var(--ink); }
+.dot { position: absolute; width: 8mm; height: 8mm; margin: -4mm 0 0 -4mm; border-radius: 50%; background: var(--fluo); border: .8mm solid var(--ink); display: grid; place-items: center; font: 800 12pt/1 "Barlow Condensed"; color: var(--ink); }
+.grid2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 7mm; margin-top: 12mm; }
+.step { display: grid; grid-template-columns: 11mm 1fr; gap: 3mm; margin-bottom: 3.2mm; align-items: start; }
+.step b.n { background: var(--ink); color: var(--fluo); font: 800 17pt/11mm "Barlow Condensed"; text-align: center; height: 11mm; border-radius: 1.4mm; }
+.step h4 { font: 700 12.5pt/1.1 "Barlow Condensed"; margin: .4mm 0 .8mm; }
+.step p { font-size: 9.3pt; line-height: 1.4; color: #2b2f29; }
+.chip { display: inline-block; border: .3mm solid var(--ink); border-radius: 1mm; padding: 0 1.4mm; font: 600 8.3pt/1.5 "Barlow"; margin: .3mm .3mm 0 0; }
+.panel { border: .6mm solid var(--ink); border-radius: 2mm; padding: 4mm; margin-bottom: 4mm; }
+.panel h5 { font: 800 12pt "Barlow Condensed"; margin-bottom: 2mm; }
+.panel p, .panel li { font-size: 9pt; line-height: 1.4; }
+.panel.warn { border-color: var(--warn); }
+.panel.warn h5 { color: var(--warn); }
+.who { display: grid; grid-template-columns: auto 1fr; gap: 1.4mm 3mm; font-size: 9pt; align-items: center; }
+.who .f { background: var(--fluo); font: 700 8.5pt "Barlow Condensed"; padding: .6mm 2mm; border-radius: 1mm; text-align: center; }
+.who .v { background: #e8eae6; font: 700 8.5pt "Barlow Condensed"; padding: .6mm 2mm; border-radius: 1mm; text-align: center; }
+.foot { position: absolute; left: 14mm; right: 28mm; bottom: 8mm; display: flex; justify-content: space-between; font: 600 8.5pt "Barlow Condensed"; color: var(--muted); border-top: .4mm solid var(--ink); padding-top: 2mm; }
+.holes { position: absolute; left: 4.5mm; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.holes i { width: 4.2mm; height: 4.2mm; border-radius: 50%; background: #8d918b; box-shadow: inset 0 .5mm 1mm rgba(0,0,0,.35); }
+#inner .top, #inner .hazard { left: 0; }
+</style>
+</head>
+<body>
+
+<section class="page" id="cover">
+  <div class="vest"><div class="stripe s1"></div><div class="stripe s2"></div></div>
+  <div class="cover-photo"></div>
+  <div class="cover-head">
+    <div class="eyebrow">Bin Quraya · Operations &amp; Maintenance System</div>
+    <h1>4S-OMS</h1>
+    <h2>Field guide and user manual</h2>
+  </div>
+  <div class="tabs"><span>Start</span><span>Technician form</span><span>Approvals</span><span>Fleet &amp; inventory</span><span>SIM management</span><span>Trucks</span><span>Reference</span></div>
+  <div class="cover-foot">
+    <p>Installations, removals and maintenance of GPS units, dashcams, AI cameras, weight sensors and PWAS, from the technician's phone to an approved record.</p>
+    <div class="ed"><img src="../../assets/img/binquraya-dark.jpg" alt="Bin Quraya">Edition 1 · December 2026</div>
+  </div>
+</section>
+
+<section class="page" id="inner">
+  <div class="top">
+    <div class="crumb">Fleet &amp; inventory › Devices</div>
+    <h2>Update a device's status</h2>
+    <div class="num">4.2</div>
+  </div>
+  <div class="hazard"></div>
+  <div class="tabs" style="top:40mm"><span>Start</span><span>Technician form</span><span>Approvals</span><span class="on">Fleet &amp; inventory</span><span>SIM management</span><span>Trucks</span><span>Reference</span></div>
+  <div class="body">
+    <p class="lede">Technicians can pick only devices that are registered here. Keep each status right and the phone form offers the right units in the field.</p>
+    <div class="frame">
+      <img src="../../captures/admin/devices.png" alt="The Devices screen, GPS tab">
+      <div class="hl" style="left:21.4%;top:32.6%;width:40.6%;height:5.4%"></div>
+      <div class="hl" style="left:22%;top:41.4%;width:13.2%;height:4.6%"></div>
+      <div class="hl" style="left:41.4%;top:41.4%;width:54.4%;height:4.6%"></div>
+      <div class="hl" style="left:87.2%;top:57.6%;width:8.8%;height:4.2%"></div>
+      <span class="dot" style="left:62%;top:32.6%">1</span>
+      <span class="dot" style="left:22%;top:41.4%">2</span>
+      <span class="dot" style="left:41.4%;top:41.4%">3</span>
+      <span class="dot" style="left:87.2%;top:57.6%">4</span>
+      <span class="cap">Live screen. Personal data blurred.</span>
+    </div>
+    <div class="grid2">
+      <div>
+        <div class="step"><b class="n">1</b><div><h4>Choose the device type</h4><p>GPS, Dashcam, AI camera or PWAS. The figure on each tab is how many it holds.</p></div></div>
+        <div class="step"><b class="n">2</b><div><h4>Find the device</h4><p>Search by IMEI or location.</p></div></div>
+        <div class="step"><b class="n">3</b><div><h4>Or filter by status</h4><p><span class="chip">Installed</span><span class="chip">In stock</span><span class="chip">Reserved</span><span class="chip">Maintenance / Defective / Retired</span><span class="chip">Requires configuration</span></p></div></div>
+        <div class="step"><b class="n">4</b><div><h4>Select Update status</h4><p>Change the configuration or inventory status, give a reason for the change (3 characters or more) and select Save changes.</p></div></div>
+      </div>
+      <div>
+        <div class="panel"><h5>Who can do this</h5>
+          <div class="who"><span class="f">Full</span><span>Admin, Approver</span><span class="v">View</span><span>Operator, Viewer, TGA Agent</span></div>
+        </div>
+        <div class="panel warn"><h5>Locked when installed</h5><p>An installed device changes only through an approved Removal or Device replacement. A reserved device is released when its operation is approved or rejected.</p></div>
+        <div class="panel"><h5>Recorded</h5><p>Every saved change goes into the audit log with your reason.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>4S-OMS field guide · Section 4 · Fleet &amp; inventory</span><span>42</span></div>
+</section>
+</body>
+</html>

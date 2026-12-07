@@ -1,6 +1,6 @@
-/* Approvals (mockup: queue + detail). Requires operations.approve to open (System Administrator
-   by default); the data needs operations.view. Read-only in Sprint 3: Approve / Reject arrive in
-   Sprint 4. Photos come from private storage through the authenticated API. */
+/* Approvals (mockup: queue + detail). Opens with approvals.view (View Only for the TGA Agent);
+   the data needs operations.view; Approve / Reject and the other decisions need operations.approve,
+   so view-only users see no buttons. Photos come from private storage through the authenticated API. */
 (function (global, document) {
   "use strict";
 

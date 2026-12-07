@@ -1,0 +1,29 @@
+/* Background illustrations (exploration) — option C · Soft Illustrated */
+.main { position: relative; isolation: isolate; }
+.main::before { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: var(--sidebar-width); z-index: -1; pointer-events: none; background: var(--page-art, none) right bottom / 100% 100% no-repeat; -webkit-mask-image: linear-gradient(to top, #000 0, #000 34%, transparent 72%); mask-image: linear-gradient(to top, #000 0, #000 34%, transparent 72%); }
+body[data-page="home"] { --page-art: url("/bg-art/C/home.svg"); }
+/* Home: the scene sits at the end of the page, under the modules, instead of staying fixed. */
+body[data-page="home"] .main::before { position: absolute; top: auto; left: 0; height: 620px; background-size: 100% 100%; -webkit-mask-image: none; mask-image: none; }
+body[data-page="home"] .content { padding-bottom: 300px; }
+body[data-page="assets"] { --page-art: url("/bg-art/C/assets.svg"); }
+body[data-page="drivers"] { --page-art: url("/bg-art/C/drivers.svg"); }
+body[data-page="employees"] { --page-art: url("/bg-art/C/drivers.svg"); }
+body[data-page="wasl"] { --page-art: url("/bg-art/C/wasl.svg"); }
+body[data-page="devices"] { --page-art: url("/bg-art/C/gps.svg"); }
+body[data-page="offline"] { --page-art: url("/bg-art/C/gps.svg"); }
+body[data-page="sims"] { --page-art: url("/bg-art/C/sims.svg"); }
+body[data-page="cancellation"] { --page-art: url("/bg-art/C/sims.svg"); }
+body[data-page="consumption"] { --page-art: url("/bg-art/C/consumption.svg"); }
+body[data-page="operations"] { --page-art: url("/bg-art/C/operations.svg"); }
+body[data-page="approvals"] { --page-art: url("/bg-art/C/operations.svg"); }
+body[data-page="fms"] { --page-art: url("/bg-art/C/operations.svg"); }
+body[data-page="technicians"] { --page-art: url("/bg-art/C/operations.svg"); }
+body[data-page="integrations"] { --page-art: url("/bg-art/C/config.svg"); }
+body[data-page="legacy"] { --page-art: url("/bg-art/C/config.svg"); }
+body[data-page="lookup"] { --page-art: url("/bg-art/C/config.svg"); }
+body[data-page="dashboard"] { --page-art: url("/bg-art/C/reports.svg"); }
+body[data-page="audit"] { --page-art: url("/bg-art/C/reports.svg"); }
+body[data-page="users"] { --page-art: url("/bg-art/C/people.svg"); }
+body[data-page="departments"] { --page-art: url("/bg-art/C/people.svg"); }
+body[data-page="devices"]:has(.tabs__tab[data-type="dashcam"][aria-selected="true"]), body[data-page="devices"]:has(.tabs__tab[data-type="ai_camera"][aria-selected="true"]) { --page-art: url("/bg-art/C/dashcam.svg"); }
+body[data-page="home"] .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: url("/bg-art/C/home-hero.svg") right center / auto 100% no-repeat; }

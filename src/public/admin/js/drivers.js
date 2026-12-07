@@ -38,7 +38,7 @@
   function inspect(employeeId) {
     var g = dupData && dupData.items.filter(function (x) { return x.employeeId === employeeId; })[0];
     var d = ui.openDialog({ title: "", icon: "users", cancelLabel: "Close" });
-    d.dialog.classList.add("dialog--wide");
+    d.dialog.classList.add("dialog--wide", "dialog--xwide");
     var title = d.dialog.querySelector(".dialog__title");
     function draw() {
       ui.clear(d.body);
@@ -50,14 +50,15 @@
       title.textContent = g.fullName + " · " + g.badge;
       d.body.appendChild(el("p", { className: "muted", text: "Assigned to " + g.assets.length + " assets. Cancel the assignments that are wrong; each one creates an FMS update and shows on that asset's Driver card." }));
       var canManage = global.ItsSession.can("assets.manage");
-      d.body.appendChild(el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact" }, [
-        el("thead", {}, [el("tr", {}, ["Asset No.", "Model", "Department / Project", "Assigned since", "Assigned by", ""].map(function (h) { return el("th", { text: h }); }))]),
+      d.body.appendChild(el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact dup-inspect" }, [
+        el("thead", {}, [el("tr", {}, ["Asset No.", "Model", "Department / Project", "Assigned since", ""].map(function (h) { return el("th", { text: h }); }))]),
         el("tbody", {}, g.assets.map(function (a) {
           var cancel = canManage ? el("button", { type: "button", className: "btn btn--danger-outline btn--small", "data-cancel-assignment": a.assetNo, text: "Cancel assignment" }) : null;
           if (cancel) cancel.addEventListener("click", function () { confirmCancel(g, a, function (fresh) { dupData = fresh; renderDuplicates(fresh); g = fresh.items.filter(function (x) { return x.employeeId === employeeId; })[0]; draw(); }); });
           return el("tr", {}, [
-            el("td", {}, [assetLink(a)]), el("td", { text: a.model || "—" }), el("td", { text: a.department || "—" }),
-            el("td", { className: "nowrap", text: ui.formatDateTime(a.since) }), el("td", { text: a.by || "Imported" }), el("td", { className: "table__actions" }, [cancel]),
+            el("td", { className: "nowrap" }, [assetLink(a)]), el("td", { className: "dup-model", text: a.model || "—" }), el("td", { text: a.department || "—" }),
+            el("td", {}, [el("span", { className: "nowrap", text: ui.formatDateTime(a.since) }), el("span", { className: "cell-sub", text: a.by ? "by " + a.by : "Imported" })]),
+            el("td", { className: "table__actions nowrap" }, [cancel]),
           ]);
         })),
       ])]));

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4S-OMS · Concept C — Precision Industrial</title>
+  <meta name="description" content="Design exploration prototype (sample data) for the 4S-OMS redesign.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="masthead" id="masthead">
+    <div class="band">
+      <div class="band__in">
+        <a class="brand" href="#dashboard" aria-label="4S-OMS, Bin Quraya — go to the Dashboard">
+          <span class="mark" aria-hidden="true">BQ</span>
+          <span class="brand__name">4S-OMS</span>
+          <span class="brand__sub">Operations &amp;<br>Maintenance System</span>
+        </a>
+        <nav class="index" aria-label="Section index">
+          <ol id="sectionIndex"></ol>
+        </nav>
+        <div class="band__meta">
+          <span class="user" id="userName"></span>
+          <span class="avatar" aria-hidden="true">LA</span>
+        </div>
+      </div>
+    </div>
+    <div class="mega" id="mega" role="region" aria-label="All modules"></div>
+    <div class="path" id="path">
+      <div class="path__trail" id="pathTrail"></div>
+      <div class="path__meta">
+        <span id="pathDoc"></span>
+        <span class="sample-tag"><i aria-hidden="true"></i>Sample data — design exploration</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../shared/sample-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

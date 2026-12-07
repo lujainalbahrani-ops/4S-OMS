@@ -1,0 +1,36 @@
+/* Option 7 · Crimson Light — the logo's red as an accent only; everything else light (blush and
+   soft grey), no dark sections. No orange. */
+:root {
+  --bg: #fbf8f8;
+  --blob-1: #f8dfe0; --blob-2: #eee8ee; --blob-3: #fbe7e9; --blob-blur: 120px;
+  --text: #241a1b; --text-2: #5b5052; --text-3: #8f8487;
+  --accent: #b3221f; --accent-text: #a11f1c; --accent-soft: rgba(179, 34, 31, .09); --accent-ring: rgba(179, 34, 31, .16);
+  --accent-grad: linear-gradient(90deg, #c62828, #e0605c);
+  --violet: #6b7280; --violet-soft: rgba(107, 114, 128, .1);
+  --bad: #c8304a; --bad-soft: rgba(200, 48, 74, .09);
+  --warn: #8a6d00; --warn-soft: rgba(212, 177, 6, .16); --focus: rgba(179, 34, 31, .45);
+  --glass: rgba(255, 255, 255, .72); --glass-strong: rgba(255, 255, 255, .85); --glass-border: rgba(255, 255, 255, .9);
+  --glass-shadow: 0 1px 2px rgba(80, 30, 30, .04), 0 12px 30px rgba(120, 50, 50, .07);
+  --card-hover-shadow: 0 2px 4px rgba(80, 30, 30, .05), 0 16px 36px rgba(120, 50, 50, .12);
+  --sidebar-active-bg: rgba(179, 34, 31, .1); --sidebar-active-text: #9b1c1a; --sidebar-active-shadow: inset 3px 0 0 #b3221f;
+  --avatar-bg: linear-gradient(135deg, #c62828, #e0605c);
+  --row-hover: rgba(179, 34, 31, .035); --row-selected: rgba(179, 34, 31, .07);
+  --hero-bg: linear-gradient(120deg, rgba(253, 232, 232, .95) 0%, rgba(252, 241, 242, .95) 55%, rgba(244, 238, 244, .95) 100%);
+  --hero-text: #2b0d0c; --hero-sub: #6b5a5c; --hero-border: rgba(255, 255, 255, .95);
+  --hero-shadow: 0 14px 36px rgba(150, 60, 60, .1); --hero-glow: radial-gradient(rgba(242, 160, 155, .55), transparent 70%);
+  --hero-btn-bg: rgba(255, 255, 255, .8); --hero-btn-bg-hover: #fff; --hero-btn-border: rgba(60, 20, 20, .08); --hero-btn-text: #2b0d0c;
+  --hero-chip-bg: rgba(255, 255, 255, .9);
+  --primary-bg: linear-gradient(135deg, #b3221f, #d0403b); --primary-bg-hover: linear-gradient(135deg, #bd2a26, #d74a45);
+  --primary-shadow: 0 6px 16px rgba(179, 34, 31, .24); --primary-shadow-hover: 0 10px 22px rgba(179, 34, 31, .3);
+  --chip-on-bg: rgba(179, 34, 31, .12); --chip-on-text: #9b1c1a; --chip-on-shadow: inset 0 0 0 1px rgba(179, 34, 31, .25);
+  --seg-thumb-shadow: 0 2px 8px rgba(80, 30, 30, .1);
+  --chart-1: #d24a45; --chart-1b: #f1aaa6; --chart-2: #8b919e; --chart-2b: #cdd1d8;
+  --drawer-head-bg: linear-gradient(120deg, #fde8e8, #f4eef4); --drawer-head-text: #2b0d0c; --drawer-head-sub: #6b5a5c;
+  --drawer-close-bg: rgba(255, 255, 255, .8); --drawer-close-border: rgba(60, 20, 20, .08);
+  --qcard-on-bg: #fff; --qcard-on-border: rgba(179, 34, 31, .35); --qcard-on-shadow: 0 10px 26px rgba(179, 34, 31, .1);
+  --photo-bg: linear-gradient(135deg, #fbe1e1, #efe9ef); --photo-icon: #b3221f;
+  --empty-art: linear-gradient(135deg, #f2b5b2, #e9dfe9); --empty-icon: #9b1c1a;
+  --toast-bg: rgba(255, 255, 255, .94); --toast-text: #241a1b; --toast-sub: #6b5a5c;
+}
+.toast .toast__icon { background: var(--accent-soft); }
+.sidebar .nav__item.is-active svg { color: #b3221f; }

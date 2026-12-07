@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept 3 · Engineering Drawing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: exact, engineered, quietly confident
+   IDEA a general-arrangement drawing sheet with a title block, balloons and a parts list
+   PICTURE tractor-trailer elevation in line work, balloons pointing to the fitted devices
+   COLOUR drawing white, black ink, grey hatching, drafting red for callouts
+   TYPE IBM Plex Sans Condensed (titles, balloons) + IBM Plex Sans + Plex Mono for references
+   LAYOUT A4 portrait; heavy border with zone marks; title block bottom right on every sheet */
+@page { size: A4; margin: 0; }
+:root { --paper:#fbfbfa; --ink:#111; --grey:#6b6b6b; --hair:#c9c9c6; --red:#d0202b; --grid:rgba(0,0,0,.045); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #bdbdb8; font-family: "IBM Plex Sans", sans-serif; color: var(--ink); }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: var(--paper); margin: 0 auto 12px; page-break-after: always; }
+.page::before { content: ""; position: absolute; inset: 10mm; background-image: linear-gradient(var(--grid) .3mm, transparent .3mm), linear-gradient(90deg, var(--grid) .3mm, transparent .3mm); background-size: 5mm 5mm; }
+.border { position: absolute; inset: 10mm; border: .7mm solid var(--ink); }
+.zones { position: absolute; inset: 10mm; font: 500 6.5pt "IBM Plex Mono"; color: var(--grey); }
+.zones span { position: absolute; }
+.mono { font-family: "IBM Plex Mono", monospace; }
+.cond { font-family: "IBM Plex Sans Condensed", sans-serif; }
+.tb { position: absolute; right: 10mm; bottom: 10mm; width: 104mm; border-top: .7mm solid var(--ink); border-left: .7mm solid var(--ink); background: var(--paper); display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; font-size: 6.8pt; }
+.tb div { border-right: .25mm solid var(--ink); border-bottom: .25mm solid var(--ink); padding: 1.2mm 1.6mm; min-height: 8mm; }
+.tb div:nth-child(4n) { border-right: 0; }
+.tb label { display: block; font: 500 5.6pt "IBM Plex Mono"; color: var(--grey); margin-bottom: .6mm; }
+.tb b { font: 600 8pt "IBM Plex Sans Condensed"; }
+.tb .wide { grid-column: span 3; }
+.tb .full { grid-column: span 4; }
+.tb .title b { font: 700 13pt/1.05 "IBM Plex Sans Condensed"; }
+
+/* cover */
+.ctitle { position: absolute; left: 18mm; top: 20mm; right: 18mm; }
+.ctitle .ref { font: 500 8pt "IBM Plex Mono"; color: var(--red); }
+.ctitle h1 { font: 700 60pt/.9 "IBM Plex Sans Condensed"; letter-spacing: -.03em; margin-top: 3mm; }
+.ctitle h2 { font: 400 17pt/1.2 "IBM Plex Sans Condensed"; margin-top: 3mm; color: #333; }
+svg.ga { position: absolute; left: 14mm; top: 86mm; width: 182mm; height: 96mm; }
+svg.ga text { font-family: "IBM Plex Sans Condensed"; }
+.bom { position: absolute; left: 18mm; top: 190mm; width: 72mm; border-collapse: collapse; font-size: 7.6pt; }
+.bom th { font: 600 6.4pt "IBM Plex Mono"; color: var(--grey); text-align: left; border-bottom: .4mm solid var(--ink); padding: 1mm 1.4mm 1mm 0; }
+.bom td { border-bottom: .2mm solid var(--hair); padding: 1.3mm 1.4mm 1.3mm 0; vertical-align: top; }
+.bom td:first-child { width: 7mm; }
+.ball { display: inline-grid; place-items: center; width: 5.4mm; height: 5.4mm; border: .35mm solid var(--red); border-radius: 50%; color: var(--red); font: 700 7.5pt "IBM Plex Sans Condensed"; background: var(--paper); }
+.notes { position: absolute; left: 96mm; top: 190mm; width: 96mm; font-size: 7.8pt; line-height: 1.45; }
+.notes h4, .side h4 { font: 600 6.6pt "IBM Plex Mono"; color: var(--grey); margin-bottom: 1.4mm; }
+.notes ol { padding-left: 4mm; }
+
+/* inner */
+.ihead { position: absolute; left: 16mm; right: 16mm; top: 15mm; display: flex; justify-content: space-between; align-items: end; border-bottom: .4mm solid var(--ink); padding-bottom: 2.5mm; }
+.ihead h2 { font: 700 25pt/1 "IBM Plex Sans Condensed"; letter-spacing: -.015em; }
+.ihead .ref { font: 500 7.5pt "IBM Plex Mono"; color: var(--red); text-align: right; line-height: 1.5; }
+.purpose { position: absolute; left: 16mm; right: 16mm; top: 34mm; font-size: 9.6pt; line-height: 1.45; color: #222; max-width: 160mm; }
+.view { position: absolute; left: 16mm; right: 16mm; top: 47mm; }
+.view .lbl { font: 600 6.6pt "IBM Plex Mono"; color: var(--grey); margin-bottom: 1.5mm; display: flex; justify-content: space-between; }
+.shot { position: relative; border: .35mm solid var(--ink); line-height: 0; background: #fff; }
+.shot img { width: 100%; display: block; }
+.box { position: absolute; border: .45mm solid var(--red); }
+svg.lead { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.b { position: absolute; width: 7mm; height: 7mm; margin: -3.5mm 0 0 -3.5mm; border: .45mm solid var(--red); border-radius: 50%; background: var(--paper); display: grid; place-items: center; font: 700 9.5pt/1 "IBM Plex Sans Condensed"; color: var(--red); line-height: 1; }
+.proc { position: absolute; left: 16mm; width: 112mm; top: 177mm; border-collapse: collapse; font-size: 8.4pt; }
+.proc th { font: 600 6.4pt "IBM Plex Mono"; color: var(--grey); text-align: left; border-bottom: .4mm solid var(--ink); padding: 1mm 2mm 1mm 0; }
+.proc td { border-bottom: .2mm solid var(--hair); padding: 1.6mm 2mm 1.6mm 0; vertical-align: top; line-height: 1.38; }
+.proc td:first-child { width: 9mm; }
+.proc td:nth-child(3) { color: #444; width: 36mm; }
+.side { position: absolute; left: 134mm; right: 16mm; top: 177mm; font-size: 8pt; line-height: 1.42; }
+.side section { border: .3mm solid var(--ink); padding: 2.4mm; margin-bottom: 3mm; background: var(--paper); }
+.side .rq td { padding: .8mm 0; border-bottom: .2mm solid var(--hair); }
+.side .rq td:last-child { text-align: right; font-family: "IBM Plex Mono"; font-size: 7pt; }
+.side .caution { border-color: var(--red); }
+.side .caution h4 { color: var(--red); }
+</style>
+</head>
+<body>
+
+<section class="page" id="cover">
+  <div class="border"></div><div class="zones" id="z1"></div>
+  <div class="ctitle">
+    <div class="ref">OMS-UM-000 · General arrangement</div>
+    <h1>4S-OMS<br>User Manual</h1>
+    <h2>Bin Quraya Operations &amp; Maintenance System. Devices, SIM cards, installations, approvals and reports.</h2>
+  </div>
+  <svg class="ga" viewBox="0 0 700 370" id="truck"></svg>
+  <table class="bom">
+    <tr><th>Item</th><th>Fitted equipment</th><th>Managed in</th></tr>
+    <tr><td><span class="ball">1</span></td><td>GPS unit</td><td>Devices · GPS</td></tr>
+    <tr><td><span class="ball">2</span></td><td>SIM card</td><td>SIM Cards</td></tr>
+    <tr><td><span class="ball">3</span></td><td>Dashcam</td><td>Devices · Dashcam</td></tr>
+    <tr><td><span class="ball">4</span></td><td>AI camera</td><td>Devices · AI camera</td></tr>
+    <tr><td><span class="ball">5</span></td><td>Weight sensor</td><td>Asset profile</td></tr>
+    <tr><td><span class="ball">6</span></td><td>PWAS</td><td>Devices · PWAS</td></tr>
+  </table>
+  <div class="notes">
+    <h4>General notes</h4>
+    <ol>
+      <li>Technicians record work on the phone form; installations, removals, replacements and configurations wait in Approvals.</li>
+      <li>Maintenance is recorded at once, with no approval.</li>
+      <li>Positions shown are schematic, not installation instructions.</li>
+    </ol>
+  </div>
+  <div class="tb">
+    <div class="title wide"><label>Title</label><b>4S-OMS User Manual</b></div><div><label>Edition</label><b>1</b></div>
+    <div class="wide"><label>Owner</label><b>Bin Quraya · Operations &amp; Maintenance</b></div><div><label>Date</label><b>Dec 2026</b></div>
+    <div><label>Drawing no.</label><b class="mono">OMS-UM-000</b></div><div><label>Sheet</label><b>1 of 64</b></div><div><label>Scale</label><b>NTS</b></div><div><label>Rev</label><b>A</b></div>
+  </div>
+</section>
+
+<section class="page" id="inner">
+  <div class="border"></div><div class="zones" id="z2"></div>
+  <div class="ihead"><h2>Update a device's status</h2><div class="ref">OMS-UM-042<br>Fleet &amp; Inventory › Devices</div></div>
+  <p class="purpose">Purpose: keep each GPS unit, Dashcam, AI camera and PWAS record in the right state. Technicians can select only devices that are registered on this screen.</p>
+  <div class="view">
+    <div class="lbl"><span>View A · Devices, GPS tab</span><span>Live system · personal data blurred</span></div>
+    <div class="shot" id="shot">
+      <img src="../../captures/admin/devices.png" alt="The Devices screen, GPS tab">
+      <div class="box" style="left:21.4%;top:32.6%;width:40.6%;height:5.4%"></div>
+      <div class="box" style="left:22%;top:41.4%;width:13.2%;height:4.6%"></div>
+      <div class="box" style="left:41.4%;top:41.4%;width:54.4%;height:4.6%"></div>
+      <div class="box" style="left:87.2%;top:57.6%;width:8.8%;height:4.2%"></div>
+      <svg class="lead" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points="62,35.3 66,35.3" fill="none" stroke="#d0202b" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <polyline points="28.6,46 28.6,50" fill="none" stroke="#d0202b" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <polyline points="52,46 52,50" fill="none" stroke="#d0202b" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <polyline points="87.2,59.7 83.5,59.7" fill="none" stroke="#d0202b" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <span class="b" style="left:68%;top:35.3%">1</span>
+      <span class="b" style="left:28.6%;top:51%">2</span>
+      <span class="b" style="left:52%;top:51%">3</span>
+      <span class="b" style="left:83.5%;top:59.7%">4</span>
+    </div>
+  </div>
+  <table class="proc">
+    <tr><th>Step</th><th>Action</th><th>Result</th></tr>
+    <tr><td><span class="ball">1</span></td><td>Select the device type tab: GPS, Dashcam, AI camera or PWAS.</td><td>List shows that type; tab figure is the count.</td></tr>
+    <tr><td><span class="ball">2</span></td><td>Type an IMEI or a location in the search box.</td><td>List narrows as you type.</td></tr>
+    <tr><td><span class="ball">3</span></td><td>Or choose a status: Installed, In stock, Reserved, Maintenance / Defective / Retired, Requires configuration.</td><td>Count beside each status.</td></tr>
+    <tr><td><span class="ball">4</span></td><td>Select Update status. Change the configuration or inventory status, enter a Reason for change, select Save changes.</td><td>Saved and written to the audit log.</td></tr>
+  </table>
+  <div class="side">
+    <section><h4>Access</h4>
+      <table class="rq" style="width:100%;border-collapse:collapse">
+        <tr><td>Admin, Approver</td><td>FULL</td></tr>
+        <tr><td>Operator, Viewer, TGA Agent</td><td>VIEW</td></tr>
+      </table>
+    </section>
+    <section class="caution"><h4>Caution</h4>Installed: changes only through an approved Removal or Device replacement. Reserved: released when its operation is approved or rejected.</section>
+    <section><h4>Field rule</h4>Reason for change: required, 3 characters or more. Save stays off until something has changed.</section>
+  </div>
+  <div class="tb">
+    <div class="title wide"><label>Title</label><b>Update a device's status</b></div><div><label>Section</label><b>5 · Devices</b></div>
+    <div><label>Drawing no.</label><b class="mono">OMS-UM-042</b></div><div><label>Sheet</label><b>42 of 64</b></div><div><label>Full Access</label><b>Admin, Approver</b></div><div><label>Rev</label><b>A</b></div>
+  </div>
+</section>
+
+<script>
+{
+  function zones(id) {
+    const el = document.getElementById(id); let h = "";
+    for (let i = 0; i < 6; i++) { const l = ((i + .5) / 6 * 100).toFixed(1); h += `<span style="left:${l}%;top:-3.6mm">${i + 1}</span><span style="left:${l}%;bottom:-3.8mm">${i + 1}</span>`; }
+    "ABCDEFGH".split("").forEach((c, j) => { const t = ((j + .5) / 8 * 100).toFixed(1); h += `<span style="top:${t}%;left:-3.4mm">${c}</span><span style="top:${t}%;right:-3.4mm">${c}</span>`; });
+    el.innerHTML = h;
+  }
+  zones("z1"); zones("z2");
+  const ink = "#111", red = "#d0202b";
+  const wheel = (x) => `<circle cx="${x}" cy="252" r="27" fill="#fbfbfa" stroke="${ink}" stroke-width="1.6"/><circle cx="${x}" cy="252" r="15" fill="none" stroke="${ink}" stroke-width="1"/><circle cx="${x}" cy="252" r="4" fill="${ink}"/>`;
+  let s = "";
+  // hatch pattern for the ground
+  s += `<defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9a9a96" stroke-width="1"/></pattern></defs>`;
+  s += `<rect x="0" y="279" width="700" height="8" fill="url(#h)"/><line x1="0" y1="279" x2="700" y2="279" stroke="${ink}" stroke-width="1.2"/>`;
+  // trailer
+  s += `<rect x="196" y="58" width="486" height="160" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
+  for (let x = 236; x < 682; x += 40) s += `<line x1="${x}" y1="58" x2="${x}" y2="218" stroke="#c9c9c6" stroke-width=".8"/>`;
+  s += `<rect x="196" y="218" width="486" height="10" fill="none" stroke="${ink}" stroke-width="1.2"/>`;
+  s += `<rect x="330" y="228" width="8" height="40" fill="none" stroke="${ink}"/><rect x="324" y="266" width="20" height="5" fill="${ink}"/>`;
+  // tractor chassis and cab (front faces left)
+  s += `<rect x="40" y="214" width="196" height="14" fill="none" stroke="${ink}" stroke-width="1.4"/>`;
+  s += `<path d="M44 214 L44 92 Q46 70 64 64 L170 60 Q182 60 182 74 L182 214 Z" fill="#fbfbfa" stroke="${ink}" stroke-width="1.8"/>`;
+  s += `<path d="M52 136 L56 92 Q58 80 70 77 L124 75 L124 136 Z" fill="none" stroke="${ink}" stroke-width="1.2"/>`;
+  s += `<line x1="130" y1="74" x2="130" y2="206" stroke="${ink}" stroke-width="1"/><rect x="136" y="150" width="10" height="3" fill="${ink}"/>`;
+  s += `<rect x="30" y="196" width="26" height="22" rx="2" fill="none" stroke="${ink}" stroke-width="1.4"/>`;
+  s += `<path d="M186 214 L186 96 L192 92 L192 214" fill="none" stroke="${ink}"/>`;
+  s += `<rect x="190" y="196" width="40" height="14" rx="6" fill="none" stroke="${ink}"/>`;
+  s += wheel(96) + wheel(212) + wheel(560) + wheel(616) + wheel(672 - 4);
+  // dimension lines
+  s += `<g stroke="${ink}" stroke-width=".8" fill="none"><line x1="30" y1="318" x2="682" y2="318"/><line x1="30" y1="300" x2="30" y2="326"/><line x1="682" y1="300" x2="682" y2="326"/><line x1="96" y1="290" x2="96" y2="306"/><line x1="212" y1="290" x2="212" y2="306"/><line x1="96" y1="300" x2="212" y2="300"/></g>`;
+  s += `<text x="356" y="336" font-size="11" text-anchor="middle" fill="#6b6b6b">Overall length · asset record in BQ FLEET</text><text x="154" y="296" font-size="10" text-anchor="middle" fill="#6b6b6b">wheelbase</text>`;
+  // balloons: [n, targetX, targetY, balloonX, balloonY]
+  const balls = [[1, 112, 128, 150, 18], [2, 104, 132, 96, 18], [3, 84, 82, 40, 18], [4, 74, 86, 20, 120], [5, 212, 236, 262, 300], [6, 616, 236, 600, 300]];
+  balls.forEach(([n, tx, ty, bx, by]) => {
+    s += `<circle cx="${tx}" cy="${ty}" r="3" fill="${red}"/><line x1="${tx}" y1="${ty}" x2="${bx}" y2="${by}" stroke="${red}" stroke-width="1"/>`;
+    s += `<circle cx="${bx}" cy="${by}" r="12" fill="#fbfbfa" stroke="${red}" stroke-width="1.4"/><text x="${bx}" y="${by + 4.5}" font-size="13" font-weight="700" text-anchor="middle" fill="${red}">${n}</text>`;
+  });
+  // section marker
+  s += `<text x="682" y="40" font-size="11" text-anchor="end" fill="#6b6b6b">Elevation · schematic · not to scale</text>`;
+  document.getElementById("truck").innerHTML = s;
+}
+</script>
+</body>
+</html>

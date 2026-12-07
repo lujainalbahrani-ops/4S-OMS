@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4S-OMS · Concept A — Industrial Digital Twin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#dashboard" aria-label="4S-OMS home">
+      <span class="bq-mark" aria-hidden="true">BQ</span>
+      <span class="brand-name">4S-OMS</span>
+      <span class="brand-sub">Operations &amp; Maintenance System</span>
+    </a>
+    <nav class="sheet-index" aria-label="Sheet index">
+      <span class="si-label">Sheet index</span>
+      <a href="#dashboard" data-sheet="dashboard"><span class="si-no">01</span><span class="si-name">Dashboard</span></a>
+      <a href="#assets" data-sheet="assets"><span class="si-no">02</span><span class="si-name">Asset Explorer</span></a>
+      <a href="#workflow" data-sheet="workflow"><span class="si-no">03</span><span class="si-name">Approval Review</span><span class="si-count" data-approval-count>9</span></a>
+    </nav>
+    <div class="topbar-right">
+      <div class="modules">
+        <button class="modules-btn" type="button" aria-expanded="false" aria-controls="modules-pop">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 8h12M2 13h12"/></svg>
+          Modules
+        </button>
+        <div id="modules-pop" class="modules-pop" hidden></div>
+      </div>
+      <span class="sample-tag"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1 L11 10 H1 Z"/></svg>Sample data — design exploration</span>
+      <span class="user" data-user></span>
+    </div>
+  </header>
+
+  <main>
+    <section id="screen-dashboard" class="screen" data-screen="dashboard" aria-label="Sheet 01 — Dashboard"></section>
+    <section id="screen-assets" class="screen" data-screen="assets" aria-label="Sheet 02 — Asset Explorer" hidden></section>
+    <section id="screen-workflow" class="screen" data-screen="workflow" aria-label="Sheet 03 — Approval Review" hidden></section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="../shared/sample-data.js"></script>
+  <script src="drawings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

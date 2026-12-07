@@ -23,7 +23,8 @@ const PROFILE = { m2mlight: "M2MLight", public: "Public", private_individual: "P
 const SECTION = { fleet: "FF1F4E79", dept: "FF5B3A8C", driver: "FF385723", gps: "FF0B5563", weight: "FF7F6000", pwas: "FF843C0C", dashcam: "FF7A1F3D" };
 const xcol = (section, header, width, value, kind) => ({ col: { header, width, kind, headerFill: SECTION[section] }, value });
 const ASSET_EXPORT = [
-  xcol("fleet", "SN", 7, (r) => r.source_sn),
+  // Row number of this export (1, 2, 3… in the exported order, also when filtered), not BQ FLEET's SN.
+  xcol("fleet", "SN", 7, (r, i) => i + 1),
   xcol("fleet", "Asset No.", 14, (r) => r.asset_no, "text"),
   xcol("fleet", "Maker", 14, (r) => r.maker),
   xcol("fleet", "Description", 24, (r) => r.description),
@@ -119,7 +120,7 @@ module.exports = {
   /** Export to Excel: every asset detail (ASSET_EXPORT), following the list's filters. */
   async exportAssets(req, res) {
     const rows = await assets.exportRows(req.validated.query);
-    const buf = buildWorkbook([{ name: "Assets", columns: ASSET_EXPORT.map((c) => c.col), rows: rows.map((r) => ASSET_EXPORT.map((c) => c.value(r) ?? "")) }]);
+    const buf = buildWorkbook([{ name: "Assets", columns: ASSET_EXPORT.map((c) => c.col), rows: rows.map((r, i) => ASSET_EXPORT.map((c) => c.value(r, i) ?? "")) }]);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="assets-${new Date().toISOString().slice(0, 10)}.xlsx"`);
     res.setHeader("Cache-Control", "no-store");

@@ -18,7 +18,7 @@
     {
       heading: "Operations",
       items: [
-        { id: "approvals", label: "Approvals", icon: "clipboard-check", href: "/admin/approvals.html", permission: "operations.approve", available: true, desc: "Review technician submissions and apply them." },
+        { id: "approvals", label: "Approvals", icon: "clipboard-check", href: "/admin/approvals.html", permission: "approvals.view", available: true, desc: "Review technician submissions and apply them." },
         { id: "fms", label: "FMS Updates", icon: "refresh-cw", href: "/admin/fms.html", permission: "fms.view", available: true, desc: "Changes to enter in the FMS, confirmed with your name." },
         { id: "drivers", label: "Duplicate Drivers", icon: "users", href: "/admin/drivers.html", permission: "assets.view", available: true, desc: "Drivers on more than one asset, and GPS assets with no driver." },
         { id: "operations", label: "Operations", icon: "history", href: "/admin/operations.html", permission: "operations.view", available: true, desc: "Every operation, with technician reports." },

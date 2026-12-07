@@ -199,4 +199,159 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     const o = (await operator.get("/api/admin/dashboard").expect(200)).body.data;
     assert.equal(o.wasl, null);
   });
+
+  test("delete a WASL form: System Administrator only; form, history and file go, the audit log keeps it", async () => {
+    await env.createUser({ email: "wasladmin@test.local", displayName: "Test Admin Role", password: PW, roles: [ROLES.ADMIN] });
+    await env.createUser({ email: "tga@test.local", displayName: "Test TGA Agent", password: PW, roles: [ROLES.TGA_AGENT] });
+    const adminRole = await signIn("wasladmin@test.local");
+    const tga = await signIn("tga@test.local");
+    const driverId = (await admin.get("/api/admin/wasl/drivers").expect(200)).body.data[0].id;
+    const out = (await tga.post("/api/admin/wasl/forms").field("assetId", ids.t4).field("driverId", driverId)
+      .attach("istimara", JPEG, { filename: "istimara.jpg", contentType: "image/jpeg" }).expect(201)).body.data;
+    assert.equal(out.reference, "WF-0002");
+    const key = (await one("SELECT storage_key FROM wasl_forms WHERE id = $1", [out.id])).storage_key;
+
+    for (const agent of [adminRole, tga]) {
+      const r = await agent.delete(`/api/admin/wasl/forms/${out.id}`).expect(403);
+      assert.match(r.body.message, /Only the System Administrator/);
+    }
+    await operator.delete(`/api/admin/wasl/forms/${out.id}`).expect(403);
+    await admin.delete("/api/admin/wasl/forms/not-a-uuid").expect(404);
+
+    await admin.delete(`/api/admin/wasl/forms/${out.id}`).expect(200);
+    assert.deepEqual((await admin.get("/api/admin/wasl/forms").expect(200)).body.data.map((f) => f.reference), ["WF-0001"]);
+    await admin.get(`/api/admin/wasl/forms/${out.id}`).expect(404);
+    assert.equal((await one("SELECT count(*)::int AS n FROM wasl_form_status_history WHERE form_id = $1", [out.id])).n, 0);
+    assert.equal((await one("SELECT count(*)::int AS n FROM stored_files WHERE storage_key = $1", [key])).n, 0, "the exported file is deleted");
+    const a = await one("SELECT entity_label, before_json FROM audit_logs WHERE action = 'wasl.form_deleted'");
+    assert.equal(a.entity_label, "WF-0002 · 007-91-004");
+    await admin.delete(`/api/admin/wasl/forms/${out.id}`).expect(404);
+
+    // The number is not used again.
+    const next = (await admin.post("/api/admin/wasl/forms").field("assetId", ids.t4).field("driverId", driverId)
+      .attach("istimara", JPEG, { filename: "istimara.jpg", contentType: "image/jpeg" }).expect(201)).body.data;
+    assert.equal(next.reference, "WF-0003");
+  });
+
+  test("search on every list tab, and Excel exports of Expiring, All trucks and the forms log that follow the search", async () => {
+    const readXlsx = require("read-excel-file/node").default;
+    const get = async (url) => (await admin.get(url).expect(200)).body.data;
+    const xl = async (url) => {
+      const res = await admin.get(url).buffer(true).parse(binary).expect(200);
+      assert.match(res.headers["content-type"], /spreadsheetml\.sheet/);
+      const [s] = await readXlsx(res.body);
+      const [head, ...rows] = s.data;
+      return { name: decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(res.headers["content-disposition"])[1]), head, rows: rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))) };
+    };
+
+    // New GPS installations: a device replacement approved now on 007-91-003.
+    await q(
+      `INSERT INTO transactions (reference, status, technician_id, technician_name, ownership, asset_id, category, operation, performed_at, decided_at)
+       VALUES ('TX-2026-091002', 'approved', $1, 'Test Tech Seven', 'company', $2, 'gps', 'dev', now() - interval '1 hour', now())`,
+      [ids.tech, ids.t3]
+    );
+    assert.deepEqual((await get("/api/admin/wasl/new-installations?q=91-003")).map((t) => t.assetNo), ["007-91-003"]);
+    assert.deepEqual((await get("/api/admin/wasl/new-installations?q=seven")).map((t) => t.assetNo), ["007-91-003"], "the technician is searched too");
+    assert.deepEqual(await get("/api/admin/wasl/new-installations?q=zzz"), []);
+    // Operation cards expiring: by door number or plate; every word must match.
+    assert.deepEqual((await get("/api/admin/wasl/expiring")).map((t) => t.assetNo), ["007-91-003", "007-91-001"]);
+    assert.deepEqual((await get("/api/admin/wasl/expiring?q=1001-TST")).map((t) => t.assetNo), ["007-91-001"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?q=007-91-003%20zzz"), []);
+    // Forms log: by form, door number, driver, status or remark.
+    assert.deepEqual((await get("/api/admin/wasl/forms")).map((f) => f.reference), ["WF-0003", "WF-0001"]);
+    assert.deepEqual((await get("/api/admin/wasl/forms?q=wf-0001")).map((f) => f.reference), ["WF-0001"]);
+    assert.deepEqual((await get("/api/admin/wasl/forms?q=IOT%20email")).map((f) => f.reference), ["WF-0001"], "the latest remark is searched");
+
+    // Expiring export: the truck and each document's status and expiry date; SN from 1.
+    const exp = await xl("/api/admin/wasl/export/expiring");
+    assert.match(exp.name, /^WASL - Operation cards expiring - \d{4}-\d{2}-\d{2}\.xlsx$/);
+    assert.deepEqual(exp.head, ["SN", "Door No.", "Maker", "Model", "Plate No.", "M. Year", "Operation Card Status", "Operation Card Expiry", "Registration Status", "Registration Expiry", "MVPI Status", "MVPI Expiry"]);
+    assert.deepEqual(exp.rows.map((r) => [r.SN, r["Door No."], r["Operation Card Status"], r["Registration Status"]]), [[1, "007-91-003", "Expired", "No date"], [2, "007-91-001", "Expires in 10 days", "No date"]]);
+    assert.ok(exp.rows[0]["Operation Card Expiry"] instanceof Date, "the expiry is a real Excel date");
+    // Filter buttons: Expired / Expiring soon, on the list and the export (SN from 1 again).
+    assert.deepEqual((await get("/api/admin/wasl/expiring?status=expired")).map((t) => t.assetNo), ["007-91-003"]);
+    assert.deepEqual((await get("/api/admin/wasl/expiring?status=soon")).map((t) => t.assetNo), ["007-91-001"]);
+    assert.equal((await get("/api/admin/wasl/expiring?status=other")).length, 2, "an unknown filter shows both");
+    const soon = await xl("/api/admin/wasl/export/expiring?status=soon");
+    assert.match(soon.name, /^WASL - Operation cards expiring soon - /);
+    assert.deepEqual(soon.rows.map((r) => [r.SN, r["Door No."]]), [[1, "007-91-001"]]);
+    assert.match((await xl("/api/admin/wasl/export/expiring?status=expired")).name, /^WASL - Operation cards expired - /);
+    // All trucks export follows the search; SN still starts at 1; the last WASL form is included.
+    const all = await xl("/api/admin/wasl/export/trucks?q=91-004");
+    assert.deepEqual(all.head.slice(-2), ["Last WASL Form", "Last WASL Form Status"]);
+    assert.deepEqual(all.rows.map((r) => [r.SN, r["Door No."], r["Operation Card Status"], r["Last WASL Form"], r["Last WASL Form Status"]]), [[1, "007-91-004", "Valid", "WF-0003", "Exported"]]);
+    assert.equal((await xl("/api/admin/wasl/export/trucks")).rows.length, 4);
+    // Forms log export.
+    const log = await xl("/api/admin/wasl/export/forms");
+    assert.deepEqual(log.head, ["SN", "Form", "Door No.", "Driver", "Exported On", "Exported By", "Status", "Latest Remark"]);
+    assert.deepEqual(log.rows.map((r) => [r.SN, r.Form, r["Door No."], r.Status, r["Latest Remark"]]), [[1, "WF-0003", "007-91-004", "Exported", null], [2, "WF-0001", "007-91-001", "OC Printed", "Sent to IOT support by email"]]);
+    assert.deepEqual((await xl("/api/admin/wasl/export/forms?q=WF-0001")).rows.map((r) => [r.SN, r.Form]), [[1, "WF-0001"]]);
+    // Status filter buttons of the log, on the list and the export.
+    assert.deepEqual((await get("/api/admin/wasl/forms?status=OC%20Printed")).map((f) => f.reference), ["WF-0001"]);
+    assert.deepEqual((await get("/api/admin/wasl/forms?status=Exported")).map((f) => f.reference), ["WF-0003"]);
+    assert.deepEqual(await get("/api/admin/wasl/forms?status=Sent%20to%20IOT"), []);
+    assert.equal((await get("/api/admin/wasl/forms?status=nonsense")).length, 2, "an unknown status shows all");
+    const printed = await xl("/api/admin/wasl/export/forms?status=OC%20Printed");
+    assert.match(printed.name, /^WASL - Forms log - OC Printed - /);
+    assert.deepEqual(printed.rows.map((r) => [r.SN, r.Form]), [[1, "WF-0001"]]);
+
+    await admin.get("/api/admin/wasl/export/drivers").expect(404);
+    await operator.get("/api/admin/wasl/export/trucks").expect(403);
+  });
+
+  test("several WASL forms at once: one Excel file with a tab per truck; each form logged with its own number and file", async () => {
+    const readXlsx = require("read-excel-file/node").default;
+    const driverId = (await admin.get("/api/admin/wasl/drivers").expect(200)).body.data[0].id;
+    const batch = (agent, items, pics) => {
+      let r = agent.post("/api/admin/wasl/forms/batch").field("items", JSON.stringify(items));
+      pics.forEach((i) => { r = r.attach(`istimara_${i}`, JPEG, { filename: `ist${i}.jpg`, contentType: "image/jpeg" }); });
+      return r;
+    };
+    const before = (await q("SELECT count(*)::int AS n FROM wasl_forms"))[0].n;
+
+    // Every truck is checked first; one problem and nothing is saved.
+    const missing = await batch(admin, [{ assetId: ids.t3, driverId }, { assetId: ids.t2, driverId }], [0]).expect(400);
+    assert.equal(missing.body.errors[0].message, "007-91-002: upload the truck Istimara");
+    const noDriver = await batch(admin, [{ assetId: ids.t3, driverId }, { assetId: ids.t2 }], [0, 1]).expect(400);
+    assert.equal(noDriver.body.errors[0].message, "007-91-002: choose the driver");
+    await batch(admin, [{ assetId: ids.t3, driverId }, { assetId: ids.t3, driverId }], [0, 1]).expect(400);
+    await batch(admin, [{ assetId: ids.other, driverId }], [0]).expect(404);
+    await batch(admin, Array.from({ length: 21 }, () => ({ assetId: ids.t3, driverId })), []).expect(400);
+    await batch(operator, [{ assetId: ids.t3, driverId }], [0]).expect(403);
+    assert.equal((await q("SELECT count(*)::int AS n FROM wasl_forms"))[0].n, before, "nothing saved");
+    assert.equal((await q("SELECT count(*)::int AS n FROM stored_files WHERE storage_key LIKE 'wasl/%' AND mime_type = 'image/jpeg'"))[0].n, 2, "the uploaded Istimara pictures are not kept");
+
+    const res = await batch(admin, [{ assetId: ids.t3, driverId }, { assetId: ids.t2, driverId }, { assetId: ids.t1, driverId }], [0, 1, 2]).buffer(true).parse(binary).expect(201);
+    assert.equal(res.headers["x-wasl-references"], "WF-0004,WF-0005,WF-0006");
+    assert.match(decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(res.headers["content-disposition"])[1]), /^WASL Forms - 3 trucks - \d{4}-\d{2}-\d{2}\.xlsx$/);
+
+    // One tab per truck, named with the door number, each filled like a single form.
+    const sheets = await readXlsx(res.body);
+    assert.deepEqual(sheets.map((s) => s.sheet), ["007-91-003", "007-91-002", "007-91-001"]);
+    const cell = (s, ref) => { const c = ref.charCodeAt(0) - 65; const r = +ref.slice(1) - 1; return (s.data[r] || [])[c]; };
+    assert.deepEqual(sheets.map((s) => [cell(s, "C20"), cell(s, "C16"), cell(s, "C21"), cell(s, "C6")]), [
+      ["007-91-003", "1003-TST", "354000000000003", "Test Company Ltd."],
+      ["007-91-002", "1002-TST", "354000000000002", "Test Company Ltd."],
+      ["007-91-001", "1001-TST", "354000000000001", "Test Company Ltd."],
+    ]);
+    // Each tab has its own drawing: the vendor logo + Istimara + Iqama; only the first tab is selected.
+    const z = W.unzip(res.body);
+    const drawings = Object.keys(z.files).filter((f) => /^xl\/drawings\/drawing[^/]*\.xml$/.test(f)).sort();
+    assert.equal(drawings.length, 3);
+    for (const dp of drawings) assert.equal((Buffer.from(z.files[dp]).toString().match(/<xdr:pic>/g) || []).length, 3, dp);
+    const sheetXml = Object.keys(z.files).filter((f) => /^xl\/worksheets\/[^/]+\.xml$/.test(f)).map((f) => Buffer.from(z.files[f]).toString());
+    assert.equal(sheetXml.filter((x) => /tabSelected="1"/.test(x)).length <= 1, true);
+    const ct = Buffer.from(z.files["[Content_Types].xml"]).toString();
+    for (const f of Object.keys(z.files).filter((p) => /^xl\/(worksheets|drawings)\/[^/]+\.xml$/.test(p))) assert.ok(ct.includes(`PartName="/${f}"`), `content type for ${f}`);
+
+    // The log: three forms, each with its own single-sheet file.
+    const log = (await admin.get("/api/admin/wasl/forms").expect(200)).body.data;
+    const added = log.filter((f) => ["WF-0004", "WF-0005", "WF-0006"].includes(f.reference));
+    assert.deepEqual(added.map((f) => [f.reference, f.assetNo, f.status]).sort(), [["WF-0004", "007-91-003", "Exported"], ["WF-0005", "007-91-002", "Exported"], ["WF-0006", "007-91-001", "Exported"]]);
+    const one = await admin.get(`/api/admin/wasl/forms/${added.find((f) => f.reference === "WF-0005").id}/file`).buffer(true).parse(binary).expect(200);
+    assert.deepEqual((await readXlsx(one.body)).map((s) => s.sheet), ["007-91-002"]);
+    // 007-91-003 left New GPS installations now that its form is exported.
+    assert.deepEqual((await admin.get("/api/admin/wasl/new-installations").expect(200)).body.data, []);
+    assert.equal((await q("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'wasl.form_exported' AND after_json->>'batch' = '3'"))[0].n, 3);
+  });
 });

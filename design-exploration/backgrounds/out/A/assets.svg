@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMaxYMax meet">
+<defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter></defs>
+<g opacity="0.3" fill="none" stroke="#8a76e6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M120 852 H1180" stroke="#c3b6f7" stroke-width="1.2" opacity=".8"/><g transform="translate(780 720) rotate(0) scale(1.2)"><rect x="92" y="6" width="176" height="80" rx="4"/>
+  <path d="M90 24 H50 Q42 24 38 32 L24 58 Q22 62 22 66 V96 H90 Z"/>
+  <path d="M50 32 H78 V56 H36 L44 38 Q46 32 50 32 Z"/>
+  <path d="M16 96 H276 M120 6 V86"/>
+  <circle cx="52" cy="98" r="12"/><circle cx="52" cy="98" r="4"/><circle cx="134" cy="98" r="12"/><circle cx="134" cy="98" r="4"/><circle cx="166" cy="98" r="12"/><circle cx="166" cy="98" r="4"/><circle cx="240" cy="98" r="12"/><circle cx="240" cy="98" r="4"/></g><g transform="translate(540 768) rotate(0) scale(1)"><path d="M8 72 V52 Q8 44 16 42 L44 40 L64 20 Q68 16 74 16 H152 Q160 16 160 24 V72 Z"/>
+  <path d="M50 40 L68 24 H96 V40 Z M104 24 H148 V40 H104 Z"/>
+  <path d="M4 72 H164"/>
+  <circle cx="40" cy="74" r="10"/><circle cx="40" cy="74" r="3.5"/><circle cx="130" cy="74" r="10"/><circle cx="130" cy="74" r="3.5"/></g><g transform="translate(330 791.5) rotate(0) scale(0.55)" opacity=".6"><rect x="92" y="6" width="176" height="80" rx="4"/>
+  <path d="M90 24 H50 Q42 24 38 32 L24 58 Q22 62 22 66 V96 H90 Z"/>
+  <path d="M50 32 H78 V56 H36 L44 38 Q46 32 50 32 Z"/>
+  <path d="M16 96 H276 M120 6 V86"/>
+  <circle cx="52" cy="98" r="12"/><circle cx="52" cy="98" r="4"/><circle cx="134" cy="98" r="12"/><circle cx="134" cy="98" r="4"/><circle cx="166" cy="98" r="12"/><circle cx="166" cy="98" r="4"/><circle cx="240" cy="98" r="12"/><circle cx="240" cy="98" r="4"/></g><path d="M610 776 C 700 690 860 640 1010 650" stroke="#c3b6f7" stroke-dasharray="1 11" stroke-width="2.6"><animate attributeName="stroke-dashoffset" values="0;-120" dur="6s" repeatCount="indefinite"/></path><g transform="translate(1010 652) rotate(0) scale(0.85)"><path d="M0 0 C0 0 -22 -24 -22 -40 C-22 -53 -12 -62 0 -62 C12 -62 22 -53 22 -40 C22 -24 0 0 0 0 Z" stroke="#a593f2"/><circle cx="0" cy="-40" r="8" stroke="#a593f2"/></g><g transform="translate(1010 618) rotate(0) scale(1)"><circle r="6" stroke="#a593f2" opacity="0"><animate attributeName="r" values="6;30" dur="3.2s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="3.2s" begin="0s" repeatCount="indefinite"/></circle></g></g></svg>

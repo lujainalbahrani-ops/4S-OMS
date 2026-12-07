@@ -172,7 +172,7 @@ const FREE_SIM = `s.profile = 'm2mlight' AND s.status = 'available'
 async function navCounts(principal) {
   const can = (p) => (principal.permissions || []).includes(p);
   const out = {};
-  if (can("operations.approve")) {
+  if (can("approvals.view")) {
     out.approvals = (await db.query("SELECT (SELECT count(*) FROM transactions WHERE status = 'pending') + (SELECT count(*) FROM operation_returns WHERE decision IS NULL) AS n")).rows[0].n * 1;
   }
   if (can("fms.view")) out.fms = (await db.query("SELECT count(*)::int AS n FROM fms_tasks WHERE status = 'waiting'")).rows[0].n;

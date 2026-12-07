@@ -1,0 +1,31 @@
+/* Option 6 · Crimson — dark red taken from the Field Pin logo (#5e0f0d → #b3221f → #f2594b),
+   charcoal as the second colour, blush-grey pages. No orange. */
+:root {
+  --bg: #f7f4f4;
+  --blob-1: #f2d2d4; --blob-2: #e7e0e8; --blob-3: #f5dcdf; --blob-blur: 110px;
+  --accent: #b3221f; --accent-text: #9b1c1a; --accent-soft: rgba(179, 34, 31, .1); --accent-ring: rgba(179, 34, 31, .18);
+  --accent-grad: linear-gradient(90deg, #5e0f0d, #b3221f, #e0484a);
+  --violet: #4a4f5c; --violet-soft: rgba(74, 79, 92, .1);
+  --bad: #c8304a; --bad-soft: rgba(200, 48, 74, .1);
+  --warn: #8a6d00; --warn-soft: rgba(212, 177, 6, .18); --focus: rgba(179, 34, 31, .5);
+  --glass: rgba(255, 255, 255, .66); --glass-border: rgba(255, 255, 255, .85);
+  --glass-shadow: 0 1px 2px rgba(60, 15, 15, .05), 0 14px 34px rgba(80, 20, 20, .09);
+  --sidebar-active-bg: linear-gradient(135deg, #5e0f0d, #b3221f); --sidebar-active-text: #fff; --sidebar-active-shadow: 0 8px 22px rgba(120, 20, 18, .35);
+  --avatar-bg: linear-gradient(135deg, #5e0f0d, #c63a35);
+  --row-hover: rgba(179, 34, 31, .04); --row-selected: rgba(179, 34, 31, .08);
+  /* deep red with a soft sheen, like the logo tile */
+  --hero-bg: linear-gradient(170deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 40%), radial-gradient(90% 140% at 100% 0%, rgba(242, 89, 75, .38), transparent 55%), linear-gradient(135deg, #2b0706, #5e0f0d 45%, #9e1d1a);
+  --hero-text: #fff; --hero-sub: rgba(255, 255, 255, .78); --hero-border: rgba(255, 255, 255, .1);
+  --hero-shadow: 0 20px 46px rgba(94, 15, 13, .35); --hero-glow: radial-gradient(rgba(242, 89, 75, .45), transparent 70%);
+  --hero-btn-bg: rgba(255, 255, 255, .1); --hero-btn-bg-hover: rgba(255, 255, 255, .18); --hero-btn-border: rgba(255, 255, 255, .22); --hero-btn-text: #fff;
+  --hero-chip-bg: rgba(255, 255, 255, .9);
+  --primary-bg: linear-gradient(135deg, #8e1916, #c42b27); --primary-bg-hover: linear-gradient(135deg, #9a1d1a, #cc3631);
+  --primary-shadow: 0 6px 18px rgba(142, 25, 22, .3); --primary-shadow-hover: 0 10px 24px rgba(142, 25, 22, .38);
+  --chip-on-bg: #2b2f38; --chip-on-shadow: 0 4px 12px rgba(30, 30, 40, .22);
+  --chart-1: #b3221f; --chart-1b: #e4908c; --chart-2: #4a4f5c; --chart-2b: #9aa0ad;
+  --drawer-head-bg: linear-gradient(170deg, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, 0) 40%), linear-gradient(135deg, #2b0706, #5e0f0d 50%, #9e1d1a);
+  --qcard-on-border: rgba(179, 34, 31, .4); --qcard-on-shadow: 0 10px 28px rgba(179, 34, 31, .13);
+  --photo-bg: linear-gradient(135deg, #2b0706, #7a1512); --photo-icon: rgba(255, 255, 255, .8);
+  --empty-art: linear-gradient(135deg, #5e0f0d, #c42b27);
+}
+.hero .btn--primary { background: #fff; color: #8e1916; box-shadow: 0 8px 20px rgba(40, 6, 5, .3); }

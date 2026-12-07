@@ -15,7 +15,7 @@ the screens only show what the user may open or do. A test compares the database
 | **Approver** | Approves operations; Full Access to Operations, Devices, SIM Cards and the Offline Report; View Only elsewhere; no WASL & TGA or AI Lookup. |
 | **Operator** | Confirms FMS updates (and may return operations to approval); edits asset department / project and drivers; View Only on Devices, SIM Cards, Offline Report, SIM Consumption. |
 | **Viewer** | View Only on Dashboard, FMS Updates, Duplicate Drivers, Assets, Devices, SIM Cards, Offline Report, SIM Consumption. |
-| **TGA Agent** | Full Access to WASL & TGA; View Only on every other operational screen except Approvals. |
+| **TGA Agent** | Full Access to WASL & TGA; View Only on every other operational screen, Approvals included (decision 7 Dec 2026). |
 
 All six are built-in (cannot be deleted). The System Administrator may still change a role's permissions,
 or grant one user extra permissions, under *Users & Roles*.
@@ -27,7 +27,7 @@ Full = Full Access, View = View Only, — = no access (the screen is not in the 
 | Screen | Admin | Approver | Operator | Viewer | TGA Agent |
 |---|---|---|---|---|---|
 | Dashboard | Full | Full | Full | View | View |
-| Approvals | Full | Full | — | — | — |
+| Approvals | Full | Full | — | — | View |
 | FMS Updates | Full | View | Full | View | View |
 | Duplicate Drivers | Full | View | Full | View | View |
 | Operations | Full | Full | — | — | View |
@@ -52,7 +52,7 @@ Decisions behind the table:
 | Screen | View Only needs | Full Access adds | What Full Access allows |
 |---|---|---|---|
 | Dashboard | `dashboard.view` | — | — |
-| Approvals | `operations.approve` (also `operations.view` for the list) | — | Approve / reject; Returned by Operator: keep or reverse; Awaiting BQ FLEET: choose the record |
+| Approvals | `approvals.view` (also `operations.view` for the list; migration 026) | `operations.approve` | Approve / reject; Returned by Operator: keep or reverse; Awaiting BQ FLEET: choose the record |
 | FMS Updates | `fms.view` | `fms.confirm` (+ `operations.return`) | Confirm that the FMS was updated; Return to Approval |
 | Duplicate Drivers | `assets.view` | `assets.manage` | Cancel a duplicate driver; assign drivers to assets with none |
 | Operations | `operations.view` | — | Filters and Excel export (view) |
@@ -61,7 +61,7 @@ Decisions behind the table:
 | SIM Cards | `sims.view` | `sims.manage` | Add, import, change status |
 | Offline Report | `offline.view` | `offline.manage` | Import the offline report, close cases |
 | AI Lookup | `lookup.view` | `lookup.run` | Import lookup files, confirm differences |
-| WASL & TGA | `wasl.manage` | — | Everything on the screen (Full Access only) |
+| WASL & TGA | `wasl.manage` | — | Everything on the screen (Full Access only), except deleting a WASL form: System Administrator only (for test or mistaken forms; audited as `wasl.form_deleted`) |
 | SIM Consumption | `consumption.view` | `consumption.import` | Import the weekly file |
 | Cancellation Batches | `cancellation.view` | `cancellation.manage` | Create, export, send, confirm and cancel batches |
 

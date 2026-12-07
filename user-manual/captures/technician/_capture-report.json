@@ -1,0 +1,55 @@
+{
+ "errors": [],
+ "report": [
+  {
+   "id": "t-asset-results",
+   "ok": true,
+   "marks": 4
+  },
+  {
+   "id": "t-add-asset",
+   "ok": true,
+   "marks": 4
+  },
+  {
+   "id": "t-ops",
+   "ok": true,
+   "marks": 3
+  },
+  {
+   "id": "t-new-install",
+   "ok": true,
+   "marks": 3
+  },
+  {
+   "id": "t-replacement",
+   "ok": true,
+   "marks": 3
+  },
+  {
+   "id": "t-maintenance",
+   "ok": true,
+   "marks": 2
+  },
+  {
+   "id": "t-pwas",
+   "ok": true,
+   "marks": 1
+  },
+  {
+   "id": "t-blocker",
+   "ok": true,
+   "marks": 1
+  },
+  {
+   "id": "t-photos",
+   "ok": true,
+   "marks": 4
+  },
+  {
+   "id": "t-errors",
+   "ok": true,
+   "marks": 1
+  }
+ ]
+}

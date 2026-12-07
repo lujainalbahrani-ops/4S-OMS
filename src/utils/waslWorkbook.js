@@ -235,51 +235,165 @@ function readTemplate(buffer) {
 }
 
 /**
- * Build one WASL form from the template (the mockup's buildWasl).
- * v: { day, assetNo, serialReg, plateEn, imei, use, driver: { name, id, dob, mobile }, istimara: {jpeg,w,h}, iqama: {jpeg,w,h} }
+ * B1 is rich text (each part has its own font size): change only the date inside the shared
+ * string, keep every run as it is. Returns false when B1 is not such a shared string.
  */
-function buildWasl(templateBuffer, v) {
-  const z = unzip(templateBuffer);
-  const sp = sheetPath(z);
-  let x = txt(z, sp.path);
-  const ss = shared(z);
-  const date = titleDate(v.day);
-  const b1 = cellText(x, "B1", ss);
-  // B1 is rich text (each part has its own font size): change only the date inside the shared string, keep every run as it is.
+function setTitleDate(z, x, date) {
   const b1m = /<c r="B1"([^>]*?)>\s*<v>(\d+)<\/v>/.exec(x);
   const sx = txt(z, "xl/sharedStrings.xml");
-  let done = false;
-  if (b1m && /t="s"/.test(b1m[1]) && sx) {
-    const idx = +b1m[2];
-    const re = /<si>[\s\S]*?<\/si>|<si\/>/g;
-    let m;
-    let k = 0;
-    while ((m = re.exec(sx))) {
-      if (k++ === idx) {
-        const si = m[0];
-        if (/Date:\s*[^<\s]+/.test(si)) {
-          put(z, "xl/sharedStrings.xml", sx.slice(0, m.index) + si.replace(/Date:\s*[^<\s]+/, date) + sx.slice(m.index + si.length));
-          done = true;
-        }
-        break;
-      }
+  if (!b1m || !/t="s"/.test(b1m[1]) || !sx) return false;
+  const idx = +b1m[2];
+  const re = /<si>[\s\S]*?<\/si>|<si\/>/g;
+  let m;
+  let k = 0;
+  while ((m = re.exec(sx))) {
+    if (k++ === idx) {
+      const si = m[0];
+      if (!/Date:\s*[^<\s]+/.test(si)) return false;
+      put(z, "xl/sharedStrings.xml", sx.slice(0, m.index) + si.replace(/Date:\s*[^<\s]+/, date) + sx.slice(m.index + si.length));
+      return true;
     }
   }
-  if (!done) x = setCell(x, "B1", /Date:\s*\S+/.test(b1) ? b1.replace(/Date:\s*\S+/, date) : `${b1}   ${date}`);
+  return false;
+}
+
+/** Fill one sheet (cells and the two pictures); keys name the pictures' media files. */
+function fillSheet(z, path, v, date, titleDone, ss, picSuffix) {
+  let x = txt(z, path);
+  if (!titleDone) {
+    const b1 = cellText(x, "B1", ss);
+    x = setCell(x, "B1", /Date:\s*\S+/.test(b1) ? b1.replace(/Date:\s*\S+/, date) : `${b1}   ${date}`);
+  }
   const vals = { C15: v.serialReg, C16: v.plateEn, C20: v.assetNo, C21: v.imei, C22: v.use, C25: v.driver.name, C26: v.driver.id, C27: v.driver.dob, C28: v.driver.mobile || "" };
   Object.keys(vals).forEach((r) => { x = setCell(x, r, vals[r] === null || vals[r] === undefined ? "" : vals[r]); });
-  addPics(z, sp.path, x, [
-    { key: "istimara", name: "Istimara", jpeg: v.istimara.jpeg, w: v.istimara.w, h: v.istimara.h, area: "B30:B39" },
-    { key: "iqama", name: "Driver ID", jpeg: v.iqama.jpeg, w: v.iqama.w, h: v.iqama.h, area: "C30:C39" },
+  addPics(z, path, x, [
+    { key: `istimara${picSuffix}`, name: "Istimara", jpeg: v.istimara.jpeg, w: v.istimara.w, h: v.istimara.h, area: "B30:B39" },
+    { key: `iqama${picSuffix}`, name: "Driver ID", jpeg: v.iqama.jpeg, w: v.iqama.w, h: v.iqama.h, area: "C30:C39" },
   ]);
-  put(z, sp.path, x);
-  const old = xesc(sp.name);
-  const nw = xesc(v.assetNo.replace(/[[\]:*?/\\]/g, "-").slice(0, 31));
-  ["xl/workbook.xml", "docProps/app.xml"].forEach((p) => {
-    const t = txt(z, p);
-    if (t) put(z, p, t.split(`name="${old}"`).join(`name="${nw}"`).split(`>${old}<`).join(`>${nw}<`).split(`'${old}'!`).join(`'${nw}'!`));
+  put(z, path, x);
+  return vals;
+}
+
+const relsOf = (p) => p.replace(/([^/]+)$/, "_rels/$1.rels");
+const RELS_EMPTY = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+/** Resolve a relationship Target against the folder of the part that has the relationship. */
+function resolveTarget(fromPart, target) {
+  if (target.charAt(0) === "/") return target.slice(1);
+  const parts = fromPart.split("/").slice(0, -1);
+  target.split("/").forEach((s) => { if (s === "..") parts.pop(); else if (s && s !== ".") parts.push(s); });
+  return parts.join("/");
+}
+const sheetNameOf = (assetNo) => assetNo.replace(/[[\]:*?/\\]/g, "-").slice(0, 31);
+
+/**
+ * Build WASL forms from the template: one sheet per form, each named with its door number
+ * (one form = the single-sheet file; several = one file with a tab per truck). The template's
+ * sheet is copied with its own drawing layer (vendor logo) for every further form.
+ * v: { day, assetNo, serialReg, plateEn, imei, use, driver: { name, id, dob, mobile }, istimara: {jpeg,w,h}, iqama: {jpeg,w,h} }
+ */
+function buildWaslBook(templateBuffer, list) {
+  if (!list.length) throw new Error("No WASL form to build");
+  const z = unzip(templateBuffer);
+  const sp = sheetPath(z);
+  const ss = shared(z);
+  const date = titleDate(list[0].day);
+  // The untouched template sheet, its relationships and its drawing layer, copied for forms 2…n.
+  const sheet0 = txt(z, sp.path);
+  const sheetRels0 = txt(z, relsOf(sp.path)) || RELS_EMPTY;
+  const titleDone = setTitleDate(z, sheet0, date);
+
+  // Unique sheet names (the door numbers).
+  const names = [];
+  list.forEach((v) => {
+    const base = sheetNameOf(v.assetNo);
+    let n = base;
+    for (let i = 2; names.includes(n); i++) n = `${base.slice(0, 27)} (${i})`;
+    names.push(n);
   });
-  return { buffer: zip(z), values: { ...vals, B1: date, sheet: nw } };
+
+  // The copies are taken before any sheet is filled, so each starts from the clean template.
+  let ct = txt(z, "[Content_Types].xml");
+  const overrideType = (part) => {
+    const m = new RegExp(`<Override[^>]*PartName="/${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>`).exec(ct);
+    return m ? /ContentType="([^"]*)"/.exec(m[0])[1] : null;
+  };
+  const sheetType = overrideType(sp.path) || "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
+  let wbRels = txt(z, "xl/_rels/workbook.xml.rels");
+  let wb = txt(z, "xl/workbook.xml");
+  const sheetIds = [...wb.matchAll(/<sheet\b[^>]*\bsheetId="(\d+)"/g)].map((m) => +m[1]);
+  let nextSheetId = Math.max(0, ...sheetIds) + 1;
+  const newSheets = [];
+  for (let k = 1; k < list.length; k++) {
+    const n = k + 1;
+    const path = `xl/worksheets/wasl${n}.xml`;
+    // Sheet relationships: the drawing gets its own copy (the pictures differ); other parts (printer settings) are copied too.
+    let rels = sheetRels0;
+    for (const rm of [...sheetRels0.matchAll(/<Relationship\b[^>]*>/g)]) {
+      const r = rm[0];
+      if (/TargetMode="External"/.test(r)) continue;
+      const target = /\bTarget="([^"]*)"/.exec(r)[1];
+      const src = resolveTarget(sp.path, target);
+      if (!z.files[src]) continue;
+      // xl/drawings/drawing1.xml → xl/drawings/drawing1_wasl2.xml
+      const copy = src.replace(/(\.[^./]+)?$/, (ext) => `_wasl${n}${ext || ""}`);
+      put(z, copy, z.files[src]);
+      const type = overrideType(src);
+      if (type && !ct.includes(`PartName="/${copy}"`)) ct = ct.replace("</Types>", `<Override PartName="/${copy}" ContentType="${type}"/></Types>`);
+      if (/\/drawing"/.test(r)) {
+        const dr = txt(z, relsOf(src));
+        if (dr) put(z, relsOf(copy), dr);
+      }
+      // Target relative to xl/worksheets/ (every copied part is under xl/).
+      rels = rels.replace(r, r.replace(`Target="${target}"`, `Target="../${copy.replace(/^xl\//, "")}"`));
+    }
+    // The copy is not the selected tab (only the first sheet is).
+    put(z, path, sheet0.replace(/\s+tabSelected="1"/g, ""));
+    put(z, relsOf(path), rels);
+    ct = ct.replace("</Types>", `<Override PartName="/${path}" ContentType="${sheetType}"/></Types>`);
+    const rid = `rIdWaslSheet${n}`;
+    wbRels = wbRels.replace("</Relationships>", `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/wasl${n}.xml"/></Relationships>`);
+    newSheets.push(`<sheet name="${xesc(names[k])}" sheetId="${nextSheetId++}" r:id="${rid}"/>`);
+  }
+  put(z, "[Content_Types].xml", ct);
+  const values = [fillSheet(z, sp.path, list[0], date, titleDone, ss, "")];
+  for (let k = 1; k < list.length; k++) values.push(fillSheet(z, `xl/worksheets/wasl${k + 1}.xml`, list[k], date, titleDone, ss, `_${k + 1}`));
+
+  // Workbook: the first sheet takes the first door number; the copies follow it; the first
+  // sheet's own names (print area) are copied for every sheet.
+  const old = xesc(sp.name);
+  const ref = (name) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`);
+  const rename = (s, from, to) => s.split(`'${from}'!`).join(`${ref(to)}!`).split(`${from}!`).join(`${ref(to)}!`);
+  const firstSheetIndex = 0;
+  const local = [...wb.matchAll(new RegExp(`<definedName\\b[^>]*\\blocalSheetId="${firstSheetIndex}"[^>]*>[\\s\\S]*?</definedName>`, "g"))].map((m) => m[0]);
+  wb = wb.replace(new RegExp(`(<sheet\\b[^>]*\\bname=")${old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`), `$1${xesc(names[0])}"`);
+  wb = rename(wb, old, xesc(names[0]));
+  if (newSheets.length) {
+    wb = wb.replace("</sheets>", `${newSheets.join("")}</sheets>`);
+    const copies = [];
+    for (let k = 1; k < list.length; k++) local.forEach((d) => copies.push(rename(d.replace(`localSheetId="${firstSheetIndex}"`, `localSheetId="${k}"`), old, xesc(names[k]))));
+    if (copies.length) wb = wb.replace("</definedNames>", `${copies.join("")}</definedNames>`);
+  }
+  put(z, "xl/workbook.xml", wb);
+  put(z, "xl/_rels/workbook.xml.rels", wbRels);
+
+  // docProps/app.xml lists the sheet names (Excel reads them for the file's properties only).
+  let app = txt(z, "docProps/app.xml");
+  if (app) {
+    app = app.split(`>${old}<`).join(`>${xesc(names[0])}<`);
+    if (newSheets.length) {
+      const added = names.slice(1).map((n) => `<vt:lpstr>${xesc(n)}</vt:lpstr>`).join("");
+      app = app.replace(/(<vt:lpstr>Worksheets<\/vt:lpstr><\/vt:variant>\s*<vt:variant>\s*<vt:i4>)(\d+)(<\/vt:i4>)/, (m, a, c, b) => `${a}${+c + newSheets.length}${b}`);
+      app = app.replace(/(<TitlesOfParts>\s*<vt:vector size=")(\d+)("[^>]*>)([\s\S]*?<vt:lpstr>[\s\S]*?<\/vt:lpstr>)/, (m, a, c, b, first) => `${a}${+c + newSheets.length}${b}${first}${added}`);
+    }
+    put(z, "docProps/app.xml", app);
+  }
+  return { buffer: zip(z), values: values.map((vals, i) => ({ ...vals, B1: date, sheet: xesc(names[i]) })) };
+}
+
+/** Build one WASL form from the template (the mockup's buildWasl). */
+function buildWasl(templateBuffer, v) {
+  const r = buildWaslBook(templateBuffer, [v]);
+  return { buffer: r.buffer, values: r.values[0] };
 }
 
 /** Width and height of a JPEG (from its SOF marker); null when the bytes are not a JPEG. */
@@ -298,4 +412,4 @@ function jpegSize(buf) {
   return null;
 }
 
-module.exports = { readTemplate, buildWasl, jpegSize, titleDate, unzip, cellMap, MONTH_FULL };
+module.exports = { readTemplate, buildWasl, buildWaslBook, jpegSize, titleDate, unzip, cellMap, MONTH_FULL };

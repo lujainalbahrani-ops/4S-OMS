@@ -1,0 +1,9 @@
+{
+ "id": "appr-approve",
+ "role": "approver",
+ "url": "/admin/approvals.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 226,
+ "marks": {}
+}

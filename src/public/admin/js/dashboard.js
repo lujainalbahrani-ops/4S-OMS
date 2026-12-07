@@ -62,7 +62,7 @@
     );
     var p = d.pending;
     ui.clear(document.querySelector("[data-pending]")).append(
-      tile("Operations waiting for approval", fmt(p.approvals + p.returned), p.returned ? p.returned + " returned by Operators" : "technician submissions", { href: "/admin/approvals.html", permission: "operations.approve", tone: p.approvals + p.returned ? "warn" : null, id: "approvals", icon: "clipboard-check" }),
+      tile("Operations waiting for approval", fmt(p.approvals + p.returned), p.returned ? p.returned + " returned by Operators" : "technician submissions", { href: "/admin/approvals.html", permission: "approvals.view", tone: p.approvals + p.returned ? "warn" : null, id: "approvals", icon: "clipboard-check" }),
       tile("FMS updates waiting", fmt(p.fmsWaiting), p.fmsOldest ? "oldest " + ui.relativeTime(p.fmsOldest).toLowerCase() : "the FMS is up to date", { href: "/admin/fms.html", permission: "fms.view", tone: p.fmsWaiting ? "warn" : null, id: "fms", icon: "refresh-cw" }),
       tile("Duplicate drivers", fmt(p.duplicateDrivers), "drivers on more than one asset", { href: "/admin/drivers.html", permission: "assets.view", tone: p.duplicateDrivers ? "warn" : null, id: "duplicates", icon: "steering-wheel" }),
       d.wasl

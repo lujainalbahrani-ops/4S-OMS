@@ -1,0 +1,9 @@
+{
+ "id": "offline-update",
+ "role": "admin",
+ "url": "/admin/offline.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 611,
+ "marks": {}
+}

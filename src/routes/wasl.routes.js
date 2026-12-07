@@ -5,7 +5,7 @@ const path = require("node:path");
 const express = require("express");
 const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
-const { PERMISSIONS } = require("../auth/permissions");
+const { PERMISSIONS, ROLES } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
 const fileStore = require("../services/files.service");
 const wasl = require("../services/wasl.service");
@@ -46,10 +46,22 @@ function createWaslRouter(config) {
     }
   };
 
+  const q = (req) => String(req.query.q || "").trim().slice(0, 60) || null;
+  // Filter buttons: Expiring (expired / soon) and the forms log (one of wasl.STATUSES); the service ignores the rest.
+  const statusParam = (req) => (typeof req.query.status === "string" ? req.query.status.slice(0, 40) : null);
   r.get("/overview", async (req, res) => ok(res, await wasl.overview()));
-  r.get("/new-installations", async (req, res) => ok(res, await wasl.newInstallations()));
-  r.get("/expiring", async (req, res) => ok(res, await wasl.expiring()));
-  r.get("/trucks", async (req, res) => ok(res, await wasl.trucks({ q: String(req.query.q || "").trim().slice(0, 60) || null })));
+  r.get("/new-installations", async (req, res) => ok(res, await wasl.newInstallations({ q: q(req) })));
+  r.get("/expiring", async (req, res) => ok(res, await wasl.expiring({ q: q(req), status: statusParam(req) })));
+  r.get("/trucks", async (req, res) => ok(res, await wasl.trucks({ q: q(req) })));
+
+  // ---- Excel exports of the tabs (follow the search box): /export/expiring, /export/trucks, /export/forms
+  r.get("/export/:kind", async (req, res) => {
+    const f = await wasl.exportFile(req.params.kind, { q: q(req), status: statusParam(req) });
+    res.setHeader("Content-Type", XLSX);
+    res.setHeader("Cache-Control", "no-store");
+    attachment(res, f.fileName);
+    res.send(f.buffer);
+  });
   r.get("/trucks/:assetId/form", idParam("assetId", "Truck not found"), async (req, res) => ok(res, await wasl.formPreview(req.params.assetId)));
 
   // ---- template
@@ -80,7 +92,7 @@ function createWaslRouter(config) {
   });
 
   // ---- WASL forms
-  r.get("/forms", async (req, res) => ok(res, await wasl.forms()));
+  r.get("/forms", async (req, res) => ok(res, await wasl.forms({ q: q(req), status: statusParam(req) })));
   r.post("/forms", picture("istimara"), async (req, res) => {
     const f = (req.uploadedFiles || [])[0] || null;
     try {
@@ -90,6 +102,33 @@ function createWaslRouter(config) {
       if (f) await fileStore.remove([f.storageKey]);
     }
   });
+  // Several forms at once: items = JSON [{ assetId, driverId }], Istimara pictures istimara_0, istimara_1, …
+  // The answer is the Excel file itself (a tab per truck); X-Wasl-References lists the new WF numbers.
+  const batchUpload = createUploadMiddleware(config, { category: "wasl", maxFiles: wasl.MAX_BATCH, minFiles: 0 });
+  r.post("/forms/batch", batchUpload, async (req, res) => {
+    const files = req.uploadedFiles || [];
+    try {
+      let items;
+      try {
+        items = JSON.parse((req.body && req.body.items) || "[]");
+      } catch {
+        throw AppError.validation([{ field: "items", message: "Choose the trucks" }]);
+      }
+      if (!Array.isArray(items) || items.some((i) => !i || !UUID.test(String(i.assetId)) || (i.driverId && !UUID.test(String(i.driverId))))) {
+        throw AppError.validation([{ field: "items", message: "Choose the trucks" }]);
+      }
+      const byField = Object.fromEntries(files.map((f) => [f.fieldName, f]));
+      const out = await wasl.exportForms(req.principal, items, items.map((_, i) => byField[`istimara_${i}`] || null), req.id);
+      res.setHeader("Content-Type", XLSX);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Wasl-References", out.forms.map((f) => f.reference).join(","));
+      attachment(res, out.fileName);
+      res.status(201).send(out.buffer);
+    } finally {
+      // The Istimara pictures are used for these forms only: they are inside the files, not kept on their own.
+      await fileStore.remove(files.map((f) => f.storageKey));
+    }
+  });
   r.get("/forms/:id", idParam("id", "WASL form not found"), async (req, res) => ok(res, await wasl.form(req.params.id)));
   r.get("/forms/:id/file", idParam("id", "WASL form not found"), async (req, res) => {
     const f = await wasl.formFile(req.params.id);
@@ -97,6 +136,11 @@ function createWaslRouter(config) {
     fileStore.send(res, { ...f.file, mimeType: XLSX }, { cacheControl: "no-store", disposition: null });
   });
   r.post("/forms/:id/status", idParam("id", "WASL form not found"), async (req, res) => ok(res, await wasl.setStatus(req.principal, req.params.id, req.body || {}, req.id)));
+  // Deleting a form (test or mistake) is for the System Administrator only, not Admin or TGA Agent.
+  r.delete("/forms/:id", idParam("id", "WASL form not found"), async (req, res) => {
+    if (!(req.principal.roles || []).includes(ROLES.SYSTEM_ADMINISTRATOR)) throw AppError.forbidden("Only the System Administrator can delete a WASL form");
+    ok(res, await wasl.deleteForm(req.principal, req.params.id, req.id));
+  });
   return r;
 }
 

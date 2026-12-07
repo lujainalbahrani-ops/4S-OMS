@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept 1 · Technical Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an atlas of the system, calm and exact
+   IDEA a survey map sheet: graticule border, grid references, legend, contour ground
+   PICTURE contour map with a red GPS route linking the modules as places
+   COLOUR cool map white, ink green-black, contour sage, route red (Bin Quraya), water blue
+   TYPE Source Serif 4 (italic place names, titles) + Source Sans 3
+   LAYOUT A4 portrait; frame with lettered/numbered edges; content in a 12-col grid */
+@page { size: A4; margin: 0; }
+:root { --paper:#f5f7f3; --ink:#18241f; --muted:#5d6b64; --contour:#a9bcae; --contour2:#cfdbd2; --route:#d4202a; --water:#3a7aa3; --rule:#2a3a33; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #d9ddd8; font-family: "Source Sans 3", sans-serif; color: var(--ink); }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: var(--paper); margin: 0 auto 12px; page-break-after: always; }
+.frame { position: absolute; inset: 9mm; border: 1.2pt solid var(--rule); }
+.frame::after { content: ""; position: absolute; inset: 2.2mm; border: .4pt solid var(--rule); }
+.ticks { position: absolute; inset: 9mm; pointer-events: none; font: 600 7.5pt "Source Sans 3"; color: var(--muted); }
+.ticks span { position: absolute; }
+.serif { font-family: "Source Serif 4", serif; }
+svg.map { position: absolute; inset: 11.2mm; width: calc(100% - 22.4mm); height: calc(100% - 22.4mm); }
+
+/* cover */
+.cover-title { position: absolute; left: 20mm; bottom: 26mm; width: 112mm; background: var(--paper); border: .6pt solid var(--rule); padding: 7mm 8mm 6mm; }
+.cover-title .kicker { font: italic 400 11pt "Source Serif 4"; color: var(--muted); }
+.cover-title h1 { font: 700 46pt/0.95 "Source Serif 4"; letter-spacing: -.02em; margin: 2mm 0 3mm; }
+.cover-title p { font-size: 10.5pt; line-height: 1.45; color: var(--ink); }
+.cover-title .ed { display: flex; justify-content: space-between; margin-top: 5mm; padding-top: 2.5mm; border-top: .5pt solid var(--rule); font-size: 8pt; color: var(--muted); }
+.legend { position: absolute; right: 20mm; bottom: 26mm; width: 52mm; background: var(--paper); border: .6pt solid var(--rule); padding: 4mm; font-size: 8pt; }
+.legend h3 { font: italic 600 10pt "Source Serif 4"; margin-bottom: 2.5mm; }
+.legend li { list-style: none; display: grid; grid-template-columns: 7mm 1fr; align-items: center; margin: 1.6mm 0; }
+.legend .scale { margin-top: 3mm; padding-top: 2.5mm; border-top: .4pt solid var(--rule); }
+.place { font: italic 600 10.5pt "Source Serif 4"; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.place-sub { font: 500 6.8pt "Source Sans 3"; fill: var(--muted); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+
+/* inner page */
+.sheet-head { position: absolute; left: 16mm; right: 16mm; top: 15mm; display: flex; justify-content: space-between; align-items: baseline; font-size: 8pt; color: var(--muted); border-bottom: .5pt solid var(--rule); padding-bottom: 2mm; }
+.sheet-head b { color: var(--ink); font-weight: 600; }
+.body { position: absolute; left: 16mm; right: 16mm; top: 24mm; bottom: 22mm; }
+h2 { font: 700 27pt/1.02 "Source Serif 4"; letter-spacing: -.015em; }
+.lede { font: italic 400 11.5pt/1.45 "Source Serif 4"; color: #33433b; margin: 3mm 0 5mm; max-width: 150mm; }
+.inset { position: relative; border: .8pt solid var(--rule); padding: 5mm 5mm 5mm 6mm; background: #fff; }
+.inset .gx, .inset .gy { position: absolute; font: 600 6.5pt "Source Sans 3"; color: var(--muted); display: flex; }
+.inset .gx { left: 6mm; right: 5mm; top: 1mm; }
+.inset .gx span { flex: 1; text-align: center; border-left: .4pt solid var(--contour); }
+.inset .gy { flex-direction: column; top: 5mm; bottom: 5mm; left: 1.2mm; }
+.inset .gy span { flex: 1; display: flex; align-items: center; border-top: .4pt solid var(--contour); }
+.shot { position: relative; line-height: 0; }
+.shot img { width: 100%; display: block; border: .4pt solid #c7cfc9; }
+.shot .grid { position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(58,122,163,.18) .5px, transparent .5px), linear-gradient(to bottom, rgba(58,122,163,.18) .5px, transparent .5px); background-size: calc(100%/8) calc(100%/5); pointer-events: none; }
+.pin { position: absolute; width: 6.2mm; height: 6.2mm; margin: -3.1mm 0 0 -3.1mm; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--route); box-shadow: 0 0 0 1.2pt #fff; display: grid; place-items: center; }
+.pin b { transform: rotate(45deg); color: #fff; font: 700 8.5pt "Source Sans 3"; line-height: 1; }
+.zone { position: absolute; border: 1.2pt dashed var(--route); border-radius: 2px; background: rgba(212,32,42,.05); }
+.figcap { display: flex; justify-content: space-between; font-size: 7.6pt; color: var(--muted); margin-top: 2mm; }
+.figcap i { font-family: "Source Serif 4"; }
+.cols { display: grid; grid-template-columns: 1.55fr 1fr; gap: 7mm; margin-top: 5mm; }
+.steps { list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 8mm 1fr; gap: 2mm; padding: 2.2mm 0; border-top: .4pt solid var(--contour); font-size: 9.6pt; line-height: 1.42; }
+.steps li::before { content: counter(s); font: 700 15pt/1 "Source Serif 4"; color: var(--route); }
+.steps .ref { font: 600 7.2pt "Source Sans 3"; color: var(--water); margin-left: 1.5mm; white-space: nowrap; }
+.steps strong { font-weight: 600; }
+.aside h4 { font: italic 600 11pt "Source Serif 4"; margin: 0 0 2mm; }
+.box { border: .6pt solid var(--rule); padding: 3.5mm; margin-bottom: 4mm; font-size: 8.6pt; line-height: 1.42; background: #fff; }
+.roles { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
+.roles td { padding: 1.2mm 0; border-bottom: .4pt solid var(--contour2); }
+.roles td:last-child { text-align: right; font-weight: 600; }
+.full { color: var(--route); } .view { color: var(--water); }
+.note { border-left: 2.4pt solid var(--route); background: #fff; }
+.foot { position: absolute; left: 16mm; right: 16mm; bottom: 13mm; display: flex; justify-content: space-between; font-size: 7.6pt; color: var(--muted); border-top: .5pt solid var(--rule); padding-top: 2mm; }
+</style>
+</head>
+<body>
+
+<!-- ============ PAGE 1 · COVER ============ -->
+<section class="page" id="cover">
+  <div class="frame"></div>
+  <svg class="map" id="covermap" viewBox="0 0 760 1080" preserveAspectRatio="xMidYMid slice"></svg>
+  <div class="ticks" id="coverticks"></div>
+  <div class="cover-title">
+    <div class="kicker">Bin Quraya · Operations &amp; Maintenance System</div>
+    <h1>4S-OMS<br>User Manual</h1>
+    <p>An atlas of the system: every screen, every operation and every status, from a technician's phone to the FMS.</p>
+    <div class="ed"><span>Edition 1 · December 2026</span><span>Sheet index inside</span></div>
+  </div>
+  <div class="legend">
+    <h3>Legend</h3>
+    <ul>
+      <li><svg width="18" height="10"><path d="M1 5 H17" stroke="#d4202a" stroke-width="2.2"/></svg><span>Operation route</span></li>
+      <li><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="#fff" stroke="#18241f" stroke-width="1.6"/><circle cx="7" cy="7" r="2" fill="#18241f"/></svg><span>Screen (module)</span></li>
+      <li><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" fill="#d4202a"/></svg><span>Decision point</span></li>
+      <li><svg width="18" height="10"><path d="M1 5 H17" stroke="#3a7aa3" stroke-width="1.4" stroke-dasharray="3 2"/></svg><span>Data import</span></li>
+    </ul>
+    <div class="scale">Scale: one screen to one sheet</div>
+  </div>
+</section>
+
+<!-- ============ PAGE 2 · MANUAL PAGE ============ -->
+<section class="page" id="inner">
+  <div class="frame"></div>
+  <div class="ticks" id="innerticks"></div>
+  <div class="sheet-head"><span><b>Sheet 5.2</b> · Fleet &amp; Inventory › Devices</span><span>Admin · Approver: Full Access</span></div>
+  <div class="body">
+    <h2>Update a device's status</h2>
+    <p class="lede">Every GPS unit, Dashcam, AI camera and PWAS record lives on the Devices screen. Technicians can select only devices registered here, so its statuses decide what reaches the field.</p>
+
+    <div class="inset">
+      <div class="gx"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span></div>
+      <div class="gy"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+      <div class="shot">
+        <img src="../../captures/admin/devices.png" alt="The Devices screen, GPS tab">
+        <div class="grid"></div>
+        <div class="zone" style="left:21.4%;top:32.6%;width:40.6%;height:5.4%"></div>
+        <div class="zone" style="left:41.2%;top:41.2%;width:54.6%;height:4.8%"></div>
+        <div class="zone" style="left:87.1%;top:57.6%;width:9%;height:4.2%"></div>
+        <span class="pin" style="left:62%;top:32.6%"><b>1</b></span>
+        <span class="pin" style="left:22%;top:41.2%"><b>2</b></span>
+        <span class="pin" style="left:41.2%;top:41.2%"><b>3</b></span>
+        <span class="pin" style="left:87.1%;top:57.6%"><b>4</b></span>
+      </div>
+      <div class="figcap"><i>Fig. 5.2 · Devices, GPS tab (live system, personal data blurred)</i><span>Grid squares A–H, 1–5</span></div>
+    </div>
+
+    <div class="cols">
+      <ol class="steps">
+        <li><div>Pick the device type: <strong>GPS</strong>, <strong>Dashcam</strong>, <strong>AI camera</strong> or <strong>PWAS</strong>. The figure on each tab is its count.<span class="ref">B2–D2</span></div></li>
+        <li><div>Search by <strong>IMEI or location</strong> to find one device.<span class="ref">C3</span></div></li>
+        <li><div>Or narrow by status: <strong>Installed</strong>, <strong>In stock</strong>, <strong>Reserved</strong>, <strong>Maintenance / Defective / Retired</strong>, <strong>Requires configuration</strong>.<span class="ref">D3–H3</span></div></li>
+        <li><div>Select <strong>Update status</strong> on the row. Change the configuration or inventory status, type a <strong>Reason for change</strong> (3 characters or more) and select <strong>Save changes</strong>.<span class="ref">H3</span></div></li>
+      </ol>
+      <div class="aside">
+        <h4>Who can do this</h4>
+        <div class="box">
+          <table class="roles">
+            <tr><td>Admin, Approver</td><td class="full">Full Access</td></tr>
+            <tr><td>Operator, Viewer, TGA Agent</td><td class="view">View Only</td></tr>
+          </table>
+        </div>
+        <div class="box note"><strong>Installed devices are locked.</strong> They change only through an approved Removal or Device replacement. A reserved device is released when its pending operation is approved or rejected.</div>
+        <div class="box">Every saved change is written to the audit log with your reason.</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>4S-OMS User Manual · Fleet &amp; Inventory</span><span>Sheet 5.2 · page 42</span></div>
+</section>
+
+<script>
+{
+  const NS = "http://www.w3.org/2000/svg";
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  function contours(svg, W, H) {
+    const hills = [[190, 260, 260], [560, 420, 300], [300, 760, 240], [640, 900, 200], [90, 620, 170]];
+    let out = "";
+    hills.forEach(([cx, cy, R], h) => {
+      const p1 = rnd() * 6, p2 = rnd() * 6, p3 = rnd() * 6;
+      for (let r = 14; r < R; r += 13) {
+        let d = "";
+        for (let a = 0; a <= 64; a++) {
+          const t = a / 64 * Math.PI * 2;
+          const k = r * (1 + 0.16 * Math.sin(3 * t + p1 + r / 90) + 0.09 * Math.sin(5 * t + p2) + 0.05 * Math.sin(8 * t + p3 + r / 40));
+          d += (a ? "L" : "M") + (cx + k * Math.cos(t)).toFixed(1) + " " + (cy + k * 0.86 * Math.sin(t)).toFixed(1);
+        }
+        const major = (Math.round(r / 13) % 5 === 0);
+        out += `<path d="${d}Z" fill="none" stroke="${major ? "#a9bcae" : "#cfdbd2"}" stroke-width="${major ? 1.1 : 0.7}"/>`;
+      }
+    });
+    // river
+    out += `<path d="M-10 470 C 120 430, 210 520, 330 500 S 520 560, 600 640 S 700 700, 780 690" fill="none" stroke="#3a7aa3" stroke-opacity=".55" stroke-width="3"/>`;
+    out += `<path d="M-10 470 C 120 430, 210 520, 330 500 S 520 560, 600 640 S 700 700, 780 690" fill="none" stroke="#3a7aa3" stroke-opacity=".25" stroke-width="9"/>`;
+    // graticule
+    for (let x = 95; x < W; x += 95) out += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#3a7aa3" stroke-opacity=".12"/>`;
+    for (let y = 108; y < H; y += 108) out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#3a7aa3" stroke-opacity=".12"/>`;
+    return out;
+  }
+  const cover = document.getElementById("covermap");
+  const stops = [
+    [110, 120, "Technician form", "Phone, no sign-in"],
+    [250, 230, "Approvals", "Approve or reject"],
+    [420, 180, "FMS Updates", "Confirm in the FMS"],
+    [560, 300, "Assets", "BQ FLEET"],
+    [470, 430, "Devices", "GPS · Dashcam · AI · PWAS"],
+    [300, 380, "SIM Cards", "GPS and Dashcam SIMs"],
+    [180, 560, "Offline GPS", "Find and fix"],
+    [400, 620, "SIM Consumption", "Weekly import"],
+    [600, 560, "Cancellation", "Public SIM batches"],
+    [640, 170, "WASL & TGA", "007- trucks"],
+  ];
+  let svg = contours(cover, 760, 1080);
+  const route = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  let d = "";
+  route.forEach((i, k) => { const [x, y] = stops[i]; d += (k ? "L" : "M") + x + " " + y; });
+  svg += `<path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>`;
+  svg += `<path d="${d}" fill="none" stroke="#d4202a" stroke-width="3" stroke-linejoin="round"/>`;
+  svg += `<path d="M560 300 L640 170" fill="none" stroke="#3a7aa3" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  stops.forEach(([x, y, name, sub], i) => {
+    const dec = i === 1;
+    svg += dec ? `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="#d4202a" stroke="#fff" stroke-width="2"/>`
+               : `<circle cx="${x}" cy="${y}" r="7.5" fill="#fff" stroke="#18241f" stroke-width="2"/><circle cx="${x}" cy="${y}" r="3" fill="#18241f"/>`;
+    const right = x < 560;
+    svg += `<text class="place" x="${x + (right ? 13 : -13)}" y="${y - 2}" text-anchor="${right ? "start" : "end"}">${name}</text>`;
+    svg += `<text class="place-sub" x="${x + (right ? 13 : -13)}" y="${y + 11}" text-anchor="${right ? "start" : "end"}">${sub}</text>`;
+  });
+  cover.innerHTML = svg;
+
+  function ticks(el, cols, rows) {
+    let h = "";
+    for (let i = 0; i < cols; i++) { const c = String.fromCharCode(65 + i); const l = ((i + 0.5) / cols * 100).toFixed(2); h += `<span style="left:${l}%;top:-4.2mm">${c}</span><span style="left:${l}%;bottom:-4.4mm">${c}</span>`; }
+    for (let j = 0; j < rows; j++) { const t = ((j + 0.5) / rows * 100).toFixed(2); h += `<span style="top:${t}%;left:-3.6mm">${j + 1}</span><span style="top:${t}%;right:-3.6mm">${j + 1}</span>`; }
+    el.innerHTML = h;
+  }
+  ticks(document.getElementById("coverticks"), 8, 11);
+  ticks(document.getElementById("innerticks"), 8, 11);
+}
+</script>
+</body>
+</html>

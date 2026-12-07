@@ -1,0 +1,9 @@
+{
+ "id": "devices-dashcam",
+ "role": "tga_agent",
+ "url": "/admin/devices.html#dashcam",
+ "theme": "dark",
+ "w": 1145,
+ "h": 560,
+ "marks": {}
+}

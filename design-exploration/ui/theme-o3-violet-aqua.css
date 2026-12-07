@@ -1,0 +1,22 @@
+/* Option 3 · Violet Aqua — bright pages with dark glass greeting / headers; violet with aqua highlights. */
+:root {
+  --bg: #f3f5f9;
+  --blob-1: #d8cffd; --blob-2: #c8f1ec; --blob-3: #dfe7ff; --blob-blur: 110px;
+  --accent: #6d4fe0; --accent-text: #5639c4; --accent-soft: rgba(109, 79, 224, .11); --accent-ring: rgba(109, 79, 224, .2);
+  --accent-grad: linear-gradient(90deg, #6d4fe0, #14b3a5);
+  --violet: #0f9f93; --violet-soft: rgba(15, 159, 147, .12);
+  --warn: #8a6d00; --warn-soft: rgba(212, 177, 6, .18); --focus: rgba(109, 79, 224, .55);
+  --sidebar-active-bg: linear-gradient(135deg, #6d4fe0, #4a8ce8 70%, #14b3a5); --sidebar-active-text: #fff; --sidebar-active-shadow: 0 8px 22px rgba(80, 110, 220, .3);
+  --avatar-bg: linear-gradient(135deg, #6d4fe0, #14b3a5);
+  --row-hover: rgba(109, 79, 224, .045); --row-selected: rgba(109, 79, 224, .09);
+  --hero-bg: radial-gradient(110% 150% at 100% 0%, rgba(20, 179, 165, .45), transparent 55%), radial-gradient(90% 130% at 60% 130%, rgba(109, 79, 224, .6), transparent 60%), linear-gradient(135deg, #141522, #1d1a33);
+  --hero-glow: radial-gradient(rgba(20, 179, 165, .45), transparent 70%); --hero-chip-bg: rgba(255, 255, 255, .9);
+  --primary-bg: linear-gradient(135deg, #6d4fe0, #4f6fe6); --primary-bg-hover: linear-gradient(135deg, #7a5de4, #5c7ae9);
+  --primary-shadow: 0 6px 18px rgba(109, 79, 224, .3); --primary-shadow-hover: 0 10px 24px rgba(109, 79, 224, .38);
+  --chip-on-bg: #1d1a33; --chip-on-shadow: 0 4px 12px rgba(20, 20, 50, .2);
+  --chart-1: #6d4fe0; --chart-1b: #ad9cf3; --chart-2: #14b3a5; --chart-2b: #8ddbd3;
+  --drawer-head-bg: radial-gradient(100% 160% at 100% 0%, rgba(20, 179, 165, .4), transparent 55%), linear-gradient(135deg, #141522, #1f1b38);
+  --qcard-on-border: rgba(109, 79, 224, .45); --qcard-on-shadow: 0 10px 28px rgba(109, 79, 224, .14);
+  --photo-bg: linear-gradient(135deg, #1d1a33, #20435a); --photo-icon: rgba(255, 255, 255, .75);
+  --empty-art: linear-gradient(135deg, #6d4fe0, #14b3a5);
+}

@@ -1,0 +1,9 @@
+{
+ "id": "sim-add",
+ "role": "admin",
+ "url": "/admin/sims.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 721,
+ "marks": {}
+}

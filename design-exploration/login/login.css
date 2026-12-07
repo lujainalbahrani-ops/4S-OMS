@@ -1,0 +1,75 @@
+/* Login page mock-up (exploration only): full-bleed wide photo, Bin Quraya logo top-left, the 4S-OMS
+   headline and sign-in card on the dark right side, R&D credit bottom-left. Violet + blue accents. */
+.auth {
+  position: relative; isolation: isolate; display: grid; min-height: 100vh;
+  grid-template-columns: 1fr minmax(460px, 520px);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  column-gap: 72px; padding: 40px 64px 64px;
+  background: #0d0b17 var(--login-photo) var(--login-pos, center) / cover no-repeat;
+  color: #fff;
+}
+.auth::before { /* readability: darker on the right and the edges, a violet tint overall */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(420px 260px at 0% 0%, rgba(10, 8, 22, 0.82), rgba(10, 8, 22, 0) 70%),
+    linear-gradient(90deg, rgba(10, 8, 22, 0.5) 0%, rgba(10, 8, 22, 0.05) 26%, rgba(10, 8, 22, 0) 44%, rgba(12, 10, 28, 0.55) 62%, rgba(11, 9, 24, 0.86) 100%),
+    linear-gradient(180deg, rgba(10, 8, 22, 0.6) 0%, rgba(10, 8, 22, 0) 24%, rgba(10, 8, 22, 0) 70%, rgba(10, 8, 22, 0.75) 100%),
+    linear-gradient(135deg, rgba(91, 72, 214, 0.16), rgba(59, 111, 240, 0.08));
+}
+.auth::after { /* markers on the devices being installed */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--login-overlay) center center / cover no-repeat; opacity: 0.9;
+}
+.auth__brand { display: contents; }
+.auth__brand::after { display: none; } /* the old grid texture */
+/* Company logo (black-background version; "screen" drops the black so it sits on the photo). */
+.auth__company { position: absolute; top: 30px; left: 52px; height: 78px; width: auto; mix-blend-mode: screen; }
+/* 4S-OMS app mark, as the eyebrow over the headline */
+.auth__logo { grid-column: 2; grid-row: 2; margin-bottom: 16px; }
+.auth__logo .sidebar__logo { width: 40px; height: 40px; border-radius: 11px; }
+.auth__logo .sidebar__name { color: #fff; font-size: 1.05rem; }
+.auth__logo .sidebar__name small { color: #c2b4ff; letter-spacing: 0.14em; }
+.auth__pitch { grid-column: 2; grid-row: 3; max-width: none; margin-bottom: 22px; }
+.auth__pitch h2 { max-width: 460px; font-size: 2.7rem; line-height: 1.12; letter-spacing: -0.02em; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+.auth__pitch h2 span { background: linear-gradient(90deg, #c2b4ff, #8fb4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.auth__pitch p { color: rgba(255, 255, 255, 0.74); font-size: 0.92rem; margin-top: 10px; }
+.auth__features { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.auth__features li {
+  gap: 8px; padding: 6px 12px 6px 7px; border-radius: 10px; font-size: 0.78rem; color: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(10px);
+}
+.auth__features .icon { width: 22px; height: 22px; padding: 4px; border-radius: 6px; border: 0; background: rgba(143, 125, 255, 0.18); color: #c2b4ff; }
+.auth__panel { grid-column: 2; grid-row: 4; display: block; padding: 0; background: none; }
+/* R&D credit, bottom-left */
+.auth__credit { position: absolute; left: 60px; bottom: 26px; display: flex; align-items: center; gap: 14px; }
+.auth__credit img { width: 58px; height: 58px; object-fit: contain; padding: 5px; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.auth__credit strong { display: block; font-size: 0.92rem; }
+.auth__credit span { font-size: 0.78rem; color: rgba(255, 255, 255, 0.6); letter-spacing: 0.02em; }
+.auth__foot { position: absolute; right: 64px; bottom: 26px; color: rgba(255, 255, 255, 0.5); }
+.auth-card {
+  position: relative; width: 100%; padding: 30px 34px 24px; border-radius: 22px; color: #fff;
+  background: linear-gradient(160deg, rgba(30, 26, 52, 0.72), rgba(16, 14, 30, 0.8));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 30px 70px rgba(5, 4, 15, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.auth-card::before { content: ""; position: absolute; left: 28px; right: 28px; top: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #8f7dff 30%, #5b8cff 70%, transparent); }
+.auth-card__title { color: #fff; font-size: 1.8rem; }
+.auth-card__lead { color: rgba(255, 255, 255, 0.66); }
+.auth-card .field__label { color: rgba(255, 255, 255, 0.86); }
+.auth-card .input { min-height: 46px; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
+.auth-card .input::placeholder { color: rgba(255, 255, 255, 0.38); }
+.auth-card .input:focus { border-color: #8f7dff; box-shadow: 0 0 0 3px rgba(143, 125, 255, 0.3); }
+.auth-card .input-wrap > .icon { color: rgba(255, 255, 255, 0.5); }
+.auth-card .btn--primary { min-height: 48px; box-shadow: 0 12px 30px rgba(91, 72, 214, 0.45); }
+.auth-card__note { color: rgba(255, 255, 255, 0.55); border-top-color: rgba(255, 255, 255, 0.1); }
+/* Only the headline stays beside the form (user request): no description, labels or notes. */
+.auth__pitch p, .auth__features, .auth__foot { display: none; }
+.auth__pitch { margin-bottom: 30px; }
+/* Headline centred over a slightly wider card (user request, Wide 3). */
+.auth__logo { justify-self: center; }
+.auth__pitch { text-align: center; }
+.auth__pitch h2 { max-width: none; font-size: 2.55rem; }
+.auth__pitch::before { margin-left: auto; margin-right: auto; }
+.auth-card { padding: 34px 40px 26px; }
+.auth__pitch h2 span { display: block; }

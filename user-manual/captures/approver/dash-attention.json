@@ -1,0 +1,9 @@
+{
+ "id": "dash-attention",
+ "role": "approver",
+ "url": "/admin/dashboard.html",
+ "theme": "dark",
+ "w": 1140,
+ "h": 174,
+ "marks": {}
+}

@@ -1,0 +1,9 @@
+{
+ "id": "cancellation-batch",
+ "role": "approver",
+ "url": "/admin/cancellation.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 510,
+ "marks": {}
+}

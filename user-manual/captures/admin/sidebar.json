@@ -1,0 +1,9 @@
+{
+ "id": "sidebar",
+ "role": "admin",
+ "url": "/admin/dashboard.html",
+ "theme": "dark",
+ "w": 264,
+ "h": 900,
+ "marks": {}
+}

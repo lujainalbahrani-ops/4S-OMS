@@ -17,6 +17,13 @@
       "url": "http://127.0.0.1:3160"
     },
     {
+      "name": "its-manual-env",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["user-manual/tools/manual-env/serve.js"],
+      "port": 3299,
+      "url": "http://127.0.0.1:3299"
+    },
+    {
       "name": "its-mockup",
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "3150", "--bind", "127.0.0.1", "--directory", "mockups"],

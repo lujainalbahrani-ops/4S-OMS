@@ -437,6 +437,9 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       // The list filters apply: the Assets module (GPS installed) has 900-00-002 only.
       const installed = await operator.get("/api/admin/assets/export").buffer(true).parse(binary).expect(200);
       assert.deepEqual((await readXlsx(installed.body))[0].data.slice(1).map((r) => r[1]), ["900-00-002"]);
+      // SN numbers the exported rows from 1 (not BQ FLEET's SN), also when the export is filtered.
+      assert.deepEqual(rows.map((r) => r[0]), [1, 2, 3]);
+      assert.deepEqual((await readXlsx(installed.body))[0].data.slice(1).map((r) => r[0]), [1]);
     });
 
     test("an inactive employee cannot be assigned", async () => {

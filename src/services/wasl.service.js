@@ -7,6 +7,7 @@ const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
 const fileStore = require("./files.service");
 const W = require("../utils/waslWorkbook");
+const { buildWorkbook } = require("../utils/xlsxWriter");
 
 /**
  * WASL & TGA (formerly Trucks Management; CR-9, decisions 30 Nov 2026; mockup tabs).
@@ -84,8 +85,17 @@ function truckDto(r, opts) {
   };
 }
 
+/** Search box of the tabs: every word must appear in one of the given texts (case ignored). */
+function matches(q, texts) {
+  const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = texts.filter(Boolean).join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+const truckTexts = (t) => [t.assetNo, t.model, t.brand, t.plate, t.modelYear && String(t.modelYear)];
+
 /** Approved GPS installations / replacements on trucks that have no WASL form exported since. */
-async function newInstallations({ departmentId = null } = {}) {
+async function newInstallations({ departmentId = null, q = null } = {}) {
   const opts = await truckOpts();
   const { rows } = await db.query(
     `SELECT ${TRUCK_COLUMNS}, ap.reference AS ap_ref, ap.operation AS ap_op, ap.technician_name AS ap_tech, ap.decided_at AS ap_at
@@ -98,7 +108,9 @@ async function newInstallations({ departmentId = null } = {}) {
       ORDER BY ap.decided_at DESC`,
     [departmentId]
   );
-  return rows.map((r) => ({ ...truckDto(r, opts), approval: { reference: r.ap_ref, operation: r.ap_op === "new" ? "New installation" : "Device replacement", technician: r.ap_tech, at: r.ap_at } }));
+  return rows
+    .map((r) => ({ ...truckDto(r, opts), approval: { reference: r.ap_ref, operation: r.ap_op === "new" ? "New installation" : "Device replacement", technician: r.ap_tech, at: r.ap_at } }))
+    .filter((t) => matches(q, [...truckTexts(t), t.approval.technician, t.approval.operation]));
 }
 async function trucks({ q = null, departmentId = null } = {}) {
   const opts = await truckOpts();
@@ -114,10 +126,14 @@ async function trucks({ q = null, departmentId = null } = {}) {
 }
 
 /** Operation cards expiring within the warning window, and expired ones (exempt trucks left out). */
-async function expiring({ departmentId = null } = {}) {
+const EXPIRING_TONES = { expired: ["danger"], soon: ["warning"] };
+async function expiring({ departmentId = null, q = null, status = null } = {}) {
   const all = await trucks({ departmentId });
-  // Within the warning window ("warning") or already expired ("danger").
-  return all.items.filter((t) => !t.operationCard.exempt && ["warning", "danger"].includes(t.operationCard.tone)).sort((a, b) => a.operationCard.days - b.operationCard.days);
+  // Within the warning window ("warning", expiring soon) or already expired ("danger"); status narrows to one.
+  const tones = EXPIRING_TONES[status] || ["warning", "danger"];
+  return all.items
+    .filter((t) => !t.operationCard.exempt && tones.includes(t.operationCard.tone) && matches(q, truckTexts(t)))
+    .sort((a, b) => a.operationCard.days - b.operationCard.days);
 }
 
 /** Dashboard: operation cards of trucks (total · valid · expiring · expired, exempt left out) and new forms to create. */
@@ -385,46 +401,86 @@ async function formPreview(assetId) {
   };
 }
 
-async function exportForm(principal, { assetId, driverId }, istimaraFile, requestId) {
-  const tpl = await currentTemplate();
-  if (!tpl) throw AppError.conflict("Upload the WASL template first (WASL template tab).");
+/**
+ * Check one form's truck, driver and Istimara and build its file. prefix names the truck in
+ * the messages of a batch ("007-12-345: …"). Returns what saveForm and the batch file need.
+ */
+async function prepareForm(tpl, tplBuf, { assetId, driverId }, istimaraFile, day, prefix = "") {
+  const err = (field, message) => AppError.validation([{ field, message: prefix + message }]);
   const errors = [];
-  if (!driverId) errors.push({ field: "driverId", message: "choose the driver" });
-  if (!istimaraFile) errors.push({ field: "istimara", message: "upload the truck Istimara" });
+  if (!driverId) errors.push({ field: "driverId", message: `${prefix}choose the driver` });
+  if (!istimaraFile) errors.push({ field: "istimara", message: `${prefix}upload the truck Istimara` });
   if (errors.length) throw AppError.validation(errors);
-  if (istimaraFile.mimeType !== "image/jpeg") throw AppError.validation([{ field: "istimara", message: "The picture could not be read — use JPG or PNG" }]);
+  if (istimaraFile.mimeType !== "image/jpeg") throw err("istimara", "The picture could not be read — use JPG or PNG");
   const t = (await db.query(`${TRUCK_SELECT} WHERE a.id = $1 AND ${TRUCK}`, [assetId])).rows[0];
-  if (!t) throw AppError.notFound("This asset is not a 007- truck with a GPS installed");
+  if (!t) throw AppError.notFound(`${prefix}This asset is not a 007- truck with a GPS installed`);
   const d = (await db.query(`${DRIVER_SELECT} WHERE id = $1 AND removed_at IS NULL`, [driverId])).rows[0];
-  if (!d) throw AppError.notFound("WASL driver not found");
-  if (!d.iqama_storage_key) throw AppError.validation([{ field: "driverId", message: "add the driver's Iqama picture in WASL drivers" }]);
+  if (!d) throw AppError.notFound(`${prefix}WASL driver not found`);
+  if (!d.iqama_storage_key) throw err("driverId", "add the driver's Iqama picture in WASL drivers");
   const istBuf = await readFile(istimaraFile.storageKey);
   const ist = W.jpegSize(istBuf);
-  if (!ist) throw AppError.validation([{ field: "istimara", message: "The picture could not be read — use JPG or PNG" }]);
+  if (!ist) throw err("istimara", "The picture could not be read — use JPG or PNG");
   const iqBuf = await readFile(d.iqama_storage_key);
-  const day = riyadhDay();
-  const built = W.buildWasl(await readFile(tpl.storageKey), {
+  const input = {
     day, assetNo: t.asset_no, serialReg: t.serial_registration_no || "", plateEn: t.plate_no_en || "", imei: t.gps_imei || "", use: t.use_text || "",
     driver: { name: d.full_name, id: d.id_number, dob: dobText(d.dob), mobile: d.mobile || "" },
     istimara: { jpeg: istBuf, w: ist.w, h: ist.h }, iqama: { jpeg: iqBuf, w: d.iqama_width, h: d.iqama_height },
+  };
+  return { t, d, input, built: W.buildWasl(tplBuf, input), fileName: `WASL Form - ${t.asset_no} - ${day}.xlsx` };
+}
+
+/** Save a prepared form in the WASL forms log (its own file, its own WF number), inside the caller's transaction. */
+async function saveForm(c, principal, tpl, p, requestId, extra = {}) {
+  const key = await fileStore.saveNew("wasl-forms", ".xlsx", p.built.buffer, c);
+  const seq = (await c.query("SELECT nextval('wasl_form_seq') AS n")).rows[0].n;
+  const reference = `WF-${String(seq).padStart(4, "0")}`;
+  // The filled values without the driver's ID number and birth date (they are in the file).
+  const values = { ...p.built.values, C26: maskId(p.d.id_number), C27: "••" };
+  const { rows } = await c.query(
+    `INSERT INTO wasl_forms (reference, asset_id, asset_no, wasl_driver_id, driver_name, template_id, file_name, storage_key, filled_values, exported_by_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    [reference, p.t.id, p.t.asset_no, p.d.id, p.d.full_name, tpl.id, p.fileName, key, JSON.stringify(values), principal.userId]
+  );
+  await c.query("INSERT INTO wasl_form_status_history (form_id, status, changed_by_user_id) VALUES ($1, 'Exported', $2)", [rows[0].id, principal.userId]);
+  await audit.record(c, { actor: audit.actorOf(principal), action: "wasl.form_exported", entityType: "wasl_form", entityId: rows[0].id, entityLabel: `${reference} · ${p.t.asset_no}`, after: { file: p.fileName, driver: p.d.full_name, ...extra }, requestId });
+  return { id: rows[0].id, reference, assetNo: p.t.asset_no, fileName: p.fileName };
+}
+
+async function exportForm(principal, { assetId, driverId }, istimaraFile, requestId) {
+  const tpl = await currentTemplate();
+  if (!tpl) throw AppError.conflict("Upload the WASL template first (WASL template tab).");
+  const p = await prepareForm(tpl, await readFile(tpl.storageKey), { assetId, driverId }, istimaraFile, riyadhDay());
+  return db.withTransaction((c) => saveForm(c, principal, tpl, p, requestId));
+}
+
+const MAX_BATCH = 20;
+/**
+ * Create several WASL forms at once. Every truck is checked first; if one fails nothing is
+ * saved. Each form is logged with its own WF number and its own file (downloadable again from
+ * the log); the result is one Excel file with a tab per truck, named with its door number.
+ * items: [{ assetId, driverId }]; istimaraFiles: the uploaded Istimara of each item, in order.
+ */
+async function exportForms(principal, items, istimaraFiles, requestId) {
+  if (!Array.isArray(items) || items.length < 1) throw AppError.validation([{ field: "items", message: "Choose the trucks" }]);
+  if (items.length > MAX_BATCH) throw AppError.validation([{ field: "items", message: `At most ${MAX_BATCH} trucks at once` }]);
+  const ids = items.map((i) => i && i.assetId);
+  if (new Set(ids).size !== ids.length) throw AppError.validation([{ field: "items", message: "A truck is chosen twice" }]);
+  const tpl = await currentTemplate();
+  if (!tpl) throw AppError.conflict("Upload the WASL template first (WASL template tab).");
+  const tplBuf = await readFile(tpl.storageKey);
+  const day = riyadhDay();
+  const prepared = [];
+  for (let i = 0; i < items.length; i++) {
+    const asset = (await db.query("SELECT asset_no FROM assets WHERE id = $1", [items[i].assetId]).catch(() => ({ rows: [] }))).rows[0];
+    prepared.push(await prepareForm(tpl, tplBuf, items[i], istimaraFiles[i] || null, day, `${asset ? asset.asset_no : `Truck ${i + 1}`}: `));
+  }
+  const book = W.buildWaslBook(tplBuf, prepared.map((p) => p.input));
+  const forms = await db.withTransaction(async (c) => {
+    const out = [];
+    for (const p of prepared) out.push(await saveForm(c, principal, tpl, p, requestId, { batch: prepared.length }));
+    return out;
   });
-  const fileName = `WASL Form - ${t.asset_no} - ${day}.xlsx`;
-  const form = await db.withTransaction(async (c) => {
-    const key = await fileStore.saveNew("wasl-forms", ".xlsx", built.buffer, c);
-    const seq = (await c.query("SELECT nextval('wasl_form_seq') AS n")).rows[0].n;
-    const reference = `WF-${String(seq).padStart(4, "0")}`;
-    // The filled values without the driver's ID number and birth date (they are in the file).
-    const values = { ...built.values, C26: maskId(d.id_number), C27: "••" };
-    const { rows } = await c.query(
-      `INSERT INTO wasl_forms (reference, asset_id, asset_no, wasl_driver_id, driver_name, template_id, file_name, storage_key, filled_values, exported_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-      [reference, t.id, t.asset_no, d.id, d.full_name, tpl.id, fileName, key, JSON.stringify(values), principal.userId]
-    );
-    await c.query("INSERT INTO wasl_form_status_history (form_id, status, changed_by_user_id) VALUES ($1, 'Exported', $2)", [rows[0].id, principal.userId]);
-    await audit.record(c, { actor: audit.actorOf(principal), action: "wasl.form_exported", entityType: "wasl_form", entityId: rows[0].id, entityLabel: `${reference} · ${t.asset_no}`, after: { file: fileName, driver: d.full_name }, requestId });
-    return { id: rows[0].id, reference };
-  });
-  return { ...form, fileName, assetNo: t.asset_no };
+  return { forms, fileName: `WASL Forms - ${forms.length} trucks - ${day}.xlsx`, buffer: book.buffer };
 }
 
 const FORM_SELECT = `
@@ -437,9 +493,9 @@ function formDto(r) {
     exportedAt: r.exported_at, exportedBy: r.exported_by, status: r.status, lastRemark: r.last_remark,
   };
 }
-async function forms() {
+async function forms({ q = null, status = null } = {}) {
   const { rows } = await db.query(`${FORM_SELECT} ORDER BY f.exported_at DESC LIMIT 1000`);
-  return rows.map(formDto);
+  return rows.map(formDto).filter((f) => (!STATUSES.includes(status) || f.status === status) && matches(q, [f.reference, f.assetNo, f.driver, f.status, f.exportedBy, f.lastRemark]));
 }
 async function form(id) {
   const r = (await db.query(`${FORM_SELECT} WHERE f.id = $1`, [id])).rows[0];
@@ -470,6 +526,77 @@ async function setStatus(principal, id, { status, remarks }, requestId) {
   return form(id);
 }
 
+/**
+ * Delete a WASL form made by mistake or for testing (System Administrator only, checked by the
+ * route). The form, its status history and its exported file go; the audit log keeps
+ * wasl.form_deleted. The truck shows again under New GPS installations if it needs a form.
+ * The reference number is not reused.
+ */
+async function deleteForm(principal, id, requestId) {
+  await db.withTransaction(async (c) => {
+    const f = (await c.query("SELECT id, reference, asset_no, driver_name, status, file_name, storage_key FROM wasl_forms WHERE id = $1 FOR UPDATE", [id])).rows[0];
+    if (!f) throw AppError.notFound("WASL form not found");
+    await c.query("DELETE FROM wasl_form_status_history WHERE form_id = $1", [id]);
+    await c.query("DELETE FROM wasl_forms WHERE id = $1", [id]);
+    await fileStore.discard(c, [f.storage_key]);
+    await audit.record(c, {
+      actor: audit.actorOf(principal), action: "wasl.form_deleted", entityType: "wasl_form", entityId: id, entityLabel: `${f.reference} · ${f.asset_no}`,
+      before: { status: f.status, driver: f.driver_name, file: f.file_name }, requestId,
+    });
+  });
+  return { deleted: true };
+}
+
+// ----------------------------------------------------------------- exports
+/** Riyadh calendar day of a timestamp, "YYYY-MM-DD" (Excel date). */
+const riyadhDate = (t) => (t ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(t)) : null);
+const docCols = (title, pick) => [
+  { col: { header: `${title} Status`, width: 22 }, value: (t) => pick(t).text },
+  { col: { header: `${title} Expiry`, width: 14, kind: "date" }, value: (t) => pick(t).date },
+];
+const TRUCK_EXPORT = [
+  { col: { header: "SN", width: 6 }, value: (t, i) => i + 1 },
+  { col: { header: "Door No.", width: 14, kind: "text" }, value: (t) => t.assetNo },
+  { col: { header: "Maker", width: 14 }, value: (t) => t.brand },
+  { col: { header: "Model", width: 24 }, value: (t) => t.model },
+  { col: { header: "Plate No.", width: 14, kind: "text" }, value: (t) => t.plate },
+  { col: { header: "M. Year", width: 8 }, value: (t) => t.modelYear },
+  ...docCols("Operation Card", (t) => t.operationCard),
+  ...docCols("Registration", (t) => t.registration),
+  ...docCols("MVPI", (t) => t.mvpi),
+];
+const LAST_FORM_COLS = [
+  { col: { header: "Last WASL Form", width: 14, kind: "text" }, value: (t) => t.lastForm && t.lastForm.reference },
+  { col: { header: "Last WASL Form Status", width: 22 }, value: (t) => t.lastForm && t.lastForm.status },
+];
+const FORM_EXPORT = [
+  { col: { header: "SN", width: 6 }, value: (f, i) => i + 1 },
+  { col: { header: "Form", width: 10, kind: "text" }, value: (f) => f.reference },
+  { col: { header: "Door No.", width: 14, kind: "text" }, value: (f) => f.assetNo },
+  { col: { header: "Driver", width: 26 }, value: (f) => f.driver },
+  { col: { header: "Exported On", width: 13, kind: "date" }, value: (f) => riyadhDate(f.exportedAt) },
+  { col: { header: "Exported By", width: 22 }, value: (f) => f.exportedBy },
+  { col: { header: "Status", width: 22 }, value: (f) => f.status },
+  { col: { header: "Latest Remark", width: 40 }, value: (f) => f.lastRemark },
+];
+function sheet(name, cols, items) {
+  return buildWorkbook([{ name, columns: cols.map((c) => c.col), rows: items.map((x, i) => cols.map((c) => c.value(x, i) ?? "")) }]);
+}
+/** Excel exports of the tabs, following the tab's search (SN numbers the exported rows from 1). */
+async function exportFile(kind, { q = null, status = null } = {}) {
+  const day = riyadhDay();
+  if (kind === "expiring") {
+    const title = status === "expired" ? "Operation cards expired" : status === "soon" ? "Operation cards expiring soon" : "Operation cards expiring";
+    return { fileName: `WASL - ${title} - ${day}.xlsx`, buffer: sheet(title, TRUCK_EXPORT, await expiring({ q, status })) };
+  }
+  if (kind === "trucks") return { fileName: `WASL - All trucks - ${day}.xlsx`, buffer: sheet("All trucks", [...TRUCK_EXPORT, ...LAST_FORM_COLS], (await trucks({ q })).items) };
+  if (kind === "forms") {
+    const st = STATUSES.includes(status) ? status : null;
+    return { fileName: `WASL - Forms log${st ? ` - ${st}` : ""} - ${day}.xlsx`, buffer: sheet("WASL forms log", FORM_EXPORT, await forms({ q, status: st })) };
+  }
+  throw AppError.notFound("Export not found");
+}
+
 async function overview() {
   const all = await trucks();
   const exp = all.items.filter((t) => !t.operationCard.exempt && ["warning", "danger"].includes(t.operationCard.tone));
@@ -481,5 +608,5 @@ module.exports = {
   STATUSES, newInstallations, trucks, expiring, dashboardFigures, overview,
   currentTemplate, replaceTemplate, templateFile,
   drivers, driver, saveDriver, removeDriver, iqamaPicture, importDrivers, setIqama,
-  formPreview, exportForm, forms, form, formFile, setStatus, DRIVER_HEADERS,
+  formPreview, exportForm, exportForms, MAX_BATCH, forms, form, formFile, setStatus, deleteForm, exportFile, DRIVER_HEADERS,
 };

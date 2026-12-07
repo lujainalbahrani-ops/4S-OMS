@@ -1,0 +1,16 @@
+{
+ "id": "t-errors",
+ "role": "technician",
+ "url": "/t/#k={KEY}",
+ "theme": "light (the technician form has no dark theme)",
+ "w": 412,
+ "h": 839,
+ "marks": {
+  "error": {
+   "x": 0.03155339805825243,
+   "y": 0.7011509237187128,
+   "w": 0.9368932038834952,
+   "h": 0.1710928188319428
+  }
+ }
+}

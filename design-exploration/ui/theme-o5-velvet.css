@@ -1,0 +1,30 @@
+/* Option 5 · Velvet — bright pages, deep plum-and-wine velvet greeting and headers with a soft sheen,
+   berry accent, violet second colour. No orange. */
+:root {
+  --bg: #f7f3f6;
+  --blob-1: #f0cfe0; --blob-2: #e2d3f5; --blob-3: #f6dbe6; --blob-blur: 110px;
+  --accent: #a3285f; --accent-text: #8e1f52; --accent-soft: rgba(163, 40, 95, .11); --accent-ring: rgba(163, 40, 95, .2);
+  --accent-grad: linear-gradient(90deg, #6b1c4f, #b0306a);
+  --violet: #6e45c9; --violet-soft: rgba(110, 69, 201, .12);
+  --warn: #8a6d00; --warn-soft: rgba(212, 177, 6, .18); --focus: rgba(163, 40, 95, .5);
+  --glass: rgba(255, 255, 255, .64); --glass-border: rgba(255, 255, 255, .85);
+  --glass-shadow: 0 1px 2px rgba(70, 20, 50, .05), 0 14px 34px rgba(90, 30, 70, .1);
+  --sidebar-active-bg: linear-gradient(135deg, #5a1743, #9c2a5d); --sidebar-active-text: #fff; --sidebar-active-shadow: 0 8px 22px rgba(110, 25, 75, .35);
+  --avatar-bg: linear-gradient(135deg, #5a1743, #b0306a);
+  --row-hover: rgba(163, 40, 95, .045); --row-selected: rgba(163, 40, 95, .09);
+  /* velvet: deep plum to wine, with a soft light sheen across the top */
+  --hero-bg: linear-gradient(170deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 38%), radial-gradient(90% 140% at 100% 0%, rgba(214, 90, 150, .45), transparent 55%), radial-gradient(80% 130% at 0% 120%, rgba(110, 69, 201, .4), transparent 60%), linear-gradient(135deg, #2a0b22, #4d1238 50%, #6b1c4f);
+  --hero-text: #fff; --hero-sub: rgba(255, 255, 255, .78); --hero-border: rgba(255, 255, 255, .12);
+  --hero-shadow: 0 20px 46px rgba(77, 18, 56, .35); --hero-glow: radial-gradient(rgba(214, 90, 150, .5), transparent 70%);
+  --hero-btn-bg: rgba(255, 255, 255, .1); --hero-btn-bg-hover: rgba(255, 255, 255, .18); --hero-btn-border: rgba(255, 255, 255, .22); --hero-btn-text: #fff;
+  --hero-chip-bg: rgba(255, 255, 255, .9);
+  --primary-bg: linear-gradient(135deg, #7a1f55, #b0306a); --primary-bg-hover: linear-gradient(135deg, #852660, #ba3b74);
+  --primary-shadow: 0 6px 18px rgba(122, 31, 85, .32); --primary-shadow-hover: 0 10px 24px rgba(122, 31, 85, .4);
+  --chip-on-bg: #4d1238; --chip-on-shadow: 0 4px 12px rgba(77, 18, 56, .25);
+  --chart-1: #9c2a5d; --chart-1b: #dd8fb3; --chart-2: #6e45c9; --chart-2b: #b7a1ec;
+  --drawer-head-bg: linear-gradient(170deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 40%), linear-gradient(135deg, #2a0b22, #4d1238 55%, #6b1c4f);
+  --qcard-on-border: rgba(163, 40, 95, .42); --qcard-on-shadow: 0 10px 28px rgba(163, 40, 95, .14);
+  --photo-bg: linear-gradient(135deg, #3a0f2d, #6b1c4f); --photo-icon: rgba(255, 255, 255, .8);
+  --empty-art: linear-gradient(135deg, #4d1238, #b0306a);
+}
+.hero .btn--primary { background: #fff; color: #7a1f55; box-shadow: 0 8px 20px rgba(40, 8, 30, .3); }

@@ -1,0 +1,9 @@
+{
+ "id": "cons-import",
+ "role": "admin",
+ "url": "/admin/consumption.html",
+ "theme": "dark",
+ "w": 720,
+ "h": 553,
+ "marks": {}
+}

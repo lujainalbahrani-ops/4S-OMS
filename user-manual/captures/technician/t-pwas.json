@@ -1,0 +1,16 @@
+{
+ "id": "t-pwas",
+ "role": "technician",
+ "url": "/t/#k={KEY}",
+ "theme": "light (the technician form has no dark theme)",
+ "w": 412,
+ "h": 839,
+ "marks": {
+  "model": {
+   "x": 0.03155339805825243,
+   "y": 0.4306652264600715,
+   "w": 0.9368932038834952,
+   "h": 0.06197854588796186
+  }
+ }
+}

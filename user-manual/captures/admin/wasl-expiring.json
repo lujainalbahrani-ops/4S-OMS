@@ -1,0 +1,9 @@
+{
+ "id": "wasl-expiring",
+ "role": "admin",
+ "url": "/admin/wasl.html",
+ "theme": "dark",
+ "w": 1145,
+ "h": 520,
+ "marks": {}
+}
