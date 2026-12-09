@@ -252,6 +252,16 @@
     host.parentNode.insertBefore(button, host);
   }
 
+  // ---- Bin Quraya logo in the far right corner of the top bar, after the user badge: white version in dark mode, black in light mode.
+  function renderBrand() {
+    var host = document.querySelector("[data-user]");
+    if (!host || document.querySelector("[data-topbar-brand]")) return;
+    var img = function (v) {
+      return el("img", { className: "topbar__brand-img topbar__brand-img--" + v, src: "/shared/img/brand/binquraya-" + v + ".png", alt: v === "white" ? "Bin Quraya" : "", width: "173", height: "96" });
+    };
+    host.parentNode.insertBefore(el("div", { className: "topbar__brand", "data-topbar-brand": "" }, [img("white"), img("black")]), host.nextSibling);
+  }
+
   // ---- Notification bell (top bar) and sidebar counts (Sprint 6).
   function renderBell() {
     var host = document.querySelector("[data-user]");
@@ -352,6 +362,7 @@
     renderUserMenu(principal);
     renderBell();
     renderThemeButton();
+    renderBrand();
     loadNavCounts();
     global.ItsRefreshNavCounts = loadNavCounts;
 

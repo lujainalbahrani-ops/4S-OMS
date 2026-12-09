@@ -97,6 +97,12 @@
 .topbar__env { font-size: var(--text-xs); }
 .topbar__env[hidden] { display: none; }
 .topbar__user { display: flex; align-items: center; gap: var(--space-2); }
+/* Bin Quraya logo in the far right corner, after the user badge: the white version in dark mode, the black one in light mode. */
+.topbar__brand { display: flex; align-items: center; margin-left: var(--space-3); }
+.topbar__brand-img { display: block; height: 36px; width: auto; }
+.topbar__brand-img--black { display: none; }
+[data-theme="light"] .topbar__brand-img--white { display: none; }
+[data-theme="light"] .topbar__brand-img--black { display: block; }
 
 /* User menu ------------------------------------------------------------- */
 .usermenu { position: relative; }
@@ -155,7 +161,7 @@
   .shell[data-nav-open="true"] .scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(10, 12, 16, 0.5); backdrop-filter: blur(2px); }
   .topbar { padding: 0 var(--space-4); }
   .topbar__menu { display: inline-flex; }
-  .topbar__user, .topbar__env { display: none; }
+  .topbar__user, .topbar__env, .topbar__brand { display: none; }
   .content { padding: var(--space-5) var(--space-4); }
 }
 /* Dark / light theme button (top bar) */
