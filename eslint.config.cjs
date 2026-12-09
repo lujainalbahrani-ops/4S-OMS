@@ -14,7 +14,9 @@ const sharedRules = {
 
 module.exports = [
   {
-    ignores: ["node_modules/**", "storage/**", "playwright-report/**", "test-results/**", "Installations_Tracking_Attachments/**"],
+    ignores: ["node_modules/**", "storage/**", "playwright-report/**", "test-results/**", "Installations_Tracking_Attachments/**",
+      // Design mock-ups and user-manual build tools: not part of the app.
+      "design-exploration/**", "user-manual/**"],
   },
   js.configs.recommended,
   {
