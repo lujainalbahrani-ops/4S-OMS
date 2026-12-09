@@ -108,6 +108,10 @@
       el("div", { className: "compare__arrow", "aria-hidden": "true", text: "→" }),
       el("div", { className: "compare__slot compare__slot--new" }, [el("h4", { text: "After approval" }), kv(t.after)]),
     ]));
+    if (t.operation === "rem") {
+      body.appendChild(el("div", { className: "dialog__section", text: "Reason for removal" }));
+      body.appendChild(el("p", { className: t.removalReason ? "" : "muted", "data-removal-reason": "", text: t.removalReason || "Not given (sent before the reason was required)." }));
+    }
     if (t.dispositions.length) {
       body.appendChild(el("div", { className: "chip-row review__disp" }, t.dispositions.map(function (d) { return ui.badge(d[0] + " → " + d[1], "warning"); })));
     }

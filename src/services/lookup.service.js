@@ -202,13 +202,14 @@ async function get(runId) {
   };
 }
 
-async function applyOne(principal, d, { cancelOthers }, requestId) {
+/** quiet: no bell notification per change ("Confirm all" sends one summary instead). */
+async function applyOne(principal, d, { cancelOthers, quiet = false }, requestId) {
   if (d.target_department_id) {
-    await assets.setDepartment(principal, d.asset_id, { departmentId: d.target_department_id }, requestId, { source: "ai_lookup" });
+    await assets.setDepartment(principal, d.asset_id, { departmentId: d.target_department_id }, requestId, { source: "ai_lookup", notify: !quiet });
     return null;
   }
   let note = null;
-  await assets.assignDriver(principal, d.asset_id, { employeeId: d.target_employee_id, cancelOthers }, requestId, { source: "ai_lookup" });
+  await assets.assignDriver(principal, d.asset_id, { employeeId: d.target_employee_id, cancelOthers }, requestId, { source: "ai_lookup", notify: !quiet });
   if (cancelOthers === false) {
     const others = (await db.query(
       "SELECT a.asset_no FROM driver_assignments x JOIN assets a ON a.id = x.asset_id WHERE x.employee_id = $1 AND x.ended_at IS NULL AND x.asset_id <> $2",
@@ -245,13 +246,21 @@ async function confirmAll(principal, runId, requestId) {
   const failed = [];
   for (const d of open) {
     try {
-      const note = await applyOne(principal, d, { cancelOthers: d.target_employee_id ? false : undefined }, requestId);
+      const note = await applyOne(principal, d, { cancelOthers: d.target_employee_id ? false : undefined, quiet: true }, requestId);
       await markApplied(d.id, principal, note);
       applied += 1;
       if (note) duplicates += 1;
     } catch (err) {
       failed.push({ assetNo: d.asset_no, reason: err.message });
     }
+  }
+  // Bell: one summary for the FMS updates (one per change) and the duplicate drivers created.
+  if (applied || duplicates) {
+    await db.withTransaction(async (c) => {
+      const alerts = require("./alerts.service");
+      await alerts.fmsTasks(c, applied, "AI Lookup, Confirm all");
+      await alerts.duplicateDrivers(c, duplicates, "AI Lookup, Confirm all");
+    });
   }
   const run = await get(runId);
   return {

@@ -166,7 +166,7 @@
       return {
         at: String(o.performedAt), kind: o.status, ref: o.reference, id: o.id,
         title: o.categoryLabel + " " + o.operationLabel + " — " + (o.recordedWithoutApproval ? "recorded (no approval needed)" : OP_STATUS[o.status]) + (o.returned ? " (returned)" : ""),
-        meta: meta.join(" · ") + (o.status === "rejected" && o.decisionReason ? " — “" + o.decisionReason + "”" : ""),
+        meta: meta.join(" · ") + (o.removalReason ? " · Reason: " + o.removalReason : "") + (o.status === "rejected" && o.decisionReason ? " — “" + o.decisionReason + "”" : ""),
       };
     });
     // Installations brought in from the installation sheet and earlier dates from the old workbook.
@@ -272,7 +272,7 @@
           ["Mobile No.", dd.mobile, "mono"],
           ["Assigned assets", assignedAssets(dd.assignedAssets || [])],
         ]),
-        el("div", {}, [ui.badge(dd.fromBqEmp === false ? "No longer in BQ EMP" : "From employee list (BQ EMP)", dd.fromBqEmp === false ? "warning" : "info")]),
+        el("div", {}, [dd.addedInApp ? ui.badge("Added in the app (not in BQ EMP)", "warning") : ui.badge(dd.fromBqEmp === false ? "No longer in BQ EMP" : "From employee list (BQ EMP)", dd.fromBqEmp === false ? "warning" : "info")]),
         assignedBy(cur),
       ];
     } else {
@@ -353,26 +353,73 @@
 
   function assignDriver() {
     var chosen = null;
+    var created = null; // the new driver, once saved (a retry then only assigns)
     var search = el("input", { className: "input", type: "search", placeholder: "Badge or name", "aria-label": "Search employees" });
     var list = el("div", { className: "picker", role: "list" }, [el("p", { className: "picker__empty", text: "Type at least 2 characters." })]);
+    // New driver (not in BQ EMP), as in the mockup: shown from "+ Add new driver".
+    var nBadge = el("input", { className: "input mono", maxlength: "20", autocomplete: "off", "data-new-driver": "badge" });
+    var nIqama = el("input", { className: "input mono", inputmode: "numeric", maxlength: "10", placeholder: "10 digits", autocomplete: "off", "data-new-driver": "iqama" });
+    var nName = el("input", { className: "input", maxlength: "200", placeholder: "Full name", autocomplete: "off", "data-new-driver": "name" });
+    var nMobile = el("input", { className: "input mono", inputmode: "tel", maxlength: "20", placeholder: "5XXXXXXXX", autocomplete: "off", "data-new-driver": "mobile" });
+    var nPosition = el("input", { className: "input", maxlength: "120", placeholder: "Optional", autocomplete: "off", "data-new-driver": "position" });
+    var newForm = el("div", { className: "new-driver", hidden: true, "data-new-driver-form": "" }, [
+      el("p", { className: "new-driver__title", text: "New driver (not in BQ EMP)" }),
+      el("div", { className: "form-row" }, [ui.field("Badge No.", nBadge), ui.field("Iqama *", nIqama)]),
+      el("div", { className: "field-spaced" }, [ui.field("Employee name *", nName)]),
+      el("div", { className: "form-row" }, [ui.field("Mobile No. *", nMobile), ui.field("Position", nPosition)]),
+      el("p", { className: "field__hint", text: "Added to Employees as “Added in the app”. If a later BQ EMP file has this badge, the file's details replace these." }),
+    ]);
     var d = ui.openDialog({
       title: "Driver for " + asset.assetNo,
       icon: "steering-wheel",
       submitLabel: "Assign",
       onSubmit: async function () {
-        if (!chosen) throw new Error("Choose an employee from the list.");
+        if (!newForm.hidden) {
+          if (!created) {
+            created = await global.ItsApi.post("/api/admin/employees/drivers", {
+              badge: nBadge.value.trim(), fullName: nName.value.trim(), idNumber: nIqama.value.trim(), mobile: nMobile.value.trim(), position: nPosition.value.trim(),
+            });
+          }
+          return submitDriver(created, undefined, d);
+        }
+        if (!chosen) throw new Error("Choose an employee from the list, or add a new driver.");
         return submitDriver(chosen, undefined, d);
       },
     });
+    var submitBtn = d.dialog.querySelector("button[type=submit]");
+    function showNewForm(badge) {
+      chosen = null;
+      nBadge.value = badge;
+      newForm.hidden = false;
+      submitBtn.textContent = "Add driver & assign";
+      (badge ? nIqama : nBadge).focus();
+    }
+    function hideNewForm() {
+      if (created) return; // already saved: keep the form so a retry only assigns
+      newForm.hidden = true;
+      submitBtn.textContent = "Assign";
+    }
     d.body.appendChild(ui.field("Employee (BQ EMP)", search, "Only active employees from the latest BQ EMP file are listed."));
     d.body.appendChild(list);
+    d.body.appendChild(newForm);
+    function addNewButton(q) {
+      var isBadge = /^[0-9A-Za-z-]{1,20}$/.test(q) && /\d/.test(q);
+      return el("button", { type: "button", className: "btn btn--secondary btn--small", "data-add-new-driver": "", text: "+ Add new driver", onclick: function () { showNewForm(isBadge ? q : ""); } });
+    }
     var run = ui.debounce(async function () {
       var q = search.value.trim();
+      hideNewForm();
       if (q.length < 2) return;
       try {
         var people = await global.ItsApi.get("/api/admin/employees/search?q=" + encodeURIComponent(q));
+        if (search.value.trim() !== q) return;
         ui.clear(list);
-        if (!people.length) return void list.appendChild(el("p", { className: "picker__empty", text: "No active employee matches." }));
+        if (!people.length) {
+          return void list.appendChild(el("div", { className: "picker__empty" }, [
+            el("p", {}, [el("strong", { className: "mono", text: q }), " is not in the employee list."]),
+            addNewButton(q),
+          ]));
+        }
         people.forEach(function (p) {
           var b = el("button", { type: "button", className: "picker__item", "aria-pressed": "false" }, [
             ui.avatar(p.fullName, true),
@@ -384,6 +431,7 @@
           });
           list.appendChild(b);
         });
+        list.appendChild(el("div", { className: "picker__more" }, [el("span", { className: "muted", text: "Not in the list?" }), addNewButton(q)]));
       } catch (err) {
         ui.toast(ui.errorText(err), "danger");
       }

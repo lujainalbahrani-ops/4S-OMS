@@ -144,7 +144,7 @@ async function approve(principal, id, requestId) {
         await c.query(
           `UPDATE pwas_units SET removal_date = $2, removed_at = now(), removed_by_user_id = $3, removal_source = 'technician', removal_reason = $4, removed_by_transaction_id = $5, updated_at = now()
             WHERE asset_no = upper($1) AND removed_at IS NULL`,
-          [name.replace(/\s+/g, ""), performedDay, principal.userId, `Removed by technician ${t.technician_name} (${t.reference})`, t.id]
+          [name.replace(/\s+/g, ""), performedDay, principal.userId, `Removed by technician ${t.technician_name}${tx.removalReasonText(t) ? `: ${tx.removalReasonText(t)}` : ""} (${t.reference})`.slice(0, 300), t.id]
         );
       }
     } else {
@@ -170,7 +170,7 @@ async function approve(principal, id, requestId) {
           await setDevice(cur.deviceId, t.old_device_goes_to);
           await simTo(cur.simId, t.old_sim_becomes);
         } else if (op === "rem") {
-          await closeInst(cur.installationId, "Removed");
+          await closeInst(cur.installationId, tx.removalReasonText(t) ? `Removed: ${tx.removalReasonText(t)}` : "Removed");
           await setDevice(cur.deviceId, t.old_device_goes_to);
           if (cur.aiId) await setDevice(cur.aiId, t.old_ai_goes_to || "available");
           await simTo(cur.simId, t.old_sim_becomes);
@@ -207,6 +207,10 @@ async function approve(principal, id, requestId) {
       if (t.old_device_goes_to) disp.push([op === "rem" ? "Removed device" : "Old device", { available: "Available stock", maintenance: "Maintenance", defective: "Defective" }[t.old_device_goes_to]]);
       if (t.old_sim_becomes) disp.push([op === "rem" ? "Removed SIM" : "Old SIM", { available: "Available", defective: "Defective", public: "Public" }[t.old_sim_becomes]]);
       task = await fms.createTask(c, { type: fmsType, assetId, transactionId: t.id, what, before: beforeRows, after: op === "rem" ? after : afterRows, dispositions: disp, actor: { userId: principal.userId, label: `Approved by ${actor.label}` } });
+    }
+    // Bell: a GPS installed or replaced on a 007- truck needs its WASL form (WASL New GPS installations).
+    if (cat === "gps" && (op === "new" || op === "dev") && /^007-/.test(name)) {
+      await require("./alerts.service").waslNewTruck(c, { transactionId: t.id, reference: t.reference, assetNo: name, operation: op });
     }
     await audit.record(c, {
       actor, action: "transaction.approved", entityType: "transaction", entityId: t.id, entityLabel: t.reference,

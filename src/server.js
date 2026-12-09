@@ -52,11 +52,14 @@ async function start({ port, host } = {}) {
   });
   const address = server.address();
   logger.info("server_listening", { host: address.address, port: address.port, env: config.nodeEnv });
+  // Bell: the 15-minute attention check (overdue items, low stock, daily expiry). Not in tests.
+  const stopChecks = !config.isTest && config.db.configured ? require("./services/alerts.service").startChecks() : () => {};
 
   let stopping = null;
   function stop(reason = "stop") {
     if (stopping) return stopping;
     logger.info("server_stopping", { reason });
+    stopChecks();
     stopping = (async () => {
       const closed = new Promise((resolve) => server.close(() => resolve()));
       server.closeIdleConnections();

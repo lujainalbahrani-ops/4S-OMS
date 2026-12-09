@@ -504,7 +504,8 @@ async function form(id) {
     "SELECT h.status, h.remarks, h.changed_at, u.display_name AS by FROM wasl_form_status_history h LEFT JOIN users u ON u.id = h.changed_by_user_id WHERE h.form_id = $1 ORDER BY h.changed_at, h.id",
     [id]
   )).rows;
-  return { ...formDto(r), history: hist.map((h) => ({ status: h.status, remarks: h.remarks, at: h.changed_at, by: h.by })) };
+  // A row with the same status as the one before it is a remarks update, not a status change.
+  return { ...formDto(r), history: hist.map((h, i) => ({ status: h.status, remarks: h.remarks, at: h.changed_at, by: h.by, remarksOnly: i > 0 && hist[i - 1].status === h.status })) };
 }
 async function formFile(id) {
   const r = (await db.query("SELECT file_name, storage_key FROM wasl_forms WHERE id = $1", [id])).rows[0];
@@ -518,7 +519,14 @@ async function setStatus(principal, id, { status, remarks }, requestId) {
   await db.withTransaction(async (c) => {
     const f = (await c.query("SELECT id, reference, status FROM wasl_forms WHERE id = $1 FOR UPDATE", [id])).rows[0];
     if (!f) throw AppError.notFound("WASL form not found");
-    if (f.status === status) throw AppError.conflict(`The form is already ${status}.`);
+    // Same status: only the remarks are updated (e.g. still Sent to IOT, with news from IOT support).
+    if (f.status === status) {
+      if (!rem) throw AppError.validation([{ field: "remarks", message: `The form is already ${status}: type the new remarks, or choose another status.` }]);
+      const last = (await c.query("SELECT remarks FROM wasl_form_status_history WHERE form_id = $1 AND remarks IS NOT NULL AND remarks <> '' ORDER BY changed_at DESC, id DESC LIMIT 1", [id])).rows[0];
+      await c.query("INSERT INTO wasl_form_status_history (form_id, status, remarks, changed_by_user_id) VALUES ($1, $2, $3, $4)", [id, status, rem, principal.userId]);
+      await audit.record(c, { actor: audit.actorOf(principal), action: "wasl.form_remarks", entityType: "wasl_form", entityId: id, entityLabel: f.reference, before: { status: f.status, remarks: last ? last.remarks : null }, after: { status, remarks: rem }, requestId });
+      return;
+    }
     await c.query("UPDATE wasl_forms SET status = $2 WHERE id = $1", [id, status]);
     await c.query("INSERT INTO wasl_form_status_history (form_id, status, remarks, changed_by_user_id) VALUES ($1, $2, $3, $4)", [id, status, rem, principal.userId]);
     await audit.record(c, { actor: audit.actorOf(principal), action: "wasl.form_status", entityType: "wasl_form", entityId: id, entityLabel: f.reference, before: { status: f.status }, after: { status, remarks: rem }, requestId });

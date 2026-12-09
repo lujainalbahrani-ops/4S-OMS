@@ -27,7 +27,14 @@ const assetQuery = Joi.object({
   pageSize,
 });
 const assetDepartment = Joi.object({ departmentId: uuid.allow(null).required() });
-const assetDriver = Joi.object({ employeeId: uuid.required(), cancelOthers: Joi.boolean() });
+const driverCreate = Joi.object({
+  badge: Joi.string().trim().max(20).required(),
+  fullName: Joi.string().trim().max(200).required(),
+  idNumber: Joi.string().trim().max(40).allow(""),
+  mobile: Joi.string().trim().max(40).allow(""),
+  position: Joi.string().trim().max(120).allow(""),
+});
+const assetDriver =Joi.object({ employeeId: uuid.required(), cancelOthers: Joi.boolean() });
 
 const googleCallback = Joi.object({
   code: Joi.string().max(2048),
@@ -36,4 +43,4 @@ const googleCallback = Joi.object({
   scope: Joi.string().max(2000),
 }).unknown(true);
 
-module.exports = { departmentCreate, departmentUpdate, employeeQuery, employeeSearch, assetQuery, assetDepartment, assetDriver, googleCallback };
+module.exports = { departmentCreate, departmentUpdate, employeeQuery, employeeSearch, assetQuery, assetDepartment, assetDriver, driverCreate, googleCallback };

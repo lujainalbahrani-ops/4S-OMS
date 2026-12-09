@@ -40,6 +40,14 @@ const OP_LABEL = { new: "New installation", sim: "SIM replacement", dev: "Device
 const CAT_LABEL = { gps: "GPS", dashcam: "Dashcam", weight_sensor: "Weight sensor", pwas: "PWAS" };
 const DEVICE_GOES_TO = ["available", "maintenance", "defective"];
 const SIM_BECOMES = ["available", "defective"];
+/** Why a device is removed (decision 9 Dec 2026): required on every Removal; "other" needs the reason typed. */
+const REMOVAL_REASONS = {
+  inside_plant: "Going inside the plant",
+  removal_request: "Removal request received",
+  sold_asset: "Sold asset",
+  not_operational: "Asset not operational",
+  other: "Other",
+};
 
 const bad = (message, field = "form") => AppError.validation([{ field, message }]);
 const text = (v, max) => {
@@ -228,6 +236,8 @@ function parse(fields) {
     pwasModel: text(fields.pwasModel, 40),
     performedAt: text(fields.performedAt, 40),
     notes: text(fields.notes, 1000),
+    removalReason: text(fields.removalReason, 40),
+    removalReasonOther: text(fields.removalReasonOther, 200),
     clientId: text(fields.clientId, 40),
     capturedOffline: ["1", "true", "yes"].includes(String(fields.capturedOffline || "").toLowerCase()),
   };
@@ -298,6 +308,14 @@ async function check(c, f) {
   const cat = f.category;
   const op = f.operation;
   const out = { tech, newAsset, state, cat, op, performed, reserve: [], store: {} };
+  if (op === "rem") {
+    if (!Object.hasOwn(REMOVAL_REASONS, f.removalReason)) throw bad("Choose the reason for the removal", "removalReason");
+    out.store.removalReason = f.removalReason;
+    if (f.removalReason === "other") {
+      if (!f.removalReasonOther) throw bad("Type the reason for the removal", "removalReasonOther");
+      out.store.removalReasonOther = f.removalReasonOther;
+    }
+  }
   const name = state.assetNo || newAsset.no;
 
   // Weight sensor and PWAS: installed / not installed only.
@@ -433,10 +451,10 @@ async function submit(link, fields, files, requestId) {
               category, operation, new_device_id, new_sim_card_id, new_ai_camera_id,
               old_device_goes_to, old_sim_becomes, old_ai_goes_to, pwas_model, before_state, performed_at, notes, access_link_id,
               client_submission_id, captured_offline,
-              status, decided_at, applied_changes)
+              status, decided_at, applied_changes, removal_reason, removal_reason_other)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
                CASE WHEN $26::boolean THEN 'approved' ELSE 'pending' END, CASE WHEN $26::boolean THEN now() END,
-               CASE WHEN $26::boolean THEN '{"devices":[],"sims":[],"configured":[],"opened":[],"closed":[]}'::jsonb END)
+               CASE WHEN $26::boolean THEN '{"devices":[],"sims":[],"configured":[],"opened":[],"closed":[]}'::jsonb END, $27, $28)
        RETURNING id`,
       [
         reference, v.tech.id, v.tech.display_name, f.ownership, v.newAsset ? null : s.id,
@@ -446,6 +464,7 @@ async function submit(link, fields, files, requestId) {
         v.store.oldDeviceGoesTo || null, v.store.oldSimBecomes || null, v.store.oldAiGoesTo || null, v.store.pwasModel || null,
         before, v.performed.toISOString(), f.notes, link ? link.id : null,
         f.clientId || null, f.capturedOffline, recorded,
+        v.store.removalReason || null, v.store.removalReasonOther || null,
       ]
     );
     const txId = rows[0].id;
@@ -463,7 +482,7 @@ async function submit(link, fields, files, requestId) {
     await audit.record(c, {
       actor: { userId: null, label: `Technician ${v.tech.display_name}` }, action: recorded ? "transaction.recorded" : "transaction.submitted", entityType: "transaction", entityId: txId,
       entityLabel: reference,
-      after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, reserved: v.reserve.length, capturedOffline: f.capturedOffline, ...(recorded ? { approval: "not needed (maintenance)" } : {}) },
+      after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, ...(v.store.removalReason ? { removalReason: REMOVAL_REASONS[v.store.removalReason] + (v.store.removalReasonOther ? `: ${v.store.removalReasonOther}` : "") } : {}), reserved: v.reserve.length, capturedOffline: f.capturedOffline, ...(recorded ? { approval: "not needed (maintenance)" } : {}) },
       requestId,
     });
     if (!recorded) {
@@ -477,4 +496,4 @@ async function submit(link, fields, files, requestId) {
   });
 }
 
-module.exports = { session, searchAssets, assetState, stock, offlinePack, submit, loadState, OPS_BY_CATEGORY };
+module.exports = { FREE_DEVICE, FREE_SIM, REMOVAL_REASONS, session, searchAssets, assetState, stock, offlinePack, submit, loadState, OPS_BY_CATEGORY };

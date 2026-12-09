@@ -159,11 +159,15 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
       return r.body.errors ? r.body.errors[0].message : r.body.message;
     };
     assert.match(await msg({ assetId: ids["900-02-001"], category: "gps", operation: "new", newDeviceId: ids.gpsFree2, newSimId: ids.simFree2 }), /already has a GPS installed/);
-    assert.match(await msg({ assetId: ids["900-02-001"], category: "gps", operation: "rem", oldDeviceGoesTo: "available" }), /also has a Dashcam installed/);
+    assert.match(await msg({ assetId: ids["900-02-001"], category: "gps", operation: "rem", removalReason: "inside_plant", oldDeviceGoesTo: "available" }), /also has a Dashcam installed/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "dashcam", operation: "cfg" }), /No Dashcam is installed/);
     // A new asset without a GPS installation cannot start with a weight sensor (one after a waiting GPS is tested in technicianTogether.test.js).
     assert.match(await msg({ newAssetNo: "NEW-0009", newAssetReason: "new_asset", newAssetChassis5: "AB123", category: "weight_sensor", operation: "new" }), /start with a GPS New installation/);
     assert.match(await msg({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "new" }), /already has a weight sensor/);
+    // Every removal needs a reason; "Other" needs it typed.
+    assert.match(await msg({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "rem" }), /Choose the reason for the removal/);
+    assert.match(await msg({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "rem", removalReason: "stolen" }), /Choose the reason for the removal/);
+    assert.match(await msg({ assetId: ids["900-02-001"], category: "weight_sensor", operation: "rem", removalReason: "other", removalReasonOther: "  " }), /Type the reason for the removal/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "gps", operation: "dev", newDeviceId: ids.gpsDefective, newSimId: ids.simFree2, oldDeviceGoesTo: "available", oldSimBecomes: "available" }), /no longer available/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "gps", operation: "sim", newSimId: ids.simPublicFree, oldSimBecomes: "available" }), /no longer available/);
     assert.match(await msg({ assetId: ids["900-02-002"], category: "gps", operation: "sim", newSimId: ids.simFree2 }), /Old SIM: choose Available or Defective/);
@@ -244,7 +248,9 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     const rows = await q("SELECT status, decided_at IS NOT NULL AS decided, decided_by_user_id, applied_changes FROM transactions WHERE operation = 'mnt'");
     assert.equal(rows.length, 4);
     assert.ok(rows.every((r) => r.status === "approved" && r.decided && r.decided_by_user_id === null && r.applied_changes.devices.length === 0));
-    assert.equal((await q("SELECT count(*)::int AS n FROM notifications"))[0].n, notifiedBefore, "approvers are not notified");
+    // Not sent for review: approvers only get "Maintenance recorded", for information.
+    const sent = await q("SELECT type, audience_permission FROM notifications ORDER BY created_at OFFSET $1", [notifiedBefore]);
+    assert.deepEqual(sent.map((n) => [n.type, n.audience_permission]), Array(4).fill(["operation.maintenance", "operations.approve"]));
     assert.equal((await q("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'transaction.recorded'"))[0].n, 4);
     assert.equal((await q("SELECT count(*)::int AS n FROM pwas_units WHERE asset_no = '900-02-001' AND removed_at IS NULL"))[0].n, 1, "the PWAS stays as it is");
 

@@ -13,6 +13,7 @@
     box.appendChild(ui.stat("id-card", data.stats.total.toLocaleString(), "Employees on record"));
     box.appendChild(ui.stat("circle-check", data.stats.active.toLocaleString(), "Active (in the latest file)", "green"));
     box.appendChild(ui.stat("circle-x", data.stats.missing.toLocaleString(), "No longer in the file", "slate"));
+    if (data.stats.added_in_app) box.appendChild(ui.stat("user-plus", data.stats.added_in_app.toLocaleString(), "Drivers added in the app (not in BQ EMP)", "amber"));
     var note = ui.clear(document.querySelector("[data-import-note]"));
     if (data.lastImport) {
       note.appendChild(el("div", { className: "inline-alert inline-alert--info" }, [ui.icon("file-check"), el("p", {}, [
@@ -38,7 +39,7 @@
         el("td", { className: "mono nowrap", text: e.idNumber || "–" }),
         el("td", { className: "mono nowrap", text: e.mobile || "–" }),
         el("td", {}, [e.currentAssets.length ? el("div", { className: "chip-row" }, e.currentAssets.map(function (n) { return el("span", { className: "chip mono", text: n }); })) : el("span", { className: "muted", text: "–" })]),
-        el("td", {}, [e.isActive ? ui.badge("Active", "success") : ui.badge("Not in latest file", "neutral")]),
+        el("td", {}, [e.addedInApp ? ui.badge("Added in the app", "warning") : e.isActive ? ui.badge("Active", "success") : ui.badge("Not in latest file", "neutral")]),
       ]));
     });
   }

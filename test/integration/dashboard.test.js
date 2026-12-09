@@ -83,6 +83,8 @@ describe("Sprint 6 - dashboard, notifications and duplicate drivers", { skip: !h
     const now = Date.now();
     const riyadhDayStart = Math.floor((now + 3 * 3600_000) / 86_400_000) * 86_400_000 - 3 * 3600_000;
     const performedAt = new Date(Math.max(now - 3600_000, Math.floor((riyadhDayStart + now) / 2))).toISOString();
+    // The technician link made in before() notified the System Administrator; start from a read bell.
+    await admin.post("/api/admin/notifications/read").send({}).expect(200);
     const res = await request(app).post("/api/technician/operations").set("X-Technician-Key", key)
       .field("technicianId", ids.tech).field("ownership", "company").field("performedAt", performedAt)
       .field("assetId", ids.a1).field("category", "gps").field("operation", "dev").field("newDeviceId", ids.stockGps).field("newSimId", ids.stockSim)

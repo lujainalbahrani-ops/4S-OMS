@@ -14,6 +14,9 @@ const CAT_LABEL = { gps: "GPS", dashcam: "Dashcam", weight_sensor: "Weight senso
 const OP_LABEL = { new: "New installation", sim: "SIM replacement", dev: "Device replacement", rem: "Removal", cfg: "Configuration", mnt: "Maintenance", ai: "Replace AI camera" };
 const GOES_TO = { available: "Available stock", maintenance: "Maintenance", defective: "Defective" };
 const SIM_TO = { available: "Available", defective: "Defective", public: "Public" };
+const { REMOVAL_REASONS } = require("./technicianForm.service");
+/** "Sold asset", or "Other: <typed reason>"; null when no reason was given (removals sent before 9 Dec 2026). */
+const removalReasonText = (r) => (r.removal_reason ? REMOVAL_REASONS[r.removal_reason] + (r.removal_reason === "other" && r.removal_reason_other ? `: ${r.removal_reason_other}` : "") : null);
 
 function opLabel(cat, op) {
   if (cat === "weight_sensor" && op === "new") return "Installation";
@@ -63,6 +66,7 @@ function summary(r) {
     returned: Boolean(r.is_returned),
     reversed: Boolean(r.was_reversed),
     recordedWithoutApproval: recordedWithoutApproval(r),
+    removalReason: removalReasonText(r),
   };
 }
 
@@ -183,4 +187,4 @@ async function photo(transactionId, photoId) {
   return rows[0];
 }
 
-module.exports = { list, get, photo, compare, SELECT, CAT_LABEL, opLabel, recordedWithoutApproval };
+module.exports = { removalReasonText, list, get, photo, compare, SELECT, CAT_LABEL, opLabel, recordedWithoutApproval };

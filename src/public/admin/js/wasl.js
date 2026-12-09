@@ -158,7 +158,6 @@
     var o = await global.ItsApi.get("/api/admin/wasl/overview");
     document.querySelector("[data-count-new]").textContent = o.counts.newInstallations ? String(o.counts.newInstallations) : "";
     document.querySelector("[data-count-exp]").textContent = o.counts.expiring ? String(o.counts.expiring) : "";
-    document.querySelector("[data-count-log]").textContent = o.counts.openForms ? String(o.counts.openForms) : "";
   }
 
   // ---- search box and Excel export of a tab (the export follows the search)
@@ -662,21 +661,33 @@
       cancelLabel: "Close",
       onSubmit: async function () {
         var v = sel.value;
+        var remarksOnly = v === w.status;
         await global.ItsApi.post("/api/admin/wasl/forms/" + id + "/status", { status: v, remarks: rem.value.trim() });
-        ui.toast(w.reference + " → " + v + (v === "OC Printed" ? " — process completed" : ""));
+        ui.toast(remarksOnly ? w.reference + " · remarks updated (still " + v + ")" : w.reference + " → " + v + (v === "OC Printed" ? " — process completed" : ""));
         render();
       },
     });
     var submit = d.dialog.querySelector("button[type=submit]");
-    var upd = function () { submit.disabled = sel.value === w.status; };
+    // Same status: the remarks alone can be updated; a new status may have remarks or not.
+    var blocked = function () { return sel.value === w.status && !rem.value.trim(); };
+    var remLabel = el("span", { className: "field__label" });
+    var upd = function () {
+      var same = sel.value === w.status;
+      submit.textContent = same ? "Save remarks" : "Update status";
+      remLabel.textContent = same ? "Remarks" : "Remarks (optional)";
+      submit.disabled = blocked();
+    };
     sel.addEventListener("change", upd);
-    new MutationObserver(function () { if (sel.value === w.status && !submit.disabled) submit.disabled = true; }).observe(submit, { attributes: true, attributeFilter: ["disabled"] });
+    rem.addEventListener("input", upd);
+    new MutationObserver(function () { if (blocked() && !submit.disabled) submit.disabled = true; }).observe(submit, { attributes: true, attributeFilter: ["disabled"] });
     d.body.appendChild(el("p", { className: "muted", text: "Truck " + w.assetNo + " · driver " + w.driver }));
-    d.body.appendChild(ui.field("New status", sel));
-    d.body.appendChild(ui.field("Remarks (optional)", rem));
+    d.body.appendChild(ui.field("Status", sel, "Keep the current status to update only the remarks."));
+    var remField = ui.field("Remarks", rem);
+    remField.replaceChild(remLabel, remField.querySelector(".field__label"));
+    d.body.appendChild(remField);
     d.body.appendChild(el("div", { className: "dialog__section", text: "Status history" }));
     d.body.appendChild(el("div", { className: "wasl-hist" }, w.history.slice().reverse().map(function (h) {
-      return el("div", {}, [statusBadge(h.status), " · " + ui.formatDateTime(h.at) + " · ", el("strong", { text: h.by || "—" }), h.remarks ? el("div", { className: "muted", text: "“" + h.remarks + "”" }) : null]);
+      return el("div", { "data-hist": h.remarksOnly ? "remarks" : "status" }, [statusBadge(h.status), h.remarksOnly ? el("span", { className: "muted", text: " remarks updated" }) : null, " · " + ui.formatDateTime(h.at) + " · ", el("strong", { text: h.by || "—" }), h.remarks ? el("div", { className: "muted", text: "“" + h.remarks + "”" }) : null]);
     })));
     upd();
   }

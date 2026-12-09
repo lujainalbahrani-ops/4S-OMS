@@ -24,6 +24,8 @@ async function record(client, { actor, action, entityType, entityId = null, enti
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [a.userId, String(a.label).slice(0, 200), action, entityType, entityId, entityLabel, reason, before, after, requestId]
   );
+  // Bell notifications for the entries that need someone's attention (same transaction).
+  await require("./alerts.service").onAudit(client, { actor: a, action, entityId, entityLabel, reason, after });
 }
 
 /** Paginated search of the audit log for the Audit Log screen. */

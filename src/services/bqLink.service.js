@@ -59,7 +59,7 @@ async function recordLink(c, { asset, typedNo, method, actor, syncRunId }) {
     what: `${changed ? `${typedNo} → ${asset.asset_no} (Asset No. changed)` : asset.asset_no} · linked to BQ FLEET`,
     before: [["Asset No.", typedNo], ["Asset type", asset.added_asset_type || "—"], ["Chassis (last 5)", asset.added_chassis_last5 || "—"], ["Plate", asset.added_plate || "—"]],
     after: [["Asset No.", asset.asset_no], ["Model", [asset.maker, asset.description].filter(Boolean).join(" · ") || "—"], ["Chassis (Full)", asset.chassis_full || "—"], ["Plate", plateOf(asset) || "—"], ["Model year", asset.model_year ? String(asset.model_year) : "—"]],
-    actor: { userId: actor.userId, label: `Linked by ${actor.label}` },
+    actor: { userId: actor.userId, label: `Linked by ${actor.label}` }, notify: false, // asset.bq_linked below tells Operators
   });
   await audit.record(c, {
     actor, action: "asset.bq_linked", entityType: "asset", entityId: asset.id, entityLabel: asset.asset_no,

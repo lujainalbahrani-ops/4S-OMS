@@ -273,3 +273,30 @@ test("a department / project can be added", async ({ page }) => {
   await expect(page.locator(`[data-department-row="${name}"]`)).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test("a driver who is not in BQ EMP can be added and assigned from the asset profile", async ({ page }) => {
+  const problems = collectProblems(page);
+  const db = require("../../src/config/db");
+  const suffix = Date.now().toString(36).slice(-5).toUpperCase();
+  const assetNo = "E2E-" + suffix;
+  const badge = "E2E" + suffix;
+  const { rows } = await db.query("INSERT INTO assets (asset_no, description) VALUES ($1, 'E2E TRUCK') RETURNING id", [assetNo]);
+  await db.closePool();
+  await signIn(page);
+  await page.goto("/admin/asset.html?id=" + rows[0].id);
+  await expect(page.locator("html")).toHaveAttribute("data-app-ready", "");
+  await page.locator("[data-assign-driver]").click();
+  await page.getByLabel("Search employees").fill(badge);
+  await expect(page.locator(".dialog .picker__empty")).toContainText("is not in the employee list");
+  await page.locator(".dialog [data-add-new-driver]").click();
+  await expect(page.locator(".dialog [data-new-driver=badge]")).toHaveValue(badge);
+  await page.screenshot({ path: "test-results/new-driver-dialog.png" });
+  await page.locator(".dialog [data-new-driver=iqama]").fill("1000000777");
+  await page.locator(".dialog [data-new-driver=name]").fill("E2E New Driver");
+  await page.locator(".dialog [data-new-driver=mobile]").fill("500000777");
+  await page.getByRole("button", { name: "Add driver & assign" }).click();
+  await expect(page.locator(".toast").last()).toContainText("E2E New Driver is now the driver");
+  await expect(page.locator(".dialog")).toHaveCount(0);
+  await expect(page.getByText(badge, { exact: true })).toBeVisible();
+  expect(problems).toEqual([]);
+});

@@ -122,9 +122,13 @@ describe("Sprint 4 - approvals and FMS Updates", { skip: !hasTestDatabase && NO_
     assert.match(old.removal_reason, /^Device replaced \(TX-/);
     assert.equal(old.removed_by_transaction_id, rep);
 
-    const rem = await submit({ assetId: ids["900-03-001"], category: "dashcam", operation: "rem", oldDeviceGoesTo: "maintenance", oldAiGoesTo: "available" });
+    const rem = await submit({ assetId: ids["900-03-001"], category: "dashcam", operation: "rem", removalReason: "sold_asset", oldDeviceGoesTo: "maintenance", oldAiGoesTo: "available" });
     await approve(rem).expect(200);
     assert.equal(await current("900-03-001", "dashcam"), undefined);
+    const gone = await one("SELECT removal_reason FROM installations WHERE removed_by_transaction_id = $1", [rem]);
+    assert.match(gone.removal_reason, /^Removed: Sold asset \(TX-/, "the technician's reason is kept on the removed installation");
+    const remTx = (await admin.get(`/api/admin/transactions/${rem}`).expect(200)).body.data;
+    assert.equal(remTx.removalReason, "Sold asset");
     assert.deepEqual([(await device(imei(21))).inventory_status, (await device("TSTAI0000001")).inventory_status], ["maintenance", "available"]);
     assert.equal((await one("SELECT status FROM sim_cards WHERE iccid = $1", [iccid(21)])).status, "public", "a Public SIM stays Public");
 

@@ -156,6 +156,33 @@ describe("Sprint 1 - master data", { skip: !hasTestDatabase && NO_DB_REASON }, (
       assert.equal(full.body.data.items[0].mobile, "966500000001");
     });
 
+    test("whoever may assign a driver may add one who is not in BQ EMP; an import never marks them inactive", async () => {
+      const bad = await operator.post("/api/admin/employees/drivers").send({ badge: "95001", fullName: "Test New Driver", idNumber: "123", mobile: "" }).expect(400);
+      assert.deepEqual(bad.body.errors.map((e) => e.field).sort(), ["idNumber", "mobile"]);
+      await operator.post("/api/admin/employees/drivers").send({ badge: "90001", fullName: "Someone", idNumber: "1000000099", mobile: "500000099" }).expect(400);
+      const res = await operator.post("/api/admin/employees/drivers").send({ badge: "95001", fullName: "Test New Driver", idNumber: "1000000095", mobile: "0500000095" }).expect(201);
+      assert.deepEqual(Object.keys(res.body.data).sort(), ["badge", "fullName", "id", "position"]);
+      const picker = await operator.get("/api/admin/employees/search?q=95001").expect(200);
+      assert.equal(picker.body.data[0].id, res.body.data.id);
+      const audit = await env.pool.query("SELECT after_json FROM audit_logs WHERE action = 'employees.driver_added'");
+      assert.equal(audit.rowCount, 1);
+      assert.ok(!/1000000095|966500000095/.test(JSON.stringify(audit.rows)), "no ID number or mobile in the audit log");
+      const list = await admin.get("/api/admin/employees?q=95001").expect(200);
+      assert.equal(list.body.data.items[0].addedInApp, true);
+      assert.equal(list.body.data.stats.added_in_app, 1);
+
+      // An import without the badge leaves the driver active; one with it takes the driver over.
+      const keep = buildXlsx([EMP_HEADER, [90001, 1000000001, "Test Driver One", 966500000001, "Senior Driver"], [90002, 2000000002, "Test Driver Two", 500000002, "Driver"]]);
+      await admin.post("/api/admin/employees/import").set("Content-Type", "application/octet-stream").send(keep).expect(201);
+      let row = (await env.pool.query("SELECT is_active, source_present FROM employees WHERE badge = '95001'")).rows[0];
+      assert.deepEqual(row, { is_active: true, source_present: false });
+      const take = buildXlsx([EMP_HEADER, [90001, 1000000001, "Test Driver One", 966500000001, "Senior Driver"], [90002, 2000000002, "Test Driver Two", 500000002, "Driver"], [95001, 1000000095, "Test New Driver", 500000095, "Driver"]]);
+      const t = await admin.post("/api/admin/employees/import").set("Content-Type", "application/octet-stream").send(take).expect(201);
+      assert.deepEqual([t.body.data.inserted, t.body.data.updated], [0, 1]);
+      row = (await env.pool.query("SELECT is_active, source_present FROM employees WHERE badge = '95001'")).rows[0];
+      assert.deepEqual(row, { is_active: true, source_present: true });
+    });
+
     test("Administration permissions are System Administrator only, in the database and in the code", async () => {
       const { rows } = await env.pool.query("SELECT code FROM permissions WHERE system_admin_only ORDER BY code");
       assert.deepEqual(rows.map((r) => r.code), [...SYSTEM_ADMINISTRATOR_ONLY].sort());

@@ -172,6 +172,7 @@ async function getAccessToken() {
   try {
     refreshToken = secretBox.decrypt(cred.encrypted_refresh_token);
   } catch {
+    await require("./alerts.service").googleBroken("The saved Google connection cannot be read (the encryption key changed).").catch(() => {});
     throw new AppError(409, "GOOGLE_RECONNECT_REQUIRED", "The saved Google connection cannot be read (the encryption key changed). Connect Google again.");
   }
   const token = await postForm(TOKEN_URL, {
@@ -183,6 +184,7 @@ async function getAccessToken() {
   if (!token.ok || !token.body.access_token) {
     if (token.body && token.body.error === "invalid_grant") {
       await db.query("UPDATE integration_credentials SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL", [cred.id]);
+      await require("./alerts.service").googleBroken("Google access was removed or has expired.").catch(() => {});
       throw new AppError(409, "GOOGLE_RECONNECT_REQUIRED", "Google access was removed or has expired. Connect Google again.");
     }
     throw new AppError(502, "GOOGLE_TOKEN_FAILED", "Google did not issue an access token. Try again later.");

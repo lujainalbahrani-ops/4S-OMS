@@ -98,6 +98,9 @@ module.exports = {
   async searchEmployees(req, res) {
     ok(res, await employees.search(req.validated.query.q));
   },
+  async addDriver(req, res) {
+    ok(res, await employees.addDriver(req.principal, req.body, req.id), 201);
+  },
   async importEmployees(req, res) {
     if (!Buffer.isBuffer(req.body) || !req.body.length) {
       throw AppError.validation([{ field: "file", message: "Choose the BQ EMP Excel file (.xlsx) to upload" }]);

@@ -348,6 +348,7 @@ async function runSync(principal, requestId) {
   } catch (err) {
     const message = err instanceof AppError ? err.message : "Unexpected error during the sync";
     await db.query("UPDATE sync_runs SET status = 'failed', completed_at = now(), error_summary = $2 WHERE id = $1", [runId, message.slice(0, 500)]);
+    await require("./alerts.service").fleetSyncFailed(message).catch(() => {});
     throw err;
   }
 }

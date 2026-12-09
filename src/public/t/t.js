@@ -14,6 +14,8 @@
   };
   var OP_LABEL = { new: "New installation", sim: "SIM replacement", dev: "Device replacement", rem: "Removal", cfg: "Configuration", mnt: "Maintenance", ai: "Replace AI camera" };
   var CAT_LABEL = { gps: "GPS", dashcam: "Dashcam", weight_sensor: "Weight sensor", pwas: "PWAS" };
+  // Why a device is removed: required on every Removal (same list as the server).
+  var REMOVAL_REASONS = [["inside_plant", "Going inside the plant"], ["removal_request", "Removal request received"], ["sold_asset", "Sold asset"], ["not_operational", "Asset not operational"], ["other", "Other"]];
   var DEVICE_GOES_TO = [["available", "Available stock"], ["maintenance", "Maintenance"], ["defective", "Defective"]];
   var SIM_BECOMES = [["available", "Available"], ["defective", "Defective"]];
   var MAX_PHOTOS = 10;
@@ -25,7 +27,7 @@
   var PACK_MAX_AGE_MS = 10 * 60 * 1000; // refresh the lists kept on the phone when older than this and online
   // pack: lists kept on the phone for offline use; outbox: operations recorded on this phone;
   // editing: the clientId of a saved operation loaded back into the form to fix it.
-  var state = { session: null, ownership: "company", asset: null, newAsset: null, category: "gps", op: null, pick: {}, disp: {}, pwasModel: "", photos: [], pack: null, outbox: [], online: global.navigator.onLine !== false, editing: null };
+  var state = { session: null, ownership: "company", asset: null, newAsset: null, category: "gps", op: null, pick: {}, disp: {}, pwasModel: "", removal: { reason: "", other: "" }, photos: [], pack: null, outbox: [], online: global.navigator.onLine !== false, editing: null };
 
   function el(tag, attrs, children) {
     var n = document.createElement(tag);
@@ -261,7 +263,7 @@
   }
 
   // ------------------------------------------------------------ operation
-  function resetOperation() { state.op = null; state.pick = {}; state.disp = {}; state.pwasModel = ""; }
+  function resetOperation() { state.op = null; state.pick = {}; state.disp = {}; state.pwasModel = ""; state.removal = { reason: "", other: "" }; }
 
   function renderOps() {
     var box = clear($("[data-ops]"));
@@ -271,7 +273,7 @@
       if (cat === "weight_sensor" && op === "new") label = "Installation";
       if (cat === "pwas" && op !== "mnt") label = op === "new" ? "Install" : "Remove";
       var wide = (cat === "dashcam" && op === "ai") || ((cat === "weight_sensor" || cat === "pwas") && op === "mnt");
-      box.appendChild(el("button", { type: "button", className: wide ? "tops__wide" : null, "aria-pressed": String(state.op === op), text: label, onclick: function () { state.op = op; state.pick = {}; state.disp = {}; box.classList.remove("tops--bad"); render(); } }));
+      box.appendChild(el("button", { type: "button", className: wide ? "tops__wide" : null, "aria-pressed": String(state.op === op), text: label, onclick: function () { state.op = op; state.pick = {}; state.disp = {}; state.removal = { reason: "", other: "" }; box.classList.remove("tops--bad"); render(); } }));
     });
   }
 
@@ -397,6 +399,21 @@
     if (cur.sim.profile === "public") return field(label, el("div", { className: "tcard tcard--solid", text: "Public — set automatically: this SIM has a Public profile and goes to a cancellation batch." }));
     return disposition("sim", label, SIM_BECOMES);
   }
+  /** Reason for the removal (required): a dropdown, and a text box when Other is chosen. */
+  function removalReason() {
+    var r = state.removal || (state.removal = { reason: "", other: "" });
+    var sel = el("select", { className: "tinput", "data-removal-reason": "" }, [el("option", { value: "", text: "Select the reason" })].concat(
+      REMOVAL_REASONS.map(function (o) { return el("option", { value: o[0], text: o[1], selected: r.reason === o[0] }); })
+    ));
+    var other = el("input", { className: "tinput", maxlength: "200", placeholder: "Type the reason", value: r.other || "", hidden: r.reason !== "other", "data-removal-other": "" });
+    sel.addEventListener("change", function () {
+      r.reason = sel.value; sel.classList.remove("tinput--bad");
+      other.hidden = r.reason !== "other";
+      if (!other.hidden) other.focus();
+    });
+    other.addEventListener("input", function () { r.other = other.value; other.classList.remove("tinput--bad"); });
+    return field("Reason for removal", el("div", { className: "tfield" }, [sel, other]), true);
+  }
   var short = function (x) { return "…" + String(x).slice(-4); };
 
   /** Stock kept on the phone, without the items already chosen in operations saved on this phone. */
@@ -445,6 +462,7 @@
     if (cat === "weight_sensor") {
       var ws = op === "new" ? "After approval, " + name + " will be recorded as having a weight sensor." + (!a.gps && gpsNewWaiting(a) ? " Installed together with the GPS (" + gpsNewWaiting(a).reference + "), which is approved first." : "") : op === "rem" ? "After approval, " + name + " will be recorded as having no weight sensor." : "Maintenance on the weight sensor of " + name + ". " + MNT_NOTE;
       box.appendChild(field("Weight sensor", el("div", { className: "tcard tcard--solid" }, [ws, el("div", { className: "tnote", text: "No serial number, inventory item or SIM card is needed." })])));
+      if (op === "rem") box.appendChild(removalReason());
       return;
     }
     if (cat === "pwas") {
@@ -460,6 +478,7 @@
         : op === "rem" ? "After approval, " + name + " will be recorded as having no PWAS."
           : "Maintenance on the PWAS of " + name + (a.pwas && a.pwas.model ? " (" + a.pwas.model + ")" : "") + ". " + MNT_NOTE;
       box.appendChild(field("PWAS", el("div", { className: "tcard tcard--solid", text: pw })));
+      if (op === "rem") box.appendChild(removalReason());
       return;
     }
     var cur = a[cat];
@@ -485,6 +504,7 @@
     }
     if (op === "rem") {
       box.appendChild(currentCard(cur));
+      box.appendChild(removalReason());
       box.appendChild(disposition("dev", "Removed device goes to", DEVICE_GOES_TO));
       box.appendChild(simDisposition(cur, "Removed SIM becomes"));
       if (cat === "dashcam" && cur.aiCamera) box.appendChild(disposition("ai", "Removed AI camera (" + cur.aiCamera + ") goes to", DEVICE_GOES_TO));
@@ -564,6 +584,11 @@
     if (state.op === "ai" && !state.pick.ai) errs.push("New AI camera: choose one");
     document.querySelectorAll("[data-disp]").forEach(function (g) { if (!state.disp[g.getAttribute("data-disp")]) { errs.push(g.parentNode.querySelector(".tlabel").textContent.replace(" *", "") + ": choose an option"); g.classList.add("tseg--bad"); } });
     if (state.category === "pwas" && state.op === "new" && !state.pwasModel) errs.push("Choose the PWAS model");
+    if (state.op === "rem") {
+      var rr = state.removal || {};
+      if (!rr.reason) { errs.push("Choose the reason for the removal"); var rs = $("[data-removal-reason]"); if (rs) rs.classList.add("tinput--bad"); }
+      else if (rr.reason === "other" && !String(rr.other || "").trim()) { errs.push("Type the reason for the removal"); var ro = $("[data-removal-other]"); if (ro) ro.classList.add("tinput--bad"); }
+    }
     var d = $("[data-date]").value;
     if (!d) errs.push("Enter the date performed");
     else if (new Date(d).getTime() > Date.now() + 5 * 60 * 1000) errs.push("Date performed cannot be in the future");
@@ -598,6 +623,10 @@
     add("oldSimBecomes", state.disp.sim);
     add("oldAiGoesTo", state.disp.ai);
     if (state.category === "pwas") add("pwasModel", state.pwasModel);
+    if (state.op === "rem" && state.removal) {
+      add("removalReason", state.removal.reason);
+      if (state.removal.reason === "other") add("removalReasonOther", String(state.removal.other || "").trim());
+    }
     add("performedAt", new Date($("[data-date]").value).toISOString());
     add("notes", $("[data-notes]").value.trim());
     var techSel = $("[data-tech]");
@@ -618,7 +647,7 @@
       // To load it back into the form if the server refuses it.
       form: {
         technicianId: techSel.value, ownership: state.ownership, assetId: state.asset ? state.asset.id : null, newAsset: state.newAsset,
-        category: state.category, op: state.op, pick: state.pick, disp: state.disp, pwasModel: state.pwasModel,
+        category: state.category, op: state.op, pick: state.pick, disp: state.disp, pwasModel: state.pwasModel, removal: state.removal,
         date: $("[data-date]").value, notes: $("[data-notes]").value,
       },
     };
@@ -836,6 +865,7 @@
     state.pick = f.pick || {};
     state.disp = f.disp || {};
     state.pwasModel = f.pwasModel || "";
+    state.removal = f.removal || { reason: "", other: "" };
     $("[data-date]").value = f.date || localDateValue(new Date());
     $("[data-notes]").value = f.notes || "";
     state.photos = (x.photos || []).map(function (p) {

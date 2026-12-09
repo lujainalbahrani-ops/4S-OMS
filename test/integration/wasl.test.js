@@ -175,11 +175,22 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     assert.deepEqual((await admin.get("/api/admin/wasl/new-installations").expect(200)).body.data, []);
     const log = (await admin.get("/api/admin/wasl/forms").expect(200)).body.data;
     assert.deepEqual(log.map((f) => [f.reference, f.assetNo, f.driver, f.status]), [["WF-0001", "007-91-001", "Test Driver One Renamed", "Exported"]]);
-    await admin.post(`/api/admin/wasl/forms/${out.id}/status`).send({ status: "Exported" }).expect(409);
+    // Same status with no remarks: nothing to save.
+    const same = await admin.post(`/api/admin/wasl/forms/${out.id}/status`).send({ status: "Exported" }).expect(400);
+    assert.match(same.body.errors[0].message, /already Exported: type the new remarks/);
     await admin.post(`/api/admin/wasl/forms/${out.id}/status`).send({ status: "Sent to IOT", remarks: "Sent to IOT support by email" }).expect(200);
+    // Same status with remarks: only the remarks are updated, and the audit log says so.
+    const kept = (await admin.post(`/api/admin/wasl/forms/${out.id}/status`).send({ status: "Sent to IOT", remarks: "IOT asked for the Istimara again" }).expect(200)).body.data;
+    assert.equal(kept.status, "Sent to IOT");
+    assert.equal((await admin.get("/api/admin/wasl/forms").expect(200)).body.data[0].lastRemark, "IOT asked for the Istimara again");
+    const remAudit = await q("SELECT before_json, after_json FROM audit_logs WHERE action = 'wasl.form_remarks'");
+    assert.deepEqual([remAudit[0].before_json.remarks, remAudit[0].after_json.remarks, remAudit[0].after_json.status], ["Sent to IOT support by email", "IOT asked for the Istimara again", "Sent to IOT"]);
     const f = (await admin.post(`/api/admin/wasl/forms/${out.id}/status`).send({ status: "OC Printed" }).expect(200)).body.data;
-    assert.deepEqual(f.history.map((h) => [h.status, h.remarks, h.by]), [["Exported", null, "Test Admin"], ["Sent to IOT", "Sent to IOT support by email", "Test Admin"], ["OC Printed", null, "Test Admin"]]);
-    assert.equal((await admin.get("/api/admin/wasl/forms").expect(200)).body.data[0].lastRemark, "Sent to IOT support by email");
+    assert.deepEqual(f.history.map((h) => [h.status, h.remarks, h.by, h.remarksOnly]), [
+      ["Exported", null, "Test Admin", false], ["Sent to IOT", "Sent to IOT support by email", "Test Admin", false],
+      ["Sent to IOT", "IOT asked for the Istimara again", "Test Admin", true], ["OC Printed", null, "Test Admin", false],
+    ]);
+    assert.equal((await admin.get("/api/admin/wasl/forms").expect(200)).body.data[0].lastRemark, "IOT asked for the Istimara again");
     const all = (await admin.get("/api/admin/wasl/trucks?q=007-91-001").expect(200)).body.data.items[0];
     assert.deepEqual(all.lastForm.reference, "WF-0001");
 
@@ -260,7 +271,7 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     // Forms log: by form, door number, driver, status or remark.
     assert.deepEqual((await get("/api/admin/wasl/forms")).map((f) => f.reference), ["WF-0003", "WF-0001"]);
     assert.deepEqual((await get("/api/admin/wasl/forms?q=wf-0001")).map((f) => f.reference), ["WF-0001"]);
-    assert.deepEqual((await get("/api/admin/wasl/forms?q=IOT%20email")).map((f) => f.reference), ["WF-0001"], "the latest remark is searched");
+    assert.deepEqual((await get("/api/admin/wasl/forms?q=Istimara%20again")).map((f) => f.reference), ["WF-0001"], "the latest remark is searched");
 
     // Expiring export: the truck and each document's status and expiry date; SN from 1.
     const exp = await xl("/api/admin/wasl/export/expiring");
@@ -284,7 +295,7 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     // Forms log export.
     const log = await xl("/api/admin/wasl/export/forms");
     assert.deepEqual(log.head, ["SN", "Form", "Door No.", "Driver", "Exported On", "Exported By", "Status", "Latest Remark"]);
-    assert.deepEqual(log.rows.map((r) => [r.SN, r.Form, r["Door No."], r.Status, r["Latest Remark"]]), [[1, "WF-0003", "007-91-004", "Exported", null], [2, "WF-0001", "007-91-001", "OC Printed", "Sent to IOT support by email"]]);
+    assert.deepEqual(log.rows.map((r) => [r.SN, r.Form, r["Door No."], r.Status, r["Latest Remark"]]), [[1, "WF-0003", "007-91-004", "Exported", null], [2, "WF-0001", "007-91-001", "OC Printed", "IOT asked for the Istimara again"]]);
     assert.deepEqual((await xl("/api/admin/wasl/export/forms?q=WF-0001")).rows.map((r) => [r.SN, r.Form]), [[1, "WF-0001"]]);
     // Status filter buttons of the log, on the list and the export.
     assert.deepEqual((await get("/api/admin/wasl/forms?status=OC%20Printed")).map((f) => f.reference), ["WF-0001"]);

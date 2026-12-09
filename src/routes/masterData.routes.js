@@ -21,6 +21,8 @@ function createMasterDataRouters() {
   employees.get("/", requirePermission(PERMISSIONS.EMPLOYEES_VIEW), validate(schemas.employeeQuery, "query"), c.listEmployees);
   // Driver picker on the asset profile: badge, name and position only (no personal data).
   employees.get("/search", requirePermission(PERMISSIONS.ASSETS_MANAGE), validate(schemas.employeeSearch, "query"), c.searchEmployees);
+  // Add a driver whose badge is not in BQ EMP: whoever may assign a driver.
+  employees.post("/drivers", requirePermission(PERMISSIONS.ASSETS_MANAGE), validate(schemas.driverCreate), c.addDriver);
   employees.get("/imports", requirePermission(PERMISSIONS.EMPLOYEES_IMPORT), c.listEmployeeImports);
   employees.post(
     "/import",

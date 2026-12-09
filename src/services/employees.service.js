@@ -66,6 +66,7 @@ function toDto(r, canSeePersonal) {
     mobile: canSeePersonal ? r.mobile : mask(r.mobile),
     isActive: r.is_active,
     inLatestFile: r.source_present,
+    addedInApp: !r.source_present && !!r.added_in_app_at,
     currentAssets: r.current_assets || [],
   };
 }
@@ -95,7 +96,7 @@ async function list(principal, { q, active, page = 1, pageSize = 50 } = {}) {
     params
   );
   const counts = await db.query(
-    "SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active)::int AS active, count(*) FILTER (WHERE NOT source_present)::int AS missing FROM employees"
+    "SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active AND source_present)::int AS active, count(*) FILTER (WHERE NOT source_present AND added_in_app_at IS NULL)::int AS missing, count(*) FILTER (WHERE NOT source_present AND added_in_app_at IS NOT NULL)::int AS added_in_app FROM employees"
   );
   const lastImport = await db.query(
     `SELECT b.file_name, b.uploaded_at, u.display_name AS uploaded_by FROM import_batches b LEFT JOIN users u ON u.id = b.uploaded_by_user_id
@@ -121,6 +122,46 @@ async function search(q, limit = 20) {
     [`${q}%`, `%${q}%`, q, limit]
   );
   return rows.map((r) => ({ id: r.id, badge: r.badge, fullName: r.full_name, position: r.position }));
+}
+
+/**
+ * Add a driver whose badge is not in BQ EMP (asset profile, assets.manage).
+ * Saved as not in the BQ EMP file (source_present false), so an import never marks
+ * them inactive; a later file with the same badge takes them over. ID number and
+ * mobile are personal data: never written to the audit log.
+ */
+async function addDriver(principal, input, requestId) {
+  const badge = text(input.badge).toUpperCase();
+  const fullName = text(input.fullName).replace(/\s+/g, " ");
+  const errors = [];
+  if (!/^[0-9A-Za-z-]{1,20}$/.test(badge)) errors.push({ field: "badge", message: badge ? "Badge No. may have letters, digits and - only (up to 20)" : "Badge No. is required" });
+  if (!fullName) errors.push({ field: "fullName", message: "Name is required" });
+  const idNumber = text(input.idNumber).slice(0, 40) || null;
+  if (!idNumber) errors.push({ field: "idNumber", message: "Iqama is required" });
+  else if (!/^\d{10}$/.test(idNumber)) errors.push({ field: "idNumber", message: "Iqama is 10 digits" });
+  const m = normalizeMobile(input.mobile);
+  if (!m.value) errors.push({ field: "mobile", message: "Mobile No. is required" });
+  else if (m.unusual) errors.push({ field: "mobile", message: "Mobile should look like 5XXXXXXXX" });
+  if (errors.length) throw AppError.validation(errors);
+  const position = text(input.position).slice(0, 120) || null;
+
+  return db.withTransaction(async (c) => {
+    const existing = await c.query("SELECT id, full_name, is_active FROM employees WHERE upper(badge) = $1", [badge]);
+    if (existing.rows[0]) {
+      const e = existing.rows[0];
+      throw AppError.validation([{ field: "badge", message: e.is_active
+        ? `Badge ${badge} is already in the list (${e.full_name}). Search for it instead.`
+        : `Badge ${badge} is already on record (${e.full_name}) but is no longer in the BQ EMP file.` }]);
+    }
+    const { rows } = await c.query(
+      `INSERT INTO employees (badge, full_name, id_number, mobile, position, is_active, source_present, added_in_app_at, added_in_app_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, true, false, now(), $6) RETURNING id, badge, full_name, position`,
+      [badge, fullName.slice(0, 200), idNumber, m.value, position, principal.userId]
+    );
+    const r = rows[0];
+    await audit.record(c, { actor: audit.actorOf(principal), action: "employees.driver_added", entityType: "employee", entityId: r.id, entityLabel: `${r.badge} ${r.full_name}`, after: { badge: r.badge, name: r.full_name, position: r.position, notInBqEmp: true }, requestId });
+    return { id: r.id, badge: r.badge, fullName: r.full_name, position: r.position };
+  });
 }
 
 /** Parse the workbook into validated rows (no database access). */
@@ -236,4 +277,4 @@ async function importFile(principal, { buffer, fileName }, requestId) {
   });
 }
 
-module.exports = { list, search, importFile, parseWorkbook, normalizeMobile };
+module.exports = { list, search, addDriver, importFile, parseWorkbook, normalizeMobile };

@@ -18,7 +18,7 @@ const TYPE_LABEL = {
 };
 
 /** Create a task inside the caller's transaction. */
-async function createTask(c, { type, assetId, transactionId = null, what, before = [], after = [], dispositions = [], actor }) {
+async function createTask(c, { type, assetId, transactionId = null, what, before = [], after = [], dispositions = [], actor, notify = true }) {
   const seq = (await c.query("SELECT nextval('fms_task_reference_seq') AS n")).rows[0].n;
   const reference = `FMS-${String(seq).padStart(6, "0")}`;
   const { rows } = await c.query(
@@ -26,6 +26,11 @@ async function createTask(c, { type, assetId, transactionId = null, what, before
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
     [reference, type, assetId, transactionId, String(what).slice(0, 500), JSON.stringify(before), JSON.stringify(after), JSON.stringify(dispositions), actor.label, actor.userId]
   );
+  // Bell: Operators (fms.confirm) have an FMS update to enter.
+  if (notify) {
+    const assetNo = (await c.query("SELECT asset_no FROM assets WHERE id = $1", [assetId])).rows[0].asset_no;
+    await require("./alerts.service").fmsTask(c, { id: rows[0].id, reference, assetNo, typeLabel: TYPE_LABEL[type] || type, what: String(what).slice(0, 300) });
+  }
   return { id: rows[0].id, reference };
 }
 

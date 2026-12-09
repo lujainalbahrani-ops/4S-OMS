@@ -184,7 +184,7 @@ async function get(id, principal = null) {
   // The current driver's details for the Driver card (personal data masked without employees.personal).
   const personal = Boolean(principal && (principal.permissions || []).includes("employees.personal"));
   const drv = (await db.query(
-    `SELECT e.id AS employee_id, e.position, e.mobile, e.id_number, e.source_present FROM driver_assignments da JOIN employees e ON e.id = da.employee_id
+    `SELECT e.id AS employee_id, e.position, e.mobile, e.id_number, e.source_present, (e.added_in_app_at IS NOT NULL) AS added_in_app FROM driver_assignments da JOIN employees e ON e.id = da.employee_id
       WHERE da.asset_id = $1 AND da.ended_at IS NULL`,
     [id]
   )).rows[0];
@@ -213,7 +213,7 @@ async function get(id, principal = null) {
     db.query("SELECT model, installed_at, removed_at, to_char(removal_date, 'YYYY-MM-DD') AS removal_date FROM pwas_units WHERE asset_no = upper(replace($1, ' ', '')) ORDER BY removed_at IS NULL DESC, installed_at DESC", [r.asset_no]),
     // Operations history (technician's name shown, decision 29 Nov 2026), newest first.
     db.query(
-      `SELECT t.id, t.reference, t.status, t.category, t.operation, t.technician_name, t.performed_at, t.decided_at, t.decision_reason, u.display_name AS decided_by,
+      `SELECT t.id, t.reference, t.status, t.category, t.operation, t.technician_name, t.performed_at, t.decided_at, t.decision_reason, t.removal_reason, t.removal_reason_other, u.display_name AS decided_by,
               EXISTS (SELECT 1 FROM operation_returns x WHERE x.transaction_id = t.id AND x.decision IS NULL) AS is_returned,
               EXISTS (SELECT 1 FROM operation_returns x WHERE x.transaction_id = t.id AND x.decision = 'reversed') AS was_reversed
          FROM transactions t LEFT JOIN users u ON u.id = t.decided_by_user_id
@@ -262,7 +262,7 @@ async function get(id, principal = null) {
       .sort((x, y) => order[x.document_type] - order[y.document_type])
       .map((d) => ({ type: d.document_type, month: d.exp_month, year: d.exp_year, expiryDate: d.expiry_date, expiryHijri: d.expiry_hijri, dateSource: d.date_source })),
     departmentHistory: deptHistory.rows.map((h) => ({ name: h.name, from: h.valid_from, to: h.valid_to, source: h.source, by: h.by_name })),
-    driverDetails: drv ? { position: drv.position || null, mobile: personal ? drv.mobile : maskTail(drv.mobile), idNumber: personal ? drv.id_number : maskTail(drv.id_number), personal, fromBqEmp: drv.source_present, assignedAssets: drvAssets.map((x) => ({ id: x.id, assetNo: x.asset_no, current: x.id === id })) } : null,
+    driverDetails: drv ? { position: drv.position || null, mobile: personal ? drv.mobile : maskTail(drv.mobile), idNumber: personal ? drv.id_number : maskTail(drv.id_number), personal, fromBqEmp: drv.source_present, addedInApp: !drv.source_present && drv.added_in_app, assignedAssets: drvAssets.map((x) => ({ id: x.id, assetNo: x.asset_no, current: x.id === id })) } : null,
     driverHistory: drivers.rows.map((d) => ({ badge: d.badge, fullName: d.full_name, from: d.assigned_at, to: d.ended_at, endReason: d.end_reason, source: d.source, by: d.by_name, endedBy: d.ended_by_name })),
     assetNoChanges: numberChanges.rows.map((n) => ({ from: n.old_asset_no, to: n.new_asset_no, at: n.changed_at, reason: n.reason })),
     equipment,
@@ -281,6 +281,7 @@ async function get(id, principal = null) {
       returned: o.is_returned,
       reversed: o.was_reversed,
       recordedWithoutApproval: o.status === "approved" && o.operation === "mnt" && !o.decided_by,
+      removalReason: tx.removalReasonText(o),
     })),
   };
 }
@@ -319,7 +320,7 @@ async function setDepartment(principal, id, { departmentId }, requestId, opts = 
     await fms.createTask(c, {
       type: "dept", assetId: id, what: `${asset.department_name || "No department"} → ${dept ? dept.name : "No department"}`,
       before: [["Department / project", asset.department_name || "None"]], after: [["Department / project", dept ? dept.name : "None"]],
-      actor: { userId: principal.userId, label: `Changed by ${actor.label}${how}` },
+      actor: { userId: principal.userId, label: `Changed by ${actor.label}${how}` }, notify: opts.notify !== false,
     });
     return null;
   }).then(() => get(id, principal));
@@ -369,11 +370,16 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
     // FMS Updates: the driver change, and the assets the driver was moved away from.
     const by = { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}${how}` };
     const prev = current.rows[0] ? `${current.rows[0].full_name} (${current.rows[0].badge})` : "No driver";
-    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → ${e.full_name} (${e.badge})`, before: [["Driver", prev]], after: [["Driver", `${e.full_name} (${e.badge})`]], actor: by });
+    const notify = opts.notify !== false;
+    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → ${e.full_name} (${e.badge})`, before: [["Driver", prev]], after: [["Driver", `${e.full_name} (${e.badge})`]], actor: by, notify });
+    // Bell: the employee is kept as the driver of several assets.
+    if (others.rows.length && cancelOthers === false && notify) {
+      await require("./alerts.service").duplicateDriver(c, { assetId: id, assetNo: asset.asset_no, driver: `${e.full_name} (${e.badge})`, others: others.rows.map((o) => o.asset_no), by: audit.actorOf(principal).label + how });
+    }
     if (others.rows.length && cancelOthers) {
       const otherIds = (await c.query("SELECT id, asset_no FROM assets WHERE asset_no = ANY($1::text[])", [others.rows.map((o) => o.asset_no)])).rows;
       for (const o of otherIds) {
-        await fms.createTask(c, { type: "driver", assetId: o.id, what: `${e.full_name} (${e.badge}) → No driver (moved to ${asset.asset_no})`, before: [["Driver", `${e.full_name} (${e.badge})`]], after: [["Driver", "No driver"]], actor: by });
+        await fms.createTask(c, { type: "driver", assetId: o.id, what: `${e.full_name} (${e.badge}) → No driver (moved to ${asset.asset_no})`, before: [["Driver", `${e.full_name} (${e.badge})`]], after: [["Driver", "No driver"]], actor: by, notify });
       }
     }
     await audit.record(c, {

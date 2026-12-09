@@ -20,6 +20,9 @@
     "role.deleted": ["Role deleted", "warning", "trash-2"],
     "technician.created": ["Technician added", "neutral", "hard-hat"],
     "technician.updated": ["Technician changed", "neutral", "hard-hat"],
+    "wasl.form_status": ["WASL form status changed", "neutral", "file-check"],
+    "wasl.form_remarks": ["WASL form remarks updated", "neutral", "pencil"],
+    "employees.driver_added": ["Driver added (not in BQ EMP)", "neutral", "user-plus"],
   };
 
   function fmt(v) {
