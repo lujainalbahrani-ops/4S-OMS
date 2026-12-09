@@ -47,7 +47,7 @@ code, .mono { font-family: var(--font-mono); font-size: 0.9em; font-variant-liga
   min-height: 38px; padding: 0 var(--space-4);
   border: 1px solid transparent; border-radius: var(--radius-md);
   font: inherit; font-size: var(--text-sm); font-weight: var(--weight-semibold);
-  line-height: 1; white-space: nowrap; cursor: pointer; text-decoration: none !important;
+  line-height: 1; white-space: nowrap; cursor: var(--cursor-click, pointer); text-decoration: none !important;
   transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast), color var(--transition-fast);
 }
 .btn:active:not(:disabled) { transform: translateY(1px); }
