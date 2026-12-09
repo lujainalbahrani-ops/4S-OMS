@@ -1,0 +1,84 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "h": 993,
+      "title": "Option A · Night launch (4:5)",
+      "w": 794,
+      "x": 0,
+      "y": 0
+    },
+    "OptionB.dc.html": {
+      "h": 1123,
+      "title": "Option B · Bin Quraya red",
+      "w": 794,
+      "x": 874,
+      "y": 0
+    },
+    "OptionC.dc.html": {
+      "h": 1123,
+      "title": "Option C · Light editorial",
+      "w": 794,
+      "x": 1748,
+      "y": 0
+    },
+    "OptionD.dc.html": {
+      "h": 1123,
+      "title": "Option D · Office & field split",
+      "w": 794,
+      "x": 2622,
+      "y": 0
+    },
+    "Phone.dc.html": {
+      "h": 430,
+      "title": "Component · Phone (technician app)",
+      "w": 210,
+      "x": 640,
+      "y": 1543
+    },
+    "Tablet.dc.html": {
+      "h": 400,
+      "title": "Component · Tablet (admin)",
+      "w": 560,
+      "x": 0,
+      "y": 1543
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-09T09:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "flyers": {
+      "kind": "title1",
+      "maxW": 3416,
+      "text": "4S-OMS launch flyer · options (A4)",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "parts": {
+      "kind": "title1",
+      "maxW": 850,
+      "text": "Shared device mockups",
+      "w": 240,
+      "x": 0,
+      "y": 1243
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Tablet.dc.html",
+    "Phone.dc.html",
+    "OptionB.dc.html",
+    "OptionC.dc.html",
+    "OptionD.dc.html"
+  ],
+  "pages": [],
+  "title": "4S-OMS Launch Flyer Options"
+}

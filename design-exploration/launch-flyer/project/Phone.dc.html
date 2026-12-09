@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>4S-OMS technician app on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 210px; height: 430px; box-sizing: border-box; padding: 7px; border-radius: 36px; background: #0b0b10; box-shadow: 0 0 0 2px #2b2b36, 0 30px 60px rgba(10, 8, 30, 0.5); font-family: 'Fira Sans', system-ui, sans-serif">
+<div style="position: relative; width: 100%; height: 100%; border-radius: 29px; overflow: hidden; box-sizing: border-box; padding: 30px 11px 12px; display: flex; flex-direction: column; gap: 7px; background: {{c.bg}}; color: {{c.text}}">
+<div style="position: absolute; top: 8px; left: 50%; width: 56px; height: 15px; margin-left: -28px; border-radius: 10px; background: #0b0b10"></div>
+<div style="display: flex; align-items: center; gap: 7px">
+<svg width="26" height="26" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5e0f0d"></stop><stop offset="0.5" stop-color="#b3221f"></stop><stop offset="1" stop-color="#f2594b"></stop></linearGradient></defs><rect width="120" height="120" rx="26" fill="url(#pg)"></rect><path d="M60 22c-15 0-27 12-27 27 0 19 27 49 27 49s27-30 27-49c0-15-12-27-27-27z" fill="#fff"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; font-weight: 700">New operation</span>
+<span style="font-size: 6.5px; color: {{c.muted}}">No sign-in needed · goes to approval</span>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 5px; font-size: 6.5px; padding: 4px 7px; border-radius: 8px; background: {{c.field}}; color: {{c.muted}}"><span style="width: 5px; height: 5px; border-radius: 3px; background: #22c55e"></span>Online · lists saved on this phone</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 7px; font-weight: 600">Technician *</span>
+<div style="font-size: 7.5px; padding: 6px 8px; border-radius: 7px; border: 1px solid {{c.line}}; background: {{c.field}}; display: flex; justify-content: space-between">Select your name<span>▾</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 7px; font-weight: 600">Asset ownership *</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 2px; border-radius: 8px; background: {{c.field}}; border: 1px solid {{c.line}}">
+<span style="font-size: 7px; text-align: center; padding: 4px; border-radius: 6px; background: linear-gradient(135deg, #7b5cf0, #3b82f6); color: #fff; font-weight: 600">Company asset</span>
+<span style="font-size: 7px; text-align: center; padding: 4px">Rental asset</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 7px; font-weight: 600">Asset No. *</span>
+<div style="font-size: 7.5px; padding: 6px 8px; border-radius: 7px; border: 1px solid {{c.line}}; background: {{c.field}}; color: {{c.muted}}">Type to search asset number…</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 7px; font-weight: 600">Device category *</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px">
+<span style="font-size: 6.5px; text-align: center; padding: 5px 1px; border-radius: 6px; background: linear-gradient(135deg, #7b5cf0, #3b82f6); color: #fff; font-weight: 600">GPS</span>
+<span style="font-size: 6.5px; text-align: center; padding: 5px 1px; border-radius: 6px; background: {{c.field}}; border: 1px solid {{c.line}}">Dashcam</span>
+<span style="font-size: 6.5px; text-align: center; padding: 5px 1px; border-radius: 6px; background: {{c.field}}; border: 1px solid {{c.line}}">Weight</span>
+<span style="font-size: 6.5px; text-align: center; padding: 5px 1px; border-radius: 6px; background: {{c.field}}; border: 1px solid {{c.line}}">PWAS</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 7px; font-weight: 600">Operation *</span>
+<div style="display: flex; gap: 3px; flex-wrap: wrap">
+<span style="font-size: 6.5px; padding: 4px 7px; border-radius: 10px; border: 1px solid #7b5cf0; color: {{c.accent}}; font-weight: 600">Installation</span>
+<span style="font-size: 6.5px; padding: 4px 7px; border-radius: 10px; border: 1px solid {{c.line}}">Removal</span>
+<span style="font-size: 6.5px; padding: 4px 7px; border-radius: 10px; border: 1px solid {{c.line}}">Maintenance</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 7px; font-weight: 600">Photos *</span>
+<div style="display: flex; gap: 4px">
+<div style="width: 36px; height: 36px; border-radius: 7px; background: linear-gradient(135deg, #5d6475, #2c313c)"></div>
+<div style="width: 36px; height: 36px; border-radius: 7px; background: linear-gradient(135deg, #6b6f7c, #3a3f4c)"></div>
+<div style="width: 36px; height: 36px; border-radius: 7px; border: 1px dashed {{c.line}}; display: flex; align-items: center; justify-content: center; font-size: 14px; color: {{c.muted}}">+</div>
+</div>
+</div>
+<div style="margin-top: auto; font-size: 8.5px; font-weight: 600; text-align: center; padding: 8px; border-radius: 9px; color: #fff; background: linear-gradient(135deg, #7b5cf0, #3b82f6)">Submit for approval</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true},"$preview":{"width":210,"height":430}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? true;
+    const c = dark
+      ? { bg: '#17161f', field: '#22202e', line: '#34304a', text: '#f1effa', muted: '#a29db8', accent: '#b9a6ff' }
+      : { bg: '#ffffff', field: '#f5f6fa', line: '#dfe2ea', text: '#15171f', muted: '#5b616b', accent: '#5b48d6' };
+    return { c };
+  }
+}
+</script>
+</body>
+</html>
