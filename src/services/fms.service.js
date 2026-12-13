@@ -69,13 +69,21 @@ const FROM = `FROM fms_tasks f JOIN assets a ON a.id = f.asset_id
                       WHERE r.fms_task_id = f.id AND r.decision IS NULL LIMIT 1) ret ON true`;
 const COLS = "f.*, a.asset_no, t.reference AS tx_reference, u.display_name AS confirmed_by, uc.display_name AS cancelled_by, ret.*";
 
-async function list({ status = "waiting", q, page = 1, pageSize = 50 } = {}) {
+// Filter by kind (13 Dec 2026): installations are the GPS / Dashcam operations approved in Approvals.
+const KIND_SQL = {
+  installation: "f.task_type IN ('gps_new', 'gps_rep', 'gps_rem', 'dc_new', 'dc_rep', 'dc_rem')",
+  driver: "f.task_type = 'driver'",
+  department: "f.task_type = 'dept'",
+};
+
+async function list({ status = "waiting", kind = null, q, page = 1, pageSize = 50 } = {}) {
   const where = [];
   const params = [];
   // Waiting includes the ones returned to the approver (they are not in the FMS yet); All shows everything.
   if (status === "waiting") where.push("f.status IN ('waiting', 'returned')");
   else if (status === "confirmed") where.push("f.status = 'confirmed'");
   else where.push("true");
+  if (KIND_SQL[kind]) where.push(KIND_SQL[kind]);
   if (q) {
     params.push(`%${q}%`);
     where.push(`(a.asset_no ILIKE $${params.length} OR f.what ILIKE $${params.length} OR f.triggered_by_label ILIKE $${params.length} OR u.display_name ILIKE $${params.length} OR f.reference ILIKE $${params.length} OR t.reference ILIKE $${params.length})`);
@@ -92,13 +100,40 @@ async function list({ status = "waiting", q, page = 1, pageSize = 50 } = {}) {
     `SELECT count(*) FILTER (WHERE status = 'waiting')::int AS waiting,
             min(created_at) FILTER (WHERE status = 'waiting') AS oldest_waiting,
             count(*) FILTER (WHERE status = 'returned')::int AS returned,
-            count(*) FILTER (WHERE status = 'confirmed' AND confirmed_at >= date_trunc('month', now()))::int AS confirmed_this_month
-       FROM fms_tasks`
+            count(*) FILTER (WHERE status = 'confirmed' AND confirmed_at >= date_trunc('month', now()))::int AS confirmed_this_month,
+            count(*) FILTER (WHERE status IN ('waiting', 'returned') AND ${KIND_SQL.installation})::int AS waiting_installation,
+            count(*) FILTER (WHERE status IN ('waiting', 'returned') AND ${KIND_SQL.driver})::int AS waiting_driver,
+            count(*) FILTER (WHERE status IN ('waiting', 'returned') AND ${KIND_SQL.department})::int AS waiting_department
+       FROM fms_tasks f`
   )).rows[0];
   return { total: total.rows[0].n, page, pageSize, stats, items: rows.map(dto) };
 }
 
-async function get(id) {
+const maskTail = (v, keep = 4) => (v ? `${"•".repeat(Math.max(0, String(v).length - keep))}${String(v).slice(-keep)}` : "");
+
+/**
+ * Driver change: the new driver's full details to enter in the FMS (13 Dec 2026): Badge, Name, ID and
+ * Phone, looked up from the employee list by the badge in "Name (BADGE)". ID and phone are personal data:
+ * shown in full to those who enter it in the FMS (fms.confirm) or may see it anyway (employees.personal),
+ * masked to the others.
+ */
+async function driverRows(rows, principal) {
+  const perms = (principal && principal.permissions) || [];
+  const full = perms.includes("fms.confirm") || perms.includes("employees.personal");
+  const out = [];
+  for (const row of rows || []) {
+    const m = row[0] === "Driver" && /^(.*) \(([0-9A-Za-z-]{1,20})\)$/.exec(String(row[1] || ""));
+    const e = m && (await db.query("SELECT badge, full_name, id_number, mobile FROM employees WHERE badge = $1", [m[2]])).rows[0];
+    if (!e) {
+      out.push(row);
+      continue;
+    }
+    out.push(["Badge", e.badge], ["Name", e.full_name], ["ID number", (full ? e.id_number : maskTail(e.id_number)) || "—"], ["Phone", (full ? e.mobile : maskTail(e.mobile)) || "—"]);
+  }
+  return out;
+}
+
+async function get(id, principal) {
   const { rows } = await db.query(
     `SELECT ${COLS}, t.technician_name, t.performed_at, t.notes,
             (SELECT count(*)::int FROM attachments x WHERE x.transaction_id = f.transaction_id) AS photo_count
@@ -110,7 +145,7 @@ async function get(id) {
   return {
     ...dto(r),
     before: r.before_rows,
-    after: r.after_rows,
+    after: r.task_type === "driver" ? await driverRows(r.after_rows, principal) : r.after_rows,
     dispositions: r.dispositions,
     technician: r.technician_name || null,
     performedAt: r.performed_at || null,

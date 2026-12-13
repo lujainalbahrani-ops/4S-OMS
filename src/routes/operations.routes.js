@@ -65,7 +65,7 @@ function createOperationsRouter() {
     const sumRow = (t) => [t.technician, ...operations.TYPE_COLS.map(([k]) => t[k]), t.total, t.approved, t.rejected, t.pending];
     const buf = buildWorkbook([
       { name: "Report", notes },
-      { name: "Summary", columns: sumCols, rows: summary.technicians.map(sumRow).concat(summary.technicians.length > 1 ? [sumRow(summary.total)] : []) },
+      { name: "Summary", columns: sumCols, rows: summary.technicians.map(sumRow).concat(summary.technicians.length > 1 ? [sumRow(summary.total)] : []), totalRow: summary.technicians.length > 1 },
       {
         name: "Operations",
         columns: [

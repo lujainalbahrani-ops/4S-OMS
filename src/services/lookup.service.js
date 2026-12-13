@@ -7,7 +7,7 @@ const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
 const assets = require("./assets.service");
 const { shown } = require("./simImport.service");
-const { deptKey } = require("./installationImport.service");
+const { createMatcher } = require("../utils/deptMatch");
 
 /**
  * AI Lookup (CR-13, confirmed 30 Nov 2026). Two lookups:
@@ -77,8 +77,11 @@ async function compare(c, kind, parsed) {
     [keys]
   )).rows.map((x) => [x.k, x]));
   const inAssetsModule = (await c.query("SELECT count(*)::int AS n FROM assets a WHERE EXISTS (SELECT 1 FROM installations i WHERE i.asset_id = a.id AND i.device_type = 'gps' AND i.removed_at IS NULL)")).rows[0].n;
-  const departments = new Map((await c.query("SELECT id, name, is_active FROM departments")).rows.map((d) => [deptKey(d.name), d]));
-  const aliases = new Map((await c.query("SELECT alias_key, canonical_name FROM department_aliases")).rows.map((a) => [a.alias_key, a.canonical_name]));
+  // Smart matching: aliases, the exact name, the name without "Project", and typos (utils/deptMatch).
+  const matchDept = createMatcher(
+    (await c.query("SELECT id, name, is_active FROM departments")).rows,
+    (await c.query("SELECT alias_key, canonical_name FROM department_aliases")).rows.map((a) => [a.alias_key, a.canonical_name])
+  );
   const badges = parsed.rows.map((r) => r.value).filter(Boolean);
   const employees = new Map((await c.query("SELECT id, badge, full_name, is_active FROM employees WHERE badge = ANY($1::text[])", [badges])).rows.map((e) => [e.badge, e]));
 
@@ -111,8 +114,12 @@ async function compare(c, kind, parsed) {
         problems.push({ row: r.row, assetNo: a.asset_no, value: "", reason: "Department is empty" });
         continue;
       }
-      const dk = deptKey(r.value);
-      const d = departments.get(dk) || (aliases.has(dk) ? departments.get(deptKey(aliases.get(dk))) : null);
+      const m = matchDept(r.value);
+      if (m && m.ambiguous) {
+        problems.push({ row: r.row, assetNo: a.asset_no, value: r.value, reason: `Could be ${m.ambiguous.join(" or ")}: write the full name` });
+        continue;
+      }
+      const d = m && m.department;
       if (!d) {
         problems.push({ row: r.row, assetNo: a.asset_no, value: r.value, reason: "Department / project not in the list" });
         continue;
@@ -125,7 +132,7 @@ async function compare(c, kind, parsed) {
         out.matching += 1;
         continue;
       }
-      differences.push({ row: r.row, assetId: a.id, assetNo: a.asset_no, systemValue: a.department || null, importedValue: d.name, departmentId: d.id });
+      differences.push({ row: r.row, assetId: a.id, assetNo: a.asset_no, systemValue: a.department || null, importedValue: d.name, departmentId: d.id, fileValue: m.how === "exact" ? null : r.value });
     } else {
       const badge = r.value.replace(/\s+/g, "");
       const e = employees.get(badge);
@@ -164,9 +171,9 @@ async function importFile(principal, kind, { buffer, fileName }, requestId) {
     );
     for (const d of cmp.differences) {
       await c.query(
-        `INSERT INTO lookup_differences (run_id, row_no, asset_id, asset_no, system_value, imported_value, target_department_id, target_employee_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [rows[0].id, d.row, d.assetId, d.assetNo, d.systemValue, d.importedValue, d.departmentId || null, d.employeeId || null]
+        `INSERT INTO lookup_differences (run_id, row_no, asset_id, asset_no, system_value, imported_value, target_department_id, target_employee_id, file_value)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [rows[0].id, d.row, d.assetId, d.assetNo, d.systemValue, d.importedValue, d.departmentId || null, d.employeeId || null, d.fileValue || null]
       );
     }
     await audit.record(c, { actor: audit.actorOf(principal), action: `lookup.${kind}_imported`, entityType: "lookup_run", entityId: rows[0].id, entityLabel: name, after: cmp.counts, requestId });
@@ -196,7 +203,7 @@ async function get(runId) {
   return {
     id: r.id, kind: r.kind, label: KIND[r.kind].label, fileName: r.file_name, uploadedAt: r.uploaded_at, uploadedBy: r.by, counts: r.summary, problems: r.problems,
     differences: diffs.map((d) => ({
-      id: d.id, row: d.row_no, assetId: d.asset_id, assetNo: d.asset_no, systemValue: d.system_value, importedValue: d.imported_value,
+      id: d.id, row: d.row_no, assetId: d.asset_id, assetNo: d.asset_no, systemValue: d.system_value, importedValue: d.imported_value, fileValue: d.file_value || null,
       status: d.status, appliedAt: d.applied_at, appliedBy: d.applied_by, note: d.applied_note,
     })),
   };

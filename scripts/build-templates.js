@@ -206,7 +206,7 @@ const TEMPLATES = {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 for (const [name, sheets] of Object.entries(TEMPLATES)) {
-  const buf = buildWorkbook(sheets, { mtime: MTIME });
+  const buf = buildWorkbook(sheets, { mtime: MTIME, sn: false });
   fs.writeFileSync(path.join(OUT_DIR, name), buf);
   console.log(`wrote ${path.relative(process.cwd(), path.join(OUT_DIR, name))} (${buf.length} bytes)`);
 }

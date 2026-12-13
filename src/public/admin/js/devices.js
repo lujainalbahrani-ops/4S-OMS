@@ -211,7 +211,8 @@
       cells.push(el("td", { className: "mono", text: d.assetNo || "–" }));
       if (state.type !== "ai_camera") cells.push(cfg);
       cells.push(el("td", {}, [ui.badge(inv[0], inv[1])]));
-      cells.push(el("td", { className: "muted", text: d.location || "–" }));
+      // Installed: the asset's Department / Project (changed on the asset only).
+      cells.push(el("td", { className: "muted", text: d.location || "–", title: d.locationFromAsset ? "Department / Project of " + (d.assetNo || "the asset") + ". Change it on the asset." : null }));
       cells.push(el("td", { className: "nowrap", text: ui.formatDate(String(d.since).slice(0, 10)) }));
       cells.push(el("td", { className: "table__actions" }, [moveBtn, action]));
       if (canManage()) {
@@ -432,7 +433,7 @@
     var v = { config: dev.configurationStatus, inv: dev.inventoryStatus };
     var inv = INV[dev.inventoryStatus] || [dev.inventoryStatus, "neutral"];
     var serial = el("input", { className: "input mono", maxlength: "40", autocomplete: "off", value: dev.serialNumber || "", "data-field": "serialNumber" });
-    var location = el("input", { className: "input", maxlength: "120", placeholder: "e.g. Dammam warehouse", value: dev.location || "", "data-field": "location", disabled: dev.inventoryStatus === "installed" });
+    var location = el("input", { className: "input", maxlength: "120", placeholder: dev.inventoryStatus === "installed" ? "–" : "e.g. Dammam warehouse", value: dev.location || "", "data-field": "location", disabled: dev.inventoryStatus === "installed" });
     var reason = el("input", { className: "input", maxlength: "300", placeholder: "e.g. Sent back from repair, tested OK", "data-field": "reason" });
     var summary = el("p", { className: "change-summary", "aria-live": "polite" });
     var submit;
@@ -496,11 +497,15 @@
         : "Reserved by a pending operation — released when it is approved or rejected." })
       : segmented([{ value: "available", label: "Available stock" }, { value: "maintenance", label: "Maintenance" }, { value: "defective", label: "Defective" }, { value: "retired", label: "Retired" }], v.inv, function (x) { v.inv = x; refresh(); });
     d.body.appendChild(el("div", { className: "field-spaced" }, [labelled("Inventory status", false, invControl)]));
+    // Installed: the location is the asset's Department / Project, changed on the asset.
+    var locHint = dev.inventoryStatus === "installed" ? el("span", { className: "field__hint", "data-location-hint": "" }, [
+      "The Department / Project of ", dev.assetNo ? el("strong", { text: dev.assetNo }) : "the asset", ". Change it on the asset; the device follows.",
+    ]) : null;
     if (dev.deviceType !== "gps") {
       var hint = dev.serialNeedsReview ? el("span", { className: "field__hint", text: "This serial was left empty by the import because it was on more than one IMEI. Enter the serial printed on this Dashcam." }) : null;
-      d.body.appendChild(el("div", { className: "form-row" }, [labelled(dev.deviceType === "ai_camera" ? "A.I Camera No." : "Serial number", dev.deviceType === "ai_camera", serial, hint), labelled("Location", false, location)]));
+      d.body.appendChild(el("div", { className: "form-row" }, [labelled(dev.deviceType === "ai_camera" ? "A.I Camera No." : "Serial number", dev.deviceType === "ai_camera", serial, hint), labelled("Location", false, location, locHint)]));
     } else {
-      d.body.appendChild(el("div", { className: "field-spaced" }, [labelled("Location", false, location)]));
+      d.body.appendChild(el("div", { className: "field-spaced" }, [labelled("Location", false, location, locHint)]));
     }
     d.body.appendChild(el("div", { className: "field-spaced" }, [labelled("Reason for change", true, reason)]));
     d.body.appendChild(summary);

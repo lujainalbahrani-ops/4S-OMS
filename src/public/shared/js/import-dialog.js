@@ -54,8 +54,9 @@
       if (/^\d{10,}$/.test(s)) s = "=\"" + s + "\"";
       return /[",\n\r]/.test(s) && s.charAt(0) !== "=" ? "\"" + s.replace(/"/g, "\"\"") + "\"" : s;
     };
-    var lines = [["Row"].concat(headers, lastHeader ? [lastHeader] : []).map(cell).join(",")];
-    rows.forEach(function (r) { lines.push([r.row].concat(r.values, lastHeader ? [lastValue(r)] : []).map(cell).join(",")); });
+    // SN numbers the rows of this download (1, 2, 3…); Row is the row in the imported file.
+    var lines = [["SN", "Row"].concat(headers, lastHeader ? [lastHeader] : []).map(cell).join(",")];
+    rows.forEach(function (r, i) { lines.push([i + 1, r.row].concat(r.values, lastHeader ? [lastValue(r)] : []).map(cell).join(",")); });
     var blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     var a = el("a", { href: URL.createObjectURL(blob), download: fileName });
     document.body.appendChild(a);

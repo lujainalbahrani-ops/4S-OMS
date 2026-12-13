@@ -12,8 +12,21 @@
   };
   var state = { kind: "department", runId: null };
 
-  function tile(value, label, tone) {
-    return el("div", { className: "result-tile" + (tone ? " result-tile--" + tone : "") }, [el("div", { className: "result-tile__value", text: Number(value || 0).toLocaleString() }), el("div", { className: "result-tile__label", text: label })]);
+  // A tile with a target (and something to show) is a button that scrolls to its table.
+  function tile(value, label, tone, target) {
+    var link = target && Number(value) > 0;
+    var t = el(link ? "button" : "div", { className: "result-tile" + (tone ? " result-tile--" + tone : "") + (link ? " result-tile--link" : ""), type: link ? "button" : undefined, title: link ? "Show in the table" : undefined }, [el("div", { className: "result-tile__value", text: Number(value || 0).toLocaleString() }), el("div", { className: "result-tile__label", text: label })]);
+    if (link) t.addEventListener("click", function () { goTo(target); });
+    return t;
+  }
+
+  function goTo(target) {
+    var section = document.querySelector("[data-section=" + target + "]");
+    if (!section) return;
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+    section.classList.remove("is-flash");
+    void section.offsetWidth; // restart the highlight
+    section.classList.add("is-flash");
   }
 
   function renderRun(run, message) {
@@ -26,7 +39,7 @@
     var open = run.differences.filter(function (x) { return x.status === "open"; });
     document.querySelector("[data-run-note]").textContent = run.fileName + " · " + ui.formatDateTime(run.uploadedAt) + (run.uploadedBy ? " by " + run.uploadedBy : "");
     if (message) box.appendChild(el("div", { className: "inline-alert inline-alert--warning stack-note" }, [ui.icon("triangle-alert"), el("p", {}, [message + " ", el("a", { className: "link", href: "/admin/drivers.html", text: "Open Duplicate Drivers" })])]));
-    var tiles = [tile(k.rowsRead, "Rows read"), tile(open.length, "Differences to confirm", open.length ? "warn" : null), tile(run.differences.length - open.length, "Confirmed", "ok"), tile(k.matching, "Already matching"), tile(k.problems, "Problems — not applied", k.problems ? "bad" : null), tile(k.onlyInFile, "Only in the file (ignored)")];
+    var tiles = [tile(k.rowsRead, "Rows read"), tile(open.length, "Differences to confirm", open.length ? "warn" : null, "differences"), tile(run.differences.length - open.length, "Confirmed", "ok", "differences"), tile(k.matching, "Already matching"), tile(k.problems, "Problems — not applied", k.problems ? "bad" : null, "problems"), tile(k.onlyInFile, "Only in the file (ignored)")];
     if (state.kind === "driver") tiles.push(tile(k.skippedEmpty, "Empty badge (skipped)"));
     box.appendChild(el("div", { className: "lookup-tiles" }, tiles));
 
@@ -34,7 +47,7 @@
     var canRun = global.ItsSession.can("lookup.run");
     var confirmAll = canRun ? el("button", { type: "button", className: "btn btn--primary btn--small", "data-confirm-all": "", text: "Confirm all (" + open.length + ")", disabled: !open.length }) : null;
     if (confirmAll) confirmAll.addEventListener("click", function () { openConfirmAll(run, open.length); });
-    box.appendChild(el("div", { className: "lookup-head" }, [el("div", { className: "dialog__section", text: "Differences" }), confirmAll]));
+    box.appendChild(el("div", { className: "lookup-head", "data-section": "differences" }, [el("div", { className: "dialog__section", text: "Differences" }), confirmAll]));
     var rows = run.differences.map(function (x) {
       var action = x.status === "open"
         ? (canRun ? el("button", { type: "button", className: "btn btn--secondary btn--small", "data-confirm": x.assetNo, text: "Confirm" }) : ui.badge("To confirm", "warning"))
@@ -43,7 +56,7 @@
       return el("tr", { "data-diff": x.assetNo }, [
         el("td", {}, [el("a", { className: "link mono", href: "/admin/asset.html?id=" + encodeURIComponent(x.assetId), text: x.assetNo })]),
         el("td", { className: "muted", text: x.systemValue || "None" }),
-        el("td", {}, [el("strong", { text: x.importedValue })]),
+        el("td", {}, [el("strong", { text: x.importedValue }), x.fileValue ? el("span", { className: "cell-sub", title: "Matched by name (short name, alias or typo)", text: "File says “" + x.fileValue + "”" }) : null]),
         el("td", { className: "table__actions" }, [action]),
       ]);
     });
@@ -53,7 +66,8 @@
     ])]));
 
     if (run.problems.length) {
-      box.appendChild(el("div", { className: "dialog__section", text: "Problems — not applied (" + run.problems.length + ")" }));
+      var exportProblems = el("a", { className: "btn btn--secondary btn--small", href: "/api/admin/lookups/" + encodeURIComponent(run.id) + "/problems/export", download: "" }, [ui.icon("download"), el("span", { text: "Export" })]);
+      box.appendChild(el("div", { className: "lookup-head", "data-section": "problems" }, [el("div", { className: "dialog__section", text: "Problems — not applied (" + run.problems.length + ")" }), exportProblems]));
       box.appendChild(el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact" }, [
         el("thead", {}, [el("tr", {}, ["Row", "Asset No.", KIND[state.kind].value + " in the file", "Reason"].map(function (h) { return el("th", { text: h }); }))]),
         el("tbody", {}, run.problems.slice(0, 500).map(function (p) {

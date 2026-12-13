@@ -107,6 +107,20 @@ function createLookupRouter() {
     ok(res, await lookup.importFile(req.principal, req.params.kind, { buffer: fileBody(req, "lookup"), fileName: fileName(req, "Lookup.xlsx") }, req.id), 201);
   });
   r.get("/:id", idParam("id", "Lookup not found"), async (req, res) => ok(res, await lookup.get(req.params.id)));
+  // The run's "Problems — not applied" table as Excel (13 Dec 2026), for whoever can view the run.
+  r.get("/:id/problems/export", idParam("id", "Lookup not found"), async (req, res) => {
+    const run = await lookup.get(req.params.id);
+    const value = run.kind === "driver" ? "Driver in the file" : "Department / project in the file";
+    const buf = buildWorkbook([{
+      name: "Problems",
+      columns: [{ header: "Row", width: 8 }, { header: "Asset No.", width: 14, kind: "text" }, { header: value, width: 30, kind: "text" }, { header: "Reason", width: 44 }],
+      rows: (run.problems || []).map((p) => [p.row, p.assetNo || "", p.value || "", p.reason || ""]),
+    }]);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${run.kind}-lookup-problems-${new Date(run.uploadedAt).toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buf);
+  });
   r.post("/:id/confirm-all", run, idParam("id", "Lookup not found"), async (req, res) => ok(res, await lookup.confirmAll(req.principal, req.params.id, req.id)));
   return r;
 }

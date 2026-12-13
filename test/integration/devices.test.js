@@ -180,6 +180,38 @@ describe("Sprint 2 - devices", { skip: !hasTestDatabase && NO_DB_REASON }, () =>
     assert.deepEqual(audit.rows.map((r) => r.reason), ["Screen broken"]);
   });
 
+  test("an installed device's location is its asset's Department / Project, changed on the asset only", async () => {
+    const one = async (sql, p) => (await env.pool.query(sql, p)).rows[0];
+    const depA = (await one("INSERT INTO departments (name) VALUES ('Test Yanbu Project') RETURNING id")).id;
+    const depB = (await one("INSERT INTO departments (name) VALUES ('Test MGS Project') RETURNING id")).id;
+    const asset = (await one("INSERT INTO assets (asset_no, description, department_id) VALUES ('901-77-001', 'TEST', $1) RETURNING id", [depA])).id;
+    const dev = (await one("INSERT INTO devices (device_type, imei, configuration_status, inventory_status, location_text) VALUES ('gps', $1, 'configured', 'installed', 'Old warehouse') RETURNING id", [imei(77)])).id;
+    await env.pool.query("INSERT INTO installations (asset_id, device_type, device_id, source) VALUES ($1, 'gps', $2, 'import')", [asset, dev]);
+    const shown = async () => (await operator.get(`/api/admin/devices?type=gps&q=${imei(77)}`).expect(200)).body.data.items[0];
+
+    let d = await shown();
+    assert.deepEqual([d.assetNo, d.location, d.locationFromAsset], ["901-77-001", "Test Yanbu Project", true], "the asset's Department / Project, not the old warehouse");
+    // Searching the location finds the device by its asset's department.
+    assert.ok((await operator.get("/api/admin/devices?type=gps&q=Yanbu").expect(200)).body.data.items.some((x) => x.id === dev));
+
+    // Changed on the asset: the device follows.
+    await admin.put(`/api/admin/assets/${asset}/department`).send({ departmentId: depB }).expect(200);
+    d = await shown();
+    assert.equal(d.location, "Test MGS Project");
+    await admin.put(`/api/admin/assets/${asset}/department`).send({ departmentId: null }).expect(200);
+    assert.equal((await shown()).location, null, "no department: shown as –");
+
+    // It cannot be changed on the device.
+    const res = await admin.patch(`/api/admin/devices/${dev}/status`).send({ location: "Somewhere else", reason: "Test move" }).expect(400);
+    assert.match(JSON.stringify(res.body), /Change it on the asset/);
+    const moved = (await admin.post("/api/admin/devices/location").send({ ids: [dev], location: "Somewhere else" }).expect(200)).body.data;
+    assert.equal(moved.moved, 0, "Change location skips installed devices");
+
+    // Not installed: its own stock location.
+    const stock = (await admin.post("/api/admin/devices").send({ deviceType: "gps", imei: imei(78), configurationStatus: "configured", location: "Test Dammam warehouse" }).expect(201)).body.data;
+    assert.deepEqual([stock.location, stock.locationFromAsset], ["Test Dammam warehouse", false]);
+  });
+
   test("Export to Excel: the current view or all devices of a type, IMEIs kept as text", async () => {
     const readXlsx = require("read-excel-file/node").default;
     const download = async (query) => {
@@ -189,7 +221,9 @@ describe("Sprint 2 - devices", { skip: !hasTestDatabase && NO_DB_REASON }, () =>
         r.on("end", () => cb(null, Buffer.concat(chunks)));
       }).expect(200);
       const [sheet] = await readXlsx(res.body);
-      return { name: res.headers["content-disposition"], rows: sheet.data };
+      // Every export starts with SN, numbering its own rows 1, 2, 3…
+      assert.deepEqual(sheet.data.map((r) => r[0]), ["SN", ...sheet.data.slice(1).map((_, i) => i + 1)]);
+      return { name: res.headers["content-disposition"], rows: sheet.data.map((r) => r.slice(1)) };
     };
     const all = await download("?type=dashcam");
     assert.deepEqual(all.rows[0], ["IMEI", "Serial number", "Configuration", "Inventory status", "Asset No.", "Location", "Since"]);

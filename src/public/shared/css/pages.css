@@ -698,6 +698,15 @@ a.hbar-link:hover .hbar__label { color: var(--color-danger); text-decoration: un
 .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lookup-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
 .lookup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-4) 0 var(--space-2); }
+.lookup-head { scroll-margin-top: calc(var(--space-6) * 2); border-radius: var(--radius-md); }
+.lookup-head.is-flash { animation: lookup-flash 1.4s ease-out; }
+@keyframes lookup-flash { 0%, 30% { background: var(--color-warning-bg); box-shadow: 0 0 0 6px var(--color-warning-bg); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .lookup-head.is-flash { animation: none; } }
+/* Summary tiles that open their table (AI Lookup). */
+.result-tile--link { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.result-tile--link:hover { border-color: var(--color-link); box-shadow: var(--shadow-sm); }
+.result-tile--link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.result-tile--link .result-tile__label::after { content: " ↓"; }
 /* ---- Sprint 7: WASL & TGA (form preview ported from the mockup) ---- */
 .wasl { border: 1px solid #9a9a9a; font-size: 12.5px; background: #fff; color: #1f2329; }
 .wasl .wt { font-size: 20px; font-weight: 700; text-align: center; padding: 12px; border-bottom: 1px solid #9a9a9a; }

@@ -7,7 +7,8 @@
 
   var ui = global.ItsUi;
   var el = ui.el;
-  var state = { status: "waiting", q: "", page: 1 };
+  var state = { status: "waiting", kind: "", q: "", page: 1 };
+  var KIND_LABEL = { "": "All types", installation: "Installations (from Approvals)", driver: "Driver changes", department: "Department / project changes" };
   var seq = 0;
   var TONE = { gps: "neutral", dashcam: "brand", asset: "warning" };
 
@@ -26,12 +27,21 @@
     ])]));
   }
 
+  // Waiting counts per type in the filter, so the operator sees where the work is.
+  function renderKinds(s) {
+    var n = { installation: s.waiting_installation, driver: s.waiting_driver, department: s.waiting_department };
+    document.querySelectorAll("[data-kind] option").forEach(function (o) {
+      o.textContent = KIND_LABEL[o.value] + (o.value && n[o.value] ? " · " + n[o.value] + " waiting" : "");
+    });
+  }
+
   function render(data) {
     renderStats(data.stats);
+    renderKinds(data.stats);
     document.querySelector("[data-count]").textContent = data.total.toLocaleString() + " shown";
     var body = ui.clear(document.querySelector("[data-body]"));
     if (!data.items.length) {
-      body.appendChild(ui.emptyState("circle-check", state.q ? "No entries match." : state.status === "waiting" ? "Nothing waiting — the FMS is up to date." : "No entries yet.", 6));
+      body.appendChild(ui.emptyState("circle-check", state.q ? "No entries match." : state.kind ? (state.status === "waiting" ? "No " + KIND_LABEL[state.kind].toLowerCase() + " waiting." : "No " + KIND_LABEL[state.kind].toLowerCase() + " yet.") : state.status === "waiting" ? "Nothing waiting — the FMS is up to date." : "No entries yet.", 6));
       return;
     }
     data.items.forEach(function (t) {
@@ -56,7 +66,7 @@
   function kv(rows) {
     return el("dl", { className: "kv-list" }, rows.reduce(function (acc, r) {
       acc.push(el("dt", { text: r[0] }));
-      acc.push(el("dd", { className: /IMEI|ICCID|Serial|AI camera/.test(r[0]) ? "mono" : null, text: r[1] }));
+      acc.push(el("dd", { className: /IMEI|ICCID|Serial|AI camera|Badge|ID number|Phone/.test(r[0]) ? "mono" : null, text: r[1] }));
       return acc;
     }, []));
   }
@@ -153,6 +163,7 @@
     var mine = ++seq;
     var p = new URLSearchParams({ status: state.status, page: String(state.page) });
     if (state.q) p.set("q", state.q);
+    if (state.kind) p.set("kind", state.kind);
     var data = await global.ItsApi.get("/api/admin/fms?" + p.toString());
     if (mine !== seq) return;
     render(data);
@@ -171,6 +182,11 @@
         document.querySelectorAll("[data-status]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
         reload();
       });
+    });
+    document.querySelector("[data-kind]").addEventListener("change", function (e) {
+      state.kind = e.target.value;
+      state.page = 1;
+      reload();
     });
     document.querySelector("[data-search]").addEventListener("input", ui.debounce(function (e) {
       state.q = e.target.value.trim();

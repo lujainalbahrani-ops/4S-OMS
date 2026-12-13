@@ -47,6 +47,12 @@
                 <button type="button" class="segmented__btn" aria-pressed="false" data-status="confirmed">Confirmed (log)</button>
                 <button type="button" class="segmented__btn" aria-pressed="false" data-status="all">All</button>
               </div>
+              <select class="input" data-kind aria-label="Type of update">
+                <option value="">All types</option>
+                <option value="installation">Installations (from Approvals)</option>
+                <option value="driver">Driver changes</option>
+                <option value="department">Department / project changes</option>
+              </select>
               <div class="input-wrap toolbar__search toolbar__search--wide"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Asset, change or operator…" data-search aria-label="Search FMS updates" /></div>
               <span class="muted toolbar__count" data-count></span>
             </div>

@@ -66,7 +66,7 @@ function createCancellationRouter() {
   r.post("/:id/export", manage, bid, async (req, res) => {
     const { batchNo, rows } = await cancellation.exportBatch(req.principal, req.params.id, req.id);
     const columns = [
-      { header: "#", width: 6 }, { header: "SIM Card", width: 24, kind: "text" }, { header: "SIM No", width: 18, kind: "text" },
+      { header: "SN", width: 6 }, { header: "SIM Card", width: 24, kind: "text" }, { header: "SIM No", width: 18, kind: "text" },
       { header: "SIM Type", width: 12 }, { header: "Service Profile", width: 16 }, { header: "SIM Status", width: 12 }, { header: "Activated sim card date", width: 22, kind: "date" },
     ];
     const sheet = (name, cat) => ({

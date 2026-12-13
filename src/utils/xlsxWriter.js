@@ -5,7 +5,8 @@ const { zipSync, strToU8 } = require("fflate");
 /**
  * Minimal .xlsx writer for exports and import templates.
  *
- * buildWorkbook([{ name, columns: [{ header, width, kind, list }], rows, notes }])
+ * buildWorkbook([{ name, columns: [{ header, width, kind, list }], rows, notes, totalRow }], { sn })
+ *   an SN column is added first on every table sheet (see withSn)
  *   kind "text"  -> cells stored as text, column formatted as Text (identifiers keep every digit)
  *   kind "date"  -> "YYYY-MM-DD" values stored as real Excel dates
  *   kind "general" (default) -> text or numbers as given
@@ -103,8 +104,28 @@ function notesSheet(lines) {
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>${rows}</sheetData></worksheet>`;
 }
 
+/**
+ * Every export starts with an SN column (decision 13 Dec 2026): 1, 2, 3… down the rows of
+ * that sheet as exported, so it always follows the export's own filter and order.
+ * Not added to notes sheets, to sheets that already number their rows ("SN" first),
+ * or when the call passes { sn: false } (import templates). A sheet with totalRow: true
+ * leaves its last row (a total) without a number.
+ */
+const SN_HEADERS = new Set(["SN"]);
+function withSn(sheet) {
+  if (sheet.notes || !sheet.columns || SN_HEADERS.has(String((sheet.columns[0] || {}).header).trim())) return sheet;
+  const rows = sheet.rows || [];
+  const numbered = sheet.totalRow && rows.length ? rows.length - 1 : rows.length;
+  return {
+    ...sheet,
+    columns: [{ header: "SN", width: 7, headerFill: (sheet.columns[0] || {}).headerFill }, ...sheet.columns],
+    rows: rows.map((row, i) => [i < numbered ? i + 1 : "", ...row]),
+  };
+}
+
 /** Returns the workbook as a Buffer. `mtime` fixes the zip dates (identical template builds). */
-function buildWorkbook(sheets, { mtime } = {}) {
+function buildWorkbook(sheets, { mtime, sn = true } = {}) {
+  if (sn) sheets = sheets.map(withSn);
   const ct = "application/vnd.openxmlformats-officedocument.spreadsheetml";
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const sheetName = (n) => esc(String(n).replace(/[\\/?*[\]:]/g, " ").slice(0, 31));

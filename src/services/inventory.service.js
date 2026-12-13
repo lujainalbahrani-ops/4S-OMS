@@ -40,7 +40,9 @@ function deviceDto(r) {
     configurationStatus: r.configuration_status,
     inventoryStatus: r.inventory_status,
     since: r.status_changed_at,
-    location: r.location_text,
+    // Installed: the asset's Department / Project (none shows "–"); otherwise where it is kept.
+    location: r.inventory_status === "installed" ? r.department_name || null : r.location_text || null,
+    locationFromAsset: r.inventory_status === "installed",
     notes: r.notes,
     // Filled by installations (installation sheet / Sprint 4).
     assetNo: r.asset_no || null,
@@ -71,6 +73,14 @@ function simDto(r) {
 }
 
 // ----------------------------------------------------------------- devices
+/**
+ * The asset a device is installed on now, with its Department / Project: the location of an
+ * installed device is its asset's (decision 13 Dec 2026). It is changed on the asset only and
+ * shows on the device at once; devices.location_text is for devices that are not installed.
+ */
+const INSTALLED_ON = `LEFT JOIN LATERAL (SELECT a.asset_no, dep.name AS department_name FROM installations i JOIN assets a ON a.id = i.asset_id
+                       LEFT JOIN departments dep ON dep.id = a.department_id
+                      WHERE (i.device_id = d.id OR i.ai_camera_id = d.id) AND i.removed_at IS NULL LIMIT 1) inst ON true`;
 const DEVICE_FILTERS = {
   installed: "d.inventory_status = 'installed'",
   stock: "d.inventory_status = 'available'",
@@ -87,17 +97,21 @@ async function listDevices({ type = "gps", filter, q, page = 1, pageSize = 50, a
   if (filter && DEVICE_FILTERS[filter]) where.push(DEVICE_FILTERS[filter]);
   if (q) {
     params.push(`%${q.replace(/\s+/g, "")}%`);
-    where.push(`(d.imei ILIKE $${params.length} OR d.serial_number ILIKE $${params.length} OR d.location_text ILIKE $${params.length})`);
+    // The location searched is the one shown: the asset's Department / Project when installed.
+    const p = `$${params.length}`;
+    where.push(`(d.imei ILIKE ${p} OR d.serial_number ILIKE ${p} OR (d.inventory_status <> 'installed' AND d.location_text ILIKE ${p})
+                 OR (d.inventory_status = 'installed' AND EXISTS (SELECT 1 FROM installations i JOIN assets a ON a.id = i.asset_id JOIN departments dep ON dep.id = a.department_id
+                      WHERE (i.device_id = d.id OR i.ai_camera_id = d.id) AND i.removed_at IS NULL AND dep.name ILIKE ${p})))`);
   }
   const whereSql = `WHERE ${where.join(" AND ")}`;
   if (all) {
-    const { rows } = await db.query(`SELECT d.*, inst.asset_no FROM devices d LEFT JOIN LATERAL (SELECT a.asset_no FROM installations i JOIN assets a ON a.id = i.asset_id WHERE (i.device_id = d.id OR i.ai_camera_id = d.id) AND i.removed_at IS NULL LIMIT 1) inst ON true ${whereSql} ORDER BY coalesce(d.imei, d.serial_number)`, params);
+    const { rows } = await db.query(`SELECT d.*, inst.asset_no, inst.department_name FROM devices d ${INSTALLED_ON} ${whereSql} ORDER BY coalesce(d.imei, d.serial_number)`, params);
     return rows.map(deviceDto);
   }
   const total = await db.query(`SELECT count(*)::int AS n FROM devices d ${whereSql}`, params);
   params.push(pageSize, (page - 1) * pageSize);
   const { rows } = await db.query(
-    `SELECT d.*, inst.asset_no FROM devices d LEFT JOIN LATERAL (SELECT a.asset_no FROM installations i JOIN assets a ON a.id = i.asset_id WHERE (i.device_id = d.id OR i.ai_camera_id = d.id) AND i.removed_at IS NULL LIMIT 1) inst ON true ${whereSql} ORDER BY d.created_at DESC, coalesce(d.imei, d.serial_number) LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT d.*, inst.asset_no, inst.department_name FROM devices d ${INSTALLED_ON} ${whereSql} ORDER BY d.created_at DESC, coalesce(d.imei, d.serial_number) LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
   const counts = await db.query(
@@ -243,6 +257,10 @@ async function updateDeviceStatus(principal, id, { configurationStatus, inventor
       const cur = (await c.query("SELECT * FROM devices WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!cur) throw AppError.notFound("Device not found");
       const locked = cur.inventory_status === "installed" || cur.inventory_status === "reserved";
+      // The location of an installed device is its asset's Department / Project: changed on the asset only.
+      if (cur.inventory_status === "installed" && location !== undefined && (cleanText(location, 120) || null) !== (cur.location_text || null)) {
+        throw AppError.validation([{ field: "location", message: "This device is installed: its location is the asset's Department / Project. Change it on the asset." }]);
+      }
       const next = {
         configuration_status: cur.device_type === "ai_camera" ? null : configurationStatus || cur.configuration_status,
         inventory_status: inventoryStatus || cur.inventory_status,

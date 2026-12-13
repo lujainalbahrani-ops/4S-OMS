@@ -98,7 +98,7 @@ describe("Sprint 6 - dashboard, notifications and duplicate drivers", { skip: !h
     const theirs = (await operator.get("/api/admin/notifications").expect(200)).body.data;
     assert.equal(theirs.items.length, 0, "operators cannot approve, so they are not notified");
     const after1 = (await admin.post("/api/admin/notifications/read").send({ id: mine.items[0].id }).expect(200)).body.data;
-    assert.deepEqual([after1.unread, after1.items[0].read], [0, true]);
+    assert.deepEqual([after1.unread, after1.items.length], [0, 0], "a read notification leaves the bell");
     await admin.post("/api/admin/notifications/read").send({ id: "nope" }).expect(404);
     const counts = (await admin.get("/api/admin/dashboard/counts").expect(200)).body.data;
     assert.deepEqual(counts, { approvals: 1, fms: 0, drivers: 1, offline: 0 });

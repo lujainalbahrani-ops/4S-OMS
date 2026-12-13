@@ -16,7 +16,8 @@ const notifications = require("./notifications.service");
  *     duplicate driver, BQ FLEET sync failed, Google connection stopped working.
  * Sent by the attention check (runChecks, every 15 minutes; each item once, see alert_marks):
  *   - operations waiting for approval and FMS updates not entered after 12 hours;
- *   - WASL forms at Sent to IOT for more than 12 hours;
+ *   - WASL forms in one status (Exported, Sent to IOT, Integration completed) for 24, 48,
+ *     72 hours and every further 24 hours; Sent to IOT also at 12 hours;
  *   - low stock (Available, unreserved, not installed) below LOW_STOCK;
  *   - Public SIMs waiting for a cancellation batch; batches exported but not sent after 12 hours;
  *   - once a day: operation cards and BQ FLEET documents expiring soon or expired.
@@ -32,11 +33,12 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const riyadhDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
 // ------------------------------------------------------------ from the audit log
+// The installation sheet (old installations data) is an administration import: System Administrator only (13 Dec 2026).
 const IMPORTS = {
   "devices.imported": ["devices.manage", "/admin/devices.html", "Devices import"],
   "sims.imported": ["sims.manage", "/admin/sims.html", "SIM cards import"],
   "pwas.imported": ["devices.manage", "/admin/devices.html", "PWAS import"],
-  "installations.imported": ["devices.manage", "/admin/devices.html", "Installation sheet import"],
+  "installations.imported": [notifications.ADMIN, "/admin/devices.html", "Installation sheet import"],
   "employees.imported": ["employees.import", "/admin/employees.html", "BQ EMP import"],
   "offline.imported": ["offline.manage", "/admin/offline.html", "Offline GPS report import"],
   "wasl.drivers_imported": ["wasl.manage", "/admin/wasl.html", "WASL drivers import"],
@@ -177,21 +179,46 @@ async function overdueFms(c) {
     (list) => ({ type: "fms.overdue", permission: "fms.confirm", link: "/admin/fms.html", title: `${plural(list.length, "FMS update")} not entered after ${OVERDUE_HOURS} hours`, body: list.map((r) => r.reference).slice(0, 20).join(", ") }));
 }
 
+/**
+ * WASL forms that have stayed in one status (decision 13 Dec 2026): an alert at 24, 48, 72
+ * hours and every further 24 hours while Exported, Sent to IOT or Integration completed;
+ * Sent to IOT also at 12 hours (12, 24, 48, 72…). OC Printed is the last step. Each alert
+ * replaces the form's previous one in the bell (notifications.service SOLVED).
+ */
+const WASL_EVERY_HOURS = 24;
+const WASL_EARLY_HOURS = { "Sent to IOT": 12 }; // an extra first alert before 24 hours
+const WASL_WAITING = ["Exported", "Sent to IOT", "Integration completed"];
+const WASL_FIRST_HOURS = Math.min(WASL_EVERY_HOURS, ...Object.values(WASL_EARLY_HOURS));
+/** The last alert point reached (hours), or 0 when none is due yet. */
+function waslReached(status, ageHours) {
+  if (ageHours >= WASL_EVERY_HOURS) return Math.floor(ageHours / WASL_EVERY_HOURS) * WASL_EVERY_HOURS;
+  const early = WASL_EARLY_HOURS[status];
+  return early && ageHours >= early ? early : 0;
+}
+const WASL_NEXT = {
+  Exported: "Send it to IOT, then update the status.",
+  "Sent to IOT": "Follow up with IOT, then update the status or the remarks.",
+  "Integration completed": "Print the operation card, then set the status to OC Printed.",
+};
 async function stuckWaslForms(c) {
   // Since when the form has had its current status (remarks updates do not count).
-  const { rows } = await c.query(
-    `SELECT f.id, f.reference, f.asset_no, s.since FROM wasl_forms f
+  const { rows: all } = await c.query(
+    `SELECT f.id, f.reference, f.asset_no, f.status, s.since, extract(epoch FROM now() - s.since) / 3600 AS age_hours
+       FROM wasl_forms f
        JOIN LATERAL (SELECT min(h.changed_at) AS since FROM wasl_form_status_history h
                       WHERE h.form_id = f.id AND h.status = f.status
                         AND h.changed_at > coalesce((SELECT max(h2.changed_at) FROM wasl_form_status_history h2 WHERE h2.form_id = f.id AND h2.status <> f.status), '-infinity')) s ON true
-      WHERE f.status = 'Sent to IOT' AND s.since < now() - make_interval(hours => $1) ORDER BY s.since`,
-    [OVERDUE_HOURS]
+      WHERE f.status = ANY($1::text[]) AND s.since <= now() - make_interval(hours => $2::int) ORDER BY s.since`,
+    [WASL_WAITING, WASL_FIRST_HOURS]
   );
-  const key = (r) => `${r.id}:${new Date(r.since).getTime()}`;
+  const rows = all.map((r) => ({ ...r, reached: waslReached(r.status, Number(r.age_hours)) })).filter((r) => r.reached > 0);
+  // One mark per form, status period and alert point: the next point is a new alert.
+  const key = (r) => `${r.id}:${new Date(r.since).getTime()}:${r.reached}`;
   await forgetExcept(c, "wasl.stuck", rows.map(key));
+  const hours = (r) => r.reached;
   await oneByOneOrSummary(c, await fresh(c, "wasl.stuck", rows, key),
-    (r) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", entityType: "wasl_form", entityId: r.id, title: `${r.reference} · ${r.asset_no} has been Sent to IOT for more than ${OVERDUE_HOURS} hours`, body: "Follow up with IOT, then update the status or the remarks." }),
-    (list) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", title: `${plural(list.length, "WASL form")} Sent to IOT for more than ${OVERDUE_HOURS} hours`, body: list.map((r) => r.reference).slice(0, 20).join(", ") }));
+    (r) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", entityType: "wasl_form", entityId: r.id, title: `${r.reference} · ${r.asset_no} has been ${r.status} for ${hours(r)} hours`, body: WASL_NEXT[r.status] }),
+    (list) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", title: `${plural(list.length, "WASL form")} waiting too long in the same status`, body: list.map((r) => `${r.reference} (${r.status}, ${hours(r)} h)`).slice(0, 20).join(", ") }));
 }
 
 const STOCK = [

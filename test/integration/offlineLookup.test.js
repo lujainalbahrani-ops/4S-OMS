@@ -143,7 +143,15 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     const run = (await upload(admin, "/api/admin/lookups/department/import", file, "dept.xlsx").expect(201)).body.data;
     assert.deepEqual([run.counts.differences, run.counts.matching, run.counts.onlyInFile, run.counts.problems], [2, 0, 2, 2]);
     assert.deepEqual(run.problems.map((p) => p.reason), ["Asset listed twice in the file", "Asset listed twice in the file"]);
-    const d1 = run.differences.find((x) => x.assetNo === "905-01-001");
+    // The problems table exports to Excel: SN, Row, Asset No., value in the file, Reason.
+    const xlsx = await admin.get(`/api/admin/lookups/${run.id}/problems/export`).buffer(true).parse((res, cb) => { const parts = []; res.on("data", (d) => parts.push(d)); res.on("end", () => cb(null, Buffer.concat(parts))); }).expect(200);
+    assert.match(xlsx.headers["content-type"], /spreadsheetml/);
+    assert.match(xlsx.headers["content-disposition"], /department-lookup-problems-/);
+    const sheet = (await require("read-excel-file/node").default(xlsx.body))[0].data;
+    assert.deepEqual(sheet[0], ["SN", "Row", "Asset No.", "Department / project in the file", "Reason"]);
+    assert.deepEqual(sheet.slice(1).map((r) => [r[0], r[2], r[4]]), [[1, "905-01-003", "Asset listed twice in the file"], [2, "905-01-003", "Asset listed twice in the file"]]);
+    await operator.get(`/api/admin/lookups/${run.id}/problems/export`).expect(403);
+    const d1 =run.differences.find((x) => x.assetNo === "905-01-001");
     assert.deepEqual([d1.systemValue, d1.importedValue], [ids.depA.name, ids.depB.name]);
     const after1 = (await admin.post(`/api/admin/lookups/differences/${d1.id}/confirm`).send({}).expect(200)).body.data;
     assert.equal(after1.differences.find((x) => x.id === d1.id).status, "applied");
@@ -159,6 +167,16 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     assert.deepEqual([runs[0].open, runs[0].applied], [0, 2]);
   });
 
+  test("Department Lookup matches short names, aliases and typos (MGS, Fabrocation, Ras Tanur), and shows what the file said", async () => {
+    await env.pool.query("INSERT INTO departments (name, sort_order) VALUES ('Salasil-FAB', 900), ('Fabrication', 901)");
+    const file = buildXlsx([["Asset No.", "Department"], ["905-01-001", "Ras Tanur"], ["905-01-002", "MGS"], ["905-01-003", "Fabrocation"]]);
+    const run = (await upload(admin, "/api/admin/lookups/department/import", file, "dept smart.xlsx").expect(201)).body.data;
+    assert.deepEqual(run.problems, []);
+    assert.deepEqual(run.differences.map((d) => [d.assetNo, d.importedValue, d.fileValue]), [
+      ["905-01-001", "Ras Tanura Project", "Ras Tanur"], ["905-01-002", "MGS Project", "MGS"], ["905-01-003", "Salasil-FAB", "Fabrocation"],
+    ]);
+  });
+
   test("Driver Lookup: empty badge skipped, unknown badge is a problem, a driver on another asset asks; Confirm all keeps both", async () => {
     const file = buildXlsx([["Asset No.", "Driver Badge"], ["905-01-002", 90071], ["905-01-001", ""], ["905-01-003", "99999"]]);
     const run = (await upload(admin, "/api/admin/lookups/driver/import", file, "drivers.xlsx").expect(201)).body.data;
@@ -171,6 +189,18 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     const kept = (await admin.post(`/api/admin/lookups/differences/${d.id}/confirm`).send({ cancelOthers: false }).expect(200)).body.data;
     assert.equal(kept.differences[0].note, "Also driver of 905-01-001 (kept)");
     assert.equal((await one("SELECT source FROM driver_assignments WHERE asset_id = $1 AND ended_at IS NULL", [ids.a2])).source, "ai_lookup");
+
+    // FMS update "Show details": the new driver's Badge, Name, ID and Phone; full for whoever confirms
+    // FMS updates (Operator), masked for View Only.
+    await env.pool.query("UPDATE employees SET id_number = '1000000071', mobile = '966500000071' WHERE badge = '90071'");
+    const task = await one("SELECT id FROM fms_tasks WHERE task_type = 'driver' AND asset_id = $1 ORDER BY created_at DESC LIMIT 1", [ids.a2]);
+    const shown = (await operator.get(`/api/admin/fms/${task.id}`).expect(200)).body.data;
+    assert.deepEqual(shown.after, [["Badge", "90071"], ["Name", "Test Driver Seventy-One"], ["ID number", "1000000071"], ["Phone", "966500000071"]]);
+    assert.deepEqual(shown.before, [["Driver", "No driver"]]);
+    await env.createUser({ email: "viewer@test.local", displayName: "Test Viewer", password: PW, roles: [ROLES.VIEWER] });
+    const viewer = await signIn("viewer@test.local");
+    const masked = (await viewer.get(`/api/admin/fms/${task.id}`).expect(200)).body.data;
+    assert.deepEqual(masked.after.slice(2), [["ID number", "••••••0071"], ["Phone", "••••••••0071"]]);
 
     const file2 = buildXlsx([["Asset No.", "Driver Badge"], ["905-01-003", "90071"]]);
     const run2 = (await upload(admin, "/api/admin/lookups/driver/import", file2, "drivers 2.xlsx").expect(201)).body.data;

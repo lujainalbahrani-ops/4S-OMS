@@ -206,6 +206,17 @@ describe("Sprint 4 - approvals and FMS Updates", { skip: !hasTestDatabase && NO_
     const types = (await q("SELECT task_type, what FROM fms_tasks WHERE task_type IN ('dept', 'driver') ORDER BY created_at"));
     assert.deepEqual(types.map((r) => r.task_type), ["dept", "driver"]);
     assert.match(types[1].what, /No driver → Test Driver Eleven \(90011\)/);
+
+    // Filter the waiting list by type (installations = approved operations, driver, department), with counts.
+    const kinds = {};
+    for (const kind of ["installation", "driver", "department"]) kinds[kind] = (await operator.get(`/api/admin/fms?kind=${kind}`).expect(200)).body.data;
+    assert.ok(kinds.installation.items.length >= 2 && kinds.installation.items.every((x) => /^(gps|dc)_/.test(x.type) && x.transactionId));
+    assert.deepEqual(kinds.driver.items.map((x) => x.type), ["driver"]);
+    assert.deepEqual(kinds.department.items.map((x) => x.type), ["dept"]);
+    const s = kinds.driver.stats;
+    assert.deepEqual([s.waiting_installation, s.waiting_driver, s.waiting_department], [kinds.installation.total, 1, 1]);
+    assert.equal((await operator.get("/api/admin/fms?kind=driver&status=confirmed").expect(200)).body.data.total, 0);
+    assert.ok((await operator.get("/api/admin/fms?kind=nonsense").expect(200)).body.data.total >= 4);
     await request(app).get("/api/admin/fms").expect(401);
   });
 });

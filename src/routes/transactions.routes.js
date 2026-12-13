@@ -54,11 +54,12 @@ function createFmsRouter() {
   r.get("/", async (req, res) => {
     const status = ["waiting", "confirmed", "all"].includes(req.query.status) ? req.query.status : "waiting";
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
-    ok(res, await fms.list({ status, q: String(req.query.q || "").trim().slice(0, 60), page }));
+    const kind = ["installation", "driver", "department"].includes(req.query.kind) ? req.query.kind : null;
+    ok(res, await fms.list({ status, kind, q: String(req.query.q || "").trim().slice(0, 60), page }));
   });
   r.get("/:id", async (req, res) => {
     if (!UUID.test(req.params.id)) throw AppError.notFound("FMS task not found");
-    ok(res, await fms.get(req.params.id));
+    ok(res, await fms.get(req.params.id, req.principal));
   });
   r.post("/:id/confirm", requirePermission(PERMISSIONS.FMS_CONFIRM), async (req, res) => {
     if (!UUID.test(req.params.id)) throw AppError.notFound("FMS task not found");

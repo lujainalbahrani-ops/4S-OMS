@@ -239,7 +239,9 @@ describe("Sprint 2 - SIM import", { skip: !hasTestDatabase && NO_DB_REASON }, ()
       }).expect(200);
       assert.match(res.headers["content-type"], /spreadsheetml/);
       const [sheet] = await readXlsx(res.body);
-      return { name: res.headers["content-disposition"], rows: sheet.data };
+      // Every export starts with SN, numbering its own rows 1, 2, 3…
+      assert.deepEqual(sheet.data.map((r) => r[0]), ["SN", ...sheet.data.slice(1).map((_, i) => i + 1)]);
+      return { name: res.headers["content-disposition"], rows: sheet.data.map((r) => r.slice(1)) };
     };
     // Operators may export (they view the inventory).
     const all = await download(operator, "?category=all");
