@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Mockup · WASL · Operation cards expiring · header filters</title>
+<!-- Design mock-up only (15 Dec 2026): status filters inside the table headers of
+     Operation card, Registration and MVPI. Fictional data. -->
+<style>
+  :root {
+    --primary: #5b48d6; --primary-50: #f4f1fe; --primary-100: #ebe6fd;
+    --text: #15171f; --muted: #5b616b; --border: #e6e8ec; --head-bg: #f7f7fb;
+    --danger: #b91c1c; --danger-bg: #fdecec; --warning: #8a6d00; --warning-bg: #fbf5d6;
+    --success: #15803d; --success-bg: #e8f6ee; --neutral-bg: #eef0f3;
+    --font: "Segoe UI Variable Text", "Segoe UI", "Fira Sans", system-ui, sans-serif;
+    --mono: "Fira Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: #f3f4fa; }
+  body { margin: 0; font-family: var(--font); color: var(--text); font-size: 14px;
+    background: radial-gradient(80% 60% at 100% 0%, #e4defc 0%, transparent 60%), linear-gradient(180deg, #eeedf9, #f3f4fa); padding: 28px 32px 40px; width: 1440px; }
+  .tabs { display: inline-flex; gap: 4px; padding: 6px; background: rgba(255,255,255,.6); border: 1px solid #e3e2f0; border-radius: 16px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border-radius: 11px; color: #3b3f48; font-size: 15px; }
+  .tab--on { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(16,20,28,.08); }
+  .count { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--neutral-bg); font-size: 12px; font-weight: 600; }
+  .card { background: rgba(255,255,255,.85); border: 1px solid #e7e6f2; border-radius: 22px; box-shadow: 0 8px 24px rgba(16,20,28,.06); overflow: visible; }
+  .toolbar { display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+  .search { flex: 0 0 420px; display: flex; align-items: center; gap: 10px; border: 1px solid #d9dbe2; border-radius: 12px; padding: 10px 14px; color: #8a8f99; background: #fff; }
+  .search svg { width: 18px; height: 18px; }
+  .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 11px; border-radius: 99px; background: var(--primary-50); border: 1px solid var(--primary-100); color: var(--primary); font-size: 13px; font-weight: 600; }
+  .chip span.x { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--primary); font-size: 12px; }
+  .clear-all { color: var(--primary); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .shown { margin-left: auto; color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid #d9dbe2; border-radius: 12px; background: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .btn svg { width: 18px; height: 18px; }
+  .note { padding: 14px 22px; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; }
+  th { position: relative; text-align: left; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #4b505a; font-weight: 600; padding: 14px 16px; background: var(--head-bg); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child { width: 52px; padding-left: 22px; }
+  td { padding: 13px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  td:first-child { padding-left: 22px; }
+  .cb { width: 18px; height: 18px; border: 1.5px solid #9aa0aa; border-radius: 4px; display: inline-block; background: #fff; vertical-align: middle; }
+  .cb--on { background: var(--primary); border-color: var(--primary); position: relative; }
+  .cb--on::after { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .door { font-family: var(--mono); color: #4f46e5; font-weight: 500; }
+  .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .b-danger { background: var(--danger-bg); color: var(--danger); }
+  .b-warning { background: var(--warning-bg); color: var(--warning); }
+  .b-success { background: var(--success-bg); color: var(--success); }
+  .b-neutral { background: var(--neutral-bg); color: #4b505a; }
+  .act { display: inline-block; padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; background: linear-gradient(135deg, #7b5cf0, #5f6ef2); color: #fff; white-space: nowrap; }
+  .act--busy { background: #f1f2f5; color: #8a8f99; border: 1px solid var(--border); }
+
+  /* the header filter */
+  .hf { display: inline-flex; align-items: center; gap: 6px; }
+  .hf__btn { position: relative; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 1px solid transparent; color: #8a8f99; }
+  .hf__btn svg { width: 15px; height: 15px; }
+  .hf__btn--idle { border-color: #dcdee5; background: #fff; }
+  .hf__btn--on { background: var(--primary); color: #fff; }
+  .hf__btn--open { background: var(--primary); color: #fff; box-shadow: 0 0 0 3px var(--primary-100); }
+  .hf__n { position: absolute; top: -7px; right: -8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: #fff; color: var(--primary); border: 1.5px solid var(--primary); font-size: 10.5px; font-weight: 700; display: grid; place-items: center; letter-spacing: 0; }
+  .menu { position: absolute; top: 46px; left: 8px; z-index: 5; width: 262px; background: #fff; border: 1px solid #e1e2ea; border-radius: 14px; box-shadow: 0 4px 12px rgba(16,20,28,.08), 0 24px 56px rgba(16,20,28,.16); padding: 8px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); font-size: 14px; }
+  .menu__title { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #4b505a; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+  .menu__title a { text-transform: none; letter-spacing: 0; color: var(--primary); font-weight: 600; font-size: 12.5px; }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 9px; }
+  .opt:hover, .opt--hover { background: var(--primary-50); }
+  .opt .n { margin-left: auto; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .menu__foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px 4px; margin-top: 6px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+  .menu__foot b { color: var(--text); }
+
+  /* callouts for the mockup */
+  .callouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+  .callout { background: rgba(255,255,255,.7); border: 1px dashed #b9b0f2; border-radius: 14px; padding: 14px 16px; font-size: 13.5px; color: #3b3f48; line-height: 1.5; }
+  .callout b { color: var(--primary); }
+  .tag { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; margin-right: 6px; }
+  .pin { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e11d74; color: #fff; font-size: 11.5px; font-weight: 700; box-shadow: 0 0 0 3px #fff; z-index: 6; letter-spacing: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="funnel" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="dl" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></symbol>
+</svg>
+
+<div class="tabs">
+  <div class="tab">New GPS installations</div>
+  <div class="tab tab--on">Operation cards expiring <span class="count">41</span></div>
+  <div class="tab">All trucks</div>
+  <div class="tab">WASL forms log</div>
+  <div class="tab">WASL drivers</div>
+  <div class="tab">WASL template</div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <div class="search"><svg><use href="#search"/></svg>Search door number, model or plate…</div>
+    <div class="chips" style="position:relative">
+      <span class="pin" style="left:-14px;top:-14px">3</span>
+      <span class="chip">Operation card: Expired <span class="x">✕</span></span>
+      <span class="chip">Registration: Expired, Expiring soon <span class="x">✕</span></span>
+      <a class="clear-all">Clear all</a>
+    </div>
+    <span class="shown">9 of 41 trucks</span>
+    <span class="btn"><svg><use href="#dl"/></svg>Export to Excel</span>
+  </div>
+  <div class="note">Operation cards expiring within 30 days, and already expired ones. Trucks 20 years or older (by M.Year) do not need an operation card and are not listed. Use the <svg style="width:13px;height:13px;vertical-align:-1px"><use href="#funnel"/></svg> beside a column title to filter by its status.</div>
+  <table>
+    <thead>
+      <tr>
+        <th><span class="cb"></span></th>
+        <th>Door No.</th>
+        <th>Model · M.Year</th>
+        <th>
+          <span class="pin" style="left:-6px;top:4px">1</span>
+          <span class="hf">Operation card <span class="hf__btn hf__btn--on"><svg><use href="#funnel"/></svg><span class="hf__n">1</span></span></span>
+        </th>
+        <th>
+          <span class="pin" style="left:-6px;top:4px">2</span>
+          <span class="hf">Registration <span class="hf__btn hf__btn--open"><svg><use href="#funnel"/></svg><span class="hf__n">2</span></span></span>
+          <div class="menu">
+            <div class="menu__title">Registration status <a>Clear</a></div>
+            <label class="opt"><span class="cb cb--on"></span><span class="badge b-danger">Expired</span><span class="n">6</span></label>
+            <label class="opt opt--hover"><span class="cb cb--on"></span><span class="badge b-warning">Expiring soon</span><span class="n">3</span></label>
+            <label class="opt"><span class="cb"></span><span class="badge b-success">Valid</span><span class="n">13</span></label>
+            <label class="opt"><span class="cb"></span><span class="badge b-neutral">No date</span><span class="n">5</span></label>
+            <div class="menu__foot"><span>Counts follow the other filters</span><b>9 shown</b></div>
+          </div>
+        </th>
+        <th>
+          <span class="hf">MVPI <span class="hf__btn hf__btn--idle"><svg><use href="#funnel"/></svg></span></span>
+        </th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="cb"></span></td><td class="door">007-12-104</td><td>TRACTOR HEAD · 2019</td>
+        <td><span class="badge b-danger">Expired</span><span class="sub">02 Nov 2026</span></td>
+        <td><span class="badge b-danger">Expired</span></td>
+        <td><span class="badge b-success">Valid</span></td>
+        <td style="text-align:right"><span class="act">Create WASL form</span></td>
+      </tr>
+      <tr>
+        <td><span class="cb"></span></td><td class="door">007-12-117</td><td>TRACTOR HEAD · 2020</td>
+        <td><span class="badge b-danger">Expired</span><span class="sub">19 Nov 2026</span></td>
+        <td><span class="badge b-warning">Expires in 12 days</span></td>
+        <td><span class="badge b-neutral">No date</span></td>
+        <td style="text-align:right"><span class="act act--busy">WASL request in progress</span></td>
+      </tr>
+      <tr>
+        <td><span class="cb"></span></td><td class="door">007-14-022</td><td>LOW BED · 2018</td>
+        <td><span class="badge b-danger">Expired</span><span class="sub">27 Nov 2026</span></td>
+        <td><span class="badge b-danger">Expired</span></td>
+        <td><span class="badge b-danger">Expired</span></td>
+        <td style="text-align:right"><span class="act">Create WASL form</span></td>
+      </tr>
+      <tr>
+        <td><span class="cb"></span></td><td class="door">007-15-310</td><td>TRACTOR HEAD · 2021</td>
+        <td><span class="badge b-danger">Expired</span><span class="sub">04 Dec 2026</span></td>
+        <td><span class="badge b-warning">Expires in 25 days</span></td>
+        <td><span class="badge b-warning">Expires in 9 days</span></td>
+        <td style="text-align:right"><span class="act">Create WASL form</span></td>
+      </tr>
+      <tr>
+        <td><span class="cb"></span></td><td class="door">007-16-048</td><td>DUMP TRUCK · 2017</td>
+        <td><span class="badge b-danger">Expired</span><span class="sub">11 Dec 2026</span></td>
+        <td><span class="badge b-danger">Expired</span></td>
+        <td><span class="badge b-success">Valid</span></td>
+        <td style="text-align:right"><span class="act">Create WASL form</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="callouts">
+  <div class="callout"><span class="tag">1</span><b>Filter in the header.</b> A funnel beside Operation card, Registration and MVPI. It turns purple with the number of statuses chosen when a filter is on. The All / Expired / Expiring soon buttons are no longer needed: Operation card's filter does that job.</div>
+  <div class="callout"><span class="tag">2</span><b>Status menu.</b> Tick one or more: Expired · Expiring soon · Valid · No date. Each shows how many trucks it would match. The table updates at once; Clear resets that column.</div>
+  <div class="callout"><span class="tag">3</span><b>Active filters above the table.</b> Each column's filter shows as a chip (✕ removes it), with Clear all. Filters combine (Operation card Expired <i>and</i> Registration Expired or Expiring soon), and Export to Excel follows them.</div>
+</div>
+</body>
+</html>

@@ -217,6 +217,11 @@ describe("Sprint 4 - approvals and FMS Updates", { skip: !hasTestDatabase && NO_
     assert.deepEqual([s.waiting_installation, s.waiting_driver, s.waiting_department], [kinds.installation.total, 1, 1]);
     assert.equal((await operator.get("/api/admin/fms?kind=driver&status=confirmed").expect(200)).body.data.total, 0);
     assert.ok((await operator.get("/api/admin/fms?kind=nonsense").expect(200)).body.data.total >= 4);
+    // Newest first, like the log: the department change came before the driver change.
+    const queue = (await operator.get("/api/admin/fms?status=waiting").expect(200)).body.data.items;
+    const times = queue.map((x) => new Date(x.createdAt).getTime());
+    assert.deepEqual(times, [...times].sort((x, y) => y - x), "the waiting list is newest first");
+    assert.ok(queue.findIndex((x) => x.type === "driver") < queue.findIndex((x) => x.type === "dept"));
     await request(app).get("/api/admin/fms").expect(401);
   });
 });

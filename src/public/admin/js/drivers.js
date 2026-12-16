@@ -6,7 +6,7 @@
   var ui = global.ItsUi;
   var el = ui.el;
   var END = { replaced: "replaced", duplicate_cancelled: "removed (duplicate drivers)", unassigned: "removed", ai_lookup: "changed by lookup", import: "changed by the installation sheet" };
-  var state = { q: "", departmentId: "" };
+  var state = { q: "", departmentId: "", dupQ: "" };
   var seq = 0;
   var dupData = null;
 
@@ -14,15 +14,24 @@
     return el("a", { className: "link mono", href: "/admin/asset.html?id=" + encodeURIComponent(a.assetId), text: a.assetNo });
   }
 
+  // The Duplicate drivers search: badge, driver name or any of the driver's asset numbers, anywhere in them.
+  function dupMatches(g) {
+    var q = state.dupQ.toLowerCase();
+    if (!q) return true;
+    return [g.badge, g.fullName].concat(g.assets.map(function (a) { return a.assetNo; })).some(function (v) { return String(v || "").toLowerCase().indexOf(q) !== -1; });
+  }
+
   function renderDuplicates(d) {
     dupData = d;
     document.querySelector("[data-count-duplicates]").textContent = d.total ? String(d.total) : "";
+    var shown = d.items.filter(dupMatches);
+    document.querySelector("[data-dup-count]").textContent = state.dupQ ? shown.length + " of " + d.items.length + " drivers" : d.items.length + " driver" + (d.items.length === 1 ? "" : "s");
     var body = ui.clear(document.querySelector("[data-dup-body]"));
-    if (!d.items.length) {
-      body.appendChild(ui.emptyState("circle-check", "No driver is assigned to more than one asset.", 5));
+    if (!shown.length) {
+      body.appendChild(d.items.length ? ui.emptyState("search", "No duplicate driver matches your search.", 5) : ui.emptyState("circle-check", "No driver is assigned to more than one asset.", 5));
       return;
     }
-    d.items.forEach(function (g) {
+    shown.forEach(function (g) {
       var btn = el("button", { type: "button", className: "btn btn--secondary btn--small", "data-inspect": g.badge, text: "Inspect" });
       btn.addEventListener("click", function () { inspect(g.employeeId); });
       body.appendChild(el("tr", { "data-dup-row": g.badge }, [
@@ -122,6 +131,7 @@
     if (params.get("departmentId")) { sel.value = params.get("departmentId"); state.departmentId = sel.value; }
     sel.addEventListener("change", function () { state.departmentId = sel.value; loadNoDriver().catch(function (err) { ui.toast(ui.errorText(err), "danger"); }); });
     document.querySelectorAll("[data-tab]").forEach(function (t) { t.addEventListener("click", function () { selectTab(t.getAttribute("data-tab")); }); });
+    document.querySelector("[data-dup-search]").addEventListener("input", function (e) { state.dupQ = e.target.value.trim(); if (dupData) renderDuplicates(dupData); });
     document.querySelector("[data-search]").addEventListener("input", ui.debounce(function (e) { state.q = e.target.value.trim(); loadNoDriver().catch(function () {}); }, 300));
     if (params.get("tab") === "nodriver") selectTab("nodriver");
     loadDuplicates().catch(function (err) { ui.toast(ui.errorText(err), "danger"); });

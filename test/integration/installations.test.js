@@ -122,7 +122,11 @@ describe("Installation sheet import", { skip: !hasTestDatabase && NO_DB_REASON }
     assert.deepEqual([rent.inBqFleet, rent.department.name, rent.dashcamInstalled], [false, "Rig Move", false]);
     assert.equal((await operator.get("/api/admin/assets?dashcam=yes").expect(200)).body.data.total, 2);
     assert.equal((await operator.get("/api/admin/assets?dashcam=no").expect(200)).body.data.total, 2);
-    assert.equal((await operator.get(`/api/admin/assets?q=${imei(21)}`).expect(200)).body.data.items[0].assetNo, "900-01-001");
+    // The search looks at the door number only, and finds part of it.
+    const search = async (q) => (await operator.get(`/api/admin/assets?q=${encodeURIComponent(q)}`).expect(200)).body.data.items.map((a) => a.assetNo);
+    assert.ok((await search("01-001")).includes("900-01-001"), "part of the door number finds the asset");
+    assert.deepEqual(await search(imei(21)), [], "an IMEI is not searched");
+    assert.deepEqual(await search("Rig Move"), [], "a department is not searched");
 
     const profile = (await operator.get(`/api/admin/assets/${ids["900-01-001"]}`).expect(200)).body.data;
     assert.deepEqual([profile.equipment.gps.imei, profile.equipment.gps.sim.iccid, profile.equipment.gps.installedOn, profile.equipment.gps.technician], [imei(1), iccid(1), "2025-03-15", "Tester"]);

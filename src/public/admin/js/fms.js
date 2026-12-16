@@ -17,14 +17,32 @@
     return n <= 0 ? "new today" : n + " day" + (n === 1 ? "" : "s") + " waiting";
   }
 
+  // A stat card as a button: picks its tab (if any) and scrolls down to the list.
+  function linkCard(card, status) {
+    var b = el("button", { type: "button", className: card.className + " stat--link", title: "Show in the list below" });
+    while (card.firstChild) b.appendChild(card.firstChild);
+    b.addEventListener("click", function () {
+      if (status && status !== state.status) setStatus(status);
+      document.querySelector("[data-list-card]").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return b;
+  }
+
   function renderStats(s) {
     var box = ui.clear(document.querySelector("[data-stats]"));
-    box.appendChild(ui.stat("clock", s.waiting.toLocaleString(), s.waiting ? "Waiting for FMS update · oldest " + days(s.oldest_waiting) : "Waiting for FMS update · the FMS is up to date", s.waiting ? "amber" : "green"));
-    box.appendChild(ui.stat("circle-check", s.confirmed_this_month.toLocaleString(), "Confirmed this month (all operators)", "green"));
-    box.appendChild(el("div", { className: "stat fms-stats__what" }, [el("div", {}, [
+    box.appendChild(linkCard(ui.stat("clock", s.waiting.toLocaleString(), s.waiting ? "Waiting for FMS update · oldest " + days(s.oldest_waiting) : "Waiting for FMS update · the FMS is up to date", s.waiting ? "amber" : "green"), "waiting"));
+    box.appendChild(linkCard(ui.stat("circle-check", s.confirmed_this_month.toLocaleString(), "Confirmed this month (all operators)", "green"), "confirmed"));
+    box.appendChild(linkCard(el("div", { className: "stat fms-stats__what" }, [el("div", {}, [
       el("div", { className: "stat__label", text: "What creates a task" }),
       el("div", { className: "fms-stats__list", text: "GPS installation / replacement / removal · Dashcam installation / replacement / removal · Driver change · Department / project change" }),
-    ])]));
+    ])]), null));
+  }
+
+  function setStatus(status) {
+    state.status = status;
+    state.page = 1;
+    document.querySelectorAll("[data-status]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-status") === status)); });
+    reload();
   }
 
   // Waiting counts per type in the filter, so the operator sees where the work is.
@@ -176,12 +194,7 @@
 
   global.addEventListener("its:ready", function () {
     document.querySelectorAll("[data-status]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        state.status = b.getAttribute("data-status");
-        state.page = 1;
-        document.querySelectorAll("[data-status]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        reload();
-      });
+      b.addEventListener("click", function () { setStatus(b.getAttribute("data-status")); });
     });
     document.querySelector("[data-kind]").addEventListener("change", function (e) {
       state.kind = e.target.value;

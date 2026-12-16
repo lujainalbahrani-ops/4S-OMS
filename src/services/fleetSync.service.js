@@ -103,9 +103,34 @@ function findHeader(rows) {
   return -1;
 }
 
-/** Locate the columns by header text; the expiry groups by their "EXP" headers. */
-function mapColumns(header) {
+const IS_EXP = /\bexp\b|\bexp\.|expiry/;
+const IS_EXP_DATE_ONLY = /^exp\.? ?date$/;
+const docTypeOf = (text) => (/mvpi|فحص/.test(text) ? "mvpi" : /operation|تشغيل/.test(text) ? "operation_card" : /registration|استمارة/.test(text) ? "registration" : null);
+
+/**
+ * The live sheet (15 Dec 2026) has two header rows: the document names
+ * ("Registration Exp.", "MVPI EXP.", "Operation Card EXP") merged over
+ * "M · Y · EXP. Date · EXP. Date", where the first EXP. Date is the Hijri date
+ * and the second the Gregorian one. Older copies have one row and one
+ * "EXP. Date" per document. The row holding bare "EXP. Date" cells is the
+ * column row; the row above it, if any, holds the document names.
+ */
+function findSubHeader(rows, headerIndex) {
+  for (const i of [headerIndex + 1, headerIndex]) {
+    if ((rows[i] || []).some((c) => IS_EXP_DATE_ONLY.test(norm(c)))) return i;
+  }
+  return headerIndex;
+}
+
+/**
+ * Locate the columns by header text and the expiry groups by their "EXP" cells.
+ * A run of adjacent EXP columns is one document: the last of them holds the
+ * Gregorian date (used), an earlier one the Hijri date; M and Y sit just before.
+ */
+function mapColumns(header, sub = header, labels = []) {
   const h = header.map(norm);
+  const s = sub.map(norm);
+  const l = labels.map(norm);
   const find = (re) => h.findIndex((x) => re.test(x));
   const cols = {
     sn: find(/^sn\b/),
@@ -119,21 +144,31 @@ function mapColumns(header) {
     color: find(/^colou?r\b/),
     serialReg: find(/^serial\b/),
   };
-  const expIdx = h.map((x, i) => (/\bexp\b|\bexp\.|expiry/.test(x) ? i : -1)).filter((i) => i >= 2);
+  // Runs of adjacent EXP columns, e.g. [13, 14] for "EXP. Date · EXP. Date".
+  const runs = [];
+  s.forEach((x, i) => {
+    if (i < 2 || !IS_EXP.test(x)) return;
+    const last = runs[runs.length - 1];
+    if (last && last[last.length - 1] === i - 1) last.push(i);
+    else runs.push([i]);
+  });
+  const found = runs.map((run) => {
+    const first = run[0];
+    const date = run[run.length - 1];
+    const g = { date, month: first - 2, year: first - 1 };
+    if (run.length > 1) g.hijri = first;
+    // The document name: in the EXP cells themselves, or in the merged name above the group.
+    const text = [...run.map((i) => s[i]), ...l.slice(g.month, date + 1)].join(" ");
+    return { g, type: docTypeOf(text) };
+  });
   const groups = {};
-  const used = new Set();
+  const unnamed = [];
   // Name the groups by their header text when it says which document it is; otherwise by order.
-  for (const i of expIdx) {
-    const x = h[i];
-    const type = /mvpi|فحص/.test(x) ? "mvpi" : /operation|تشغيل/.test(x) ? "operation_card" : /registration|استمارة/.test(x) ? "registration" : null;
-    if (type && !groups[type]) {
-      groups[type] = i;
-      used.add(i);
-    }
+  for (const f of found) {
+    if (f.type && !groups[f.type]) groups[f.type] = f.g;
+    else unnamed.push(f.g);
   }
-  const rest = expIdx.filter((i) => !used.has(i));
-  for (const type of DOC_TYPES) if (groups[type] === undefined && rest.length) groups[type] = rest.shift();
-  for (const type of DOC_TYPES) if (groups[type] !== undefined) groups[type] = { date: groups[type], month: groups[type] - 2, year: groups[type] - 1 };
+  for (const type of DOC_TYPES) if (!groups[type] && unnamed.length) groups[type] = unnamed.shift();
   return { cols, groups };
 }
 

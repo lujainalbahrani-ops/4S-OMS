@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
 const request = require("supertest");
 const { setupIsolatedDb } = require("../helpers/isolatedDb");
 const { buildXlsx } = require("../helpers/xlsx");
+const { buildWorkbook } = require("../../src/utils/xlsxWriter");
 const { createApp } = require("../../src/app");
 const { createSessionMiddleware } = require("../../src/config/session");
 const { ROLES } = require("../../src/auth/permissions");
@@ -17,7 +18,7 @@ const { imeiCheckOk } = require("../../src/services/deviceImport.service");
 /** Sprint 6 part 2: Offline GPS devices (CR-14) and AI Lookup (CR-13). Fictional data only. */
 const PW = "Test-pass-" + Math.random().toString(36).slice(2, 12) + "!";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-const OFF_HEAD = ["Asset No.", "Project / Department", "GPS IMEI", "SIM ICCID", "SIM No", "SIM Type", "Configuration Status", "Last Communication Date"];
+const OFF_HEAD = ["Asset No.", "Last Communication Date"];
 const imei = (n) => {
   const b = "35300000" + String(n).padStart(6, "0");
   for (let d = 0; d <= 9; d++) if (imeiCheckOk(b + d)) return b + d;
@@ -29,6 +30,7 @@ const ddmmyyyy = (daysAgo) => {
   const d = new Date(Date.parse(`${today}T00:00:00Z`) - daysAgo * 86400000);
   return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
 };
+const isoDay = (daysAgo) => ddmmyyyy(daysAgo).split("/").reverse().join("-");
 
 describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase && NO_DB_REASON }, () => {
   let env;
@@ -63,10 +65,10 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     for (const [k, no] of [["a1", "905-01-001"], ["a2", "905-01-002"], ["a3", "905-01-003"], ["a4", "905-01-004"]]) {
       ids[k] = (await one("INSERT INTO assets (asset_no, department_id) VALUES ($1, $2) RETURNING id", [no, ids.depA.id])).id;
     }
-    // a1–a3 have a GPS (Assets module); a4 has none.
+    // a1–a3 have a GPS (Assets module); a4 has none. a1 has a Public SIM; a2's GPS still needs configuration.
     for (const [k, n] of [["a1", 1], ["a2", 2], ["a3", 3]]) {
-      const d = (await one("INSERT INTO devices (device_type, imei, configuration_status, inventory_status) VALUES ('gps', $1, 'configured', 'installed') RETURNING id", [imei(n)])).id;
-      const s = (await one("INSERT INTO sim_cards (iccid, sim_category, profile, status) VALUES ($1, 'gps', 'm2mlight', 'available') RETURNING id", ["89966011000000000" + n])).id;
+      const d = (await one("INSERT INTO devices (device_type, imei, configuration_status, inventory_status) VALUES ('gps', $1, $2, 'installed') RETURNING id", [imei(n), n === 2 ? "requires_configuration" : "configured"])).id;
+      const s = (await one("INSERT INTO sim_cards (iccid, msisdn, sim_category, profile, status) VALUES ($1, $2, 'gps', $3, $4) RETURNING id", ["89966011000000000" + n, "96683000000000" + n, n === 1 ? "public" : "m2mlight", n === 1 ? "public" : "available"])).id;
       await q("INSERT INTO installations (asset_id, device_type, device_id, sim_card_id, source) VALUES ($1, 'gps', $2, $3, 'import')", [ids[k], d, s]);
     }
     const emp = async (b, n) => (await one("INSERT INTO employees (badge, full_name, is_active, source_present) VALUES ($1, $2, true, true) RETURNING id", [b, n])).id;
@@ -79,24 +81,41 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     if (uploads) fs.rmSync(uploads, { recursive: true, force: true });
   });
 
-  test("offline report: import with comparison, status updates with the Public SIM rule and proof, re-import", async () => {
+  test("offline report: two columns, details from the system, status updates with the Public SIM rule and proof, re-import", async () => {
+    // Only Asset No. and Last Communication Date are read; an extra column in the file is ignored.
     const r1 = buildXlsx([
-      OFF_HEAD,
-      ["905-01-001", "Jafurah", imei(1), "899660110000000001", "966830000000001", "Public", "Configured", `${ddmmyyyy(20)} 08:15`],
-      ["905-01-002", "", imei(9), "", "", "M2MLight", "Pending", ddmmyyyy(10)],
-      ["ZZ-404", "Logistics", "", "", "", "M2MLight", "", ddmmyyyy(3)],
-      ["905-01-003", "", "12345", "", "", "", "", ddmmyyyy(1)],
-      ["905-01-001", "", "", "", "", "", "", ddmmyyyy(1)],
+      [...OFF_HEAD, "SIM Type"],
+      ["905-01-001", `${ddmmyyyy(20)} 08:15`, "M2MLight"],
+      ["905-01-002", `${ddmmyyyy(10)} 14:30`, ""],
+      ["ZZ-404", `${ddmmyyyy(3)} 09:00`, ""],
+      ["905-01-004", `${ddmmyyyy(6)} 23:59:30`, ""],
+      ["905-01-003", ddmmyyyy(1), ""],
+      ["905-01-001", `${ddmmyyyy(1)} 10:00`, ""],
+      ["905-01-003", "", ""],
     ]);
     await upload(operator, "/api/admin/offline/import/preview", r1, "offline 1.xlsx").expect(403);
     const p = (await upload(admin, "/api/admin/offline/import/preview", r1, "offline 1.xlsx").expect(200)).body.data;
-    assert.deepEqual([p.newOffline, p.stillOffline, p.rejected, p.differs, p.unknownAsset], [3, 0, 2, 1, 1]);
-    assert.match(p.flaggedRows.find((x) => x.values[0] === "905-01-002").reason, new RegExp(`GPS in the system: ${imei(2)}`));
+    assert.deepEqual([p.newOffline, p.stillOffline, p.rejected, p.noGps, p.unknownAsset], [4, 0, 3, 1, 1]);
+    assert.deepEqual(p.missingColumns, []);
+    assert.deepEqual(p.rejectedRows.map((x) => x.reason), [
+      "Last Communication Date must be a date and time (DD/MM/YYYY HH:MM)",
+      "Asset listed twice (first on row 2)",
+      "Last Communication Date is empty",
+    ]);
+    assert.deepEqual(p.validSample[0].values, ["905-01-001", `${ddmmyyyy(20)} 08:15`, ids.depA.name, imei(1), "899660110000000001", "966830000000001", "Public", "Configured"], "the preview shows what the system fills in");
+    assert.deepEqual(p.flaggedRows.map((x) => [x.values[0], x.reason]), [["ZZ-404", "Asset not in the system"], ["905-01-004", "No GPS installed in the system"]]);
     const imp1 = (await upload(admin, "/api/admin/offline/import", r1, "offline 1.xlsx").expect(201)).body.data;
     let list = (await operator.get("/api/admin/offline").expect(200)).body.data;
-    assert.deepEqual([list.stats.offline, list.stats.over14, list.stats.over7, list.stats.public], [3, 1, 2, 1]);
+    assert.deepEqual([list.stats.offline, list.stats.over14, list.stats.over7, list.stats.public, list.stats.m2mlight], [4, 1, 2, 1, 1]);
     const c1 = list.items.find((x) => x.assetNo === "905-01-001");
-    assert.deepEqual([c1.department, c1.ageDays, c1.simType], ["Jafurah Project", 20, "public"], "the alias maps the department; the age comes from the last communication date");
+    assert.deepEqual(
+      [c1.department, c1.gpsImei, c1.simIccid, c1.simNo, c1.simType, c1.configuration, c1.ageDays, c1.lastCommRiyadh],
+      [ids.depA.name, imei(1), "899660110000000001", "966830000000001", "public", "configured", 20, `${isoDay(20)} 08:15:00`],
+      "GPS, SIM, SIM type, configuration and department come from the system; the file's SIM Type is ignored"
+    );
+    assert.equal(list.items.find((x) => x.assetNo === "905-01-002").configuration, "pending");
+    const c4 = list.items.find((x) => x.assetNo === "905-01-004");
+    assert.deepEqual([c4.systemFlag, c4.gpsImei, c4.simType, c4.lastCommRiyadh], ["no_gps", null, null, `${isoDay(6)} 23:59:30`]);
 
     // Public SIM: only "SIM replaced"; Back Online needs a proof picture; operators cannot update.
     const status = (agent, id, fields, withProof) => {
@@ -117,24 +136,25 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     await status(admin, c2.id, { status: "gps_removed", notes: "Truck sold" }).expect(200);
     await status(admin, c2.id, { status: "gps_removed" }).expect(409);
 
-    // Second report: 905-01-001 comes back (Offline again); ZZ-404 is missing → probably back online.
-    const r2 = buildXlsx([OFF_HEAD, ["905-01-001", "", imei(1), "", "", "M2MLight", "", ddmmyyyy(2)]]);
+    // Second report: 905-01-001 comes back (Offline again); 905-01-004 is refreshed; ZZ-404 is missing → probably back online.
+    // A real Excel date-time cell (14:40 is stored as a day fraction that reads back a hair short) and a text with AM/PM.
+    const r2 = buildWorkbook([{ name: "Offline GPS", columns: [{ header: "Asset No.", kind: "text" }, { header: "Last Communication Date", kind: "datetime" }], rows: [["905-01-001", `${isoDay(2)} 14:40`], ["905-01-004", `${ddmmyyyy(5)} 2:30 PM`]] }]);
     const imp2 = (await upload(admin, "/api/admin/offline/import", r2, "offline 2.xlsx").expect(201)).body.data;
-    assert.deepEqual([imp2.offlineAgain, imp2.probablyBackOnline], [1, 1]);
+    assert.deepEqual([imp2.offlineAgain, imp2.stillOffline, imp2.probablyBackOnline], [1, 1, 1]);
     assert.deepEqual(imp2.missing.map((m) => [m.assetNo, m.tick]), [["ZZ-404", true]]);
     const closed = (await admin.post(`/api/admin/offline/imports/${imp2.importId}/close-missing`).send({ caseIds: imp2.missing.map((m) => m.caseId) }).expect(200)).body.data;
     assert.equal(closed.closed, 1);
     list = (await operator.get("/api/admin/offline?tab=completed").expect(200)).body.data;
     assert.deepEqual(list.items.map((x) => [x.assetNo, x.status, x.fix]).sort(), [["905-01-001", "back_online", "sim_replaced"], ["905-01-002", "gps_removed", null], ["ZZ-404", "back_online", "not_in_report"]]);
     const open = (await operator.get("/api/admin/offline").expect(200)).body.data.items;
-    assert.deepEqual(open.map((x) => [x.assetNo, x.offlineAgain]), [["905-01-001", true]]);
+    assert.deepEqual(open.map((x) => [x.assetNo, x.offlineAgain, x.lastCommRiyadh]), [["905-01-004", false, `${isoDay(5)} 14:30:00`], ["905-01-001", true, `${isoDay(2)} 14:40:00`]]);
     assert.ok(imp1.importId);
 
     const file = await operator.get("/api/admin/offline/export?tab=completed").buffer(true).parse((res, cb) => { const parts = []; res.on("data", (d) => parts.push(d)); res.on("end", () => cb(null, Buffer.concat(parts))); }).expect(200);
     assert.match(file.headers["content-type"], /spreadsheetml/);
     const dash = (await operator.get("/api/admin/dashboard").expect(200)).body.data;
-    assert.deepEqual(dash.attention.offline, { total: 1, over14: 0, d8to14: 0, upto7: 1 });
-    assert.equal((await operator.get("/api/admin/dashboard/counts").expect(200)).body.data.offline, 1);
+    assert.deepEqual(dash.attention.offline, { total: 2, over14: 0, d8to14: 0, upto7: 2 });
+    assert.equal((await operator.get("/api/admin/dashboard/counts").expect(200)).body.data.offline, 2);
   });
 
   test("Department Lookup: differences, problems, confirm one and all (history source AI Lookup, FMS updates)", async () => {

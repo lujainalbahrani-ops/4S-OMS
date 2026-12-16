@@ -21,6 +21,9 @@ const { buildWorkbook } = require("../utils/xlsxWriter");
  *    the exported file, which is kept privately for downloading again).
  *  - WASL forms log: Exported → Sent to IOT → Integration completed → OC Printed, with
  *    remarks, user and time for every change.
+ *  - A WASL request is in progress while a truck's form is not yet OC Printed (15 Dec 2026):
+ *    no new form can be created for it, unless a GPS installation / replacement was approved
+ *    after that form (the truck is then back in New GPS installations).
  *  - WASL drivers: name, ID number (10 digits, 1 or 2 first), date of birth, mobile and
  *    the Iqama picture (personal data; the ID number is shown masked in lists).
  * Files (template, Iqama pictures, exported forms) are kept in the database (files.service).
@@ -45,7 +48,8 @@ const readFile = async (key) => (await fileStore.read(key)).buffer;
 const TRUCK_COLUMNS = `a.id, a.asset_no, a.maker, a.description, a.plate_no_en, a.model_year, a.use_text, a.serial_registration_no, a.department_id,
          gd.imei AS gps_imei,
          to_char(oc.expiry_date, 'YYYY-MM-DD') AS oc_date, to_char(rg.expiry_date, 'YYYY-MM-DD') AS reg_date, to_char(mv.expiry_date, 'YYYY-MM-DD') AS mvpi_date,
-         lf.reference AS last_form, lf.status AS last_form_status, lf.exported_at AS last_form_at`;
+         lf.reference AS last_form, lf.status AS last_form_status, lf.exported_at AS last_form_at,
+         af.reference AS active_form, af.status AS active_form_status`;
 const TRUCK_FROM = `
     FROM assets a
     LEFT JOIN installations gi ON gi.asset_id = a.id AND gi.device_type = 'gps' AND gi.removed_at IS NULL
@@ -53,7 +57,12 @@ const TRUCK_FROM = `
     LEFT JOIN asset_documents oc ON oc.asset_id = a.id AND oc.document_type = 'operation_card'
     LEFT JOIN asset_documents rg ON rg.asset_id = a.id AND rg.document_type = 'registration'
     LEFT JOIN asset_documents mv ON mv.asset_id = a.id AND mv.document_type = 'mvpi'
-    LEFT JOIN LATERAL (SELECT f.reference, f.status, f.exported_at FROM wasl_forms f WHERE f.asset_id = a.id ORDER BY f.exported_at DESC LIMIT 1) lf ON true`;
+    LEFT JOIN LATERAL (SELECT f.reference, f.status, f.exported_at FROM wasl_forms f WHERE f.asset_id = a.id ORDER BY f.exported_at DESC LIMIT 1) lf ON true
+    LEFT JOIN LATERAL (SELECT f.reference, f.status FROM wasl_forms f
+                        WHERE f.asset_id = a.id AND f.status <> 'OC Printed'
+                          AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.asset_id = a.id AND t.status = 'approved' AND t.category = 'gps'
+                                             AND t.operation IN ('new', 'dev') AND t.decided_at > f.exported_at)
+                        ORDER BY f.exported_at DESC LIMIT 1) af ON true`;
 const TRUCK_SELECT = `SELECT ${TRUCK_COLUMNS} ${TRUCK_FROM}`;
 
 function daysUntil(iso) {
@@ -82,6 +91,8 @@ function truckDto(r, opts) {
     use: r.use_text || null, serialReg: r.serial_registration_no || null, gpsImei: r.gps_imei || null,
     operationCard: ocInfo(r, opts), registration: docInfo(r.reg_date, opts.warnDays), mvpi: docInfo(r.mvpi_date, opts.warnDays),
     lastForm: r.last_form ? { reference: r.last_form, status: r.last_form_status, at: r.last_form_at } : null,
+    // A WASL request in progress (form not yet OC Printed): no new form until it is completed.
+    activeForm: r.active_form ? { reference: r.active_form, status: r.active_form_status } : null,
   };
 }
 
@@ -125,14 +136,29 @@ async function trucks({ q = null, departmentId = null } = {}) {
   return { total, items: rows.map((r) => truckDto(r, opts)) };
 }
 
-/** Operation cards expiring within the warning window, and expired ones (exempt trucks left out). */
-const EXPIRING_TONES = { expired: ["danger"], soon: ["warning"] };
-async function expiring({ departmentId = null, q = null, status = null } = {}) {
+/**
+ * Operation cards expiring within the warning window, and expired ones (exempt trucks left out).
+ * filters (header filters of the tab, 15 Dec 2026): { oc, reg, mvpi }, each a list of statuses
+ * (expired · soon · valid · none); an empty list keeps every status of that document.
+ * status (older links): "expired" or "soon" narrows the operation card.
+ */
+const STATUS_OF_TONE = { danger: "expired", warning: "soon", success: "valid", neutral: "none" };
+const DOC_STATUSES = ["expired", "soon", "valid", "none"];
+const docStatus = (info) => STATUS_OF_TONE[info.tone] || "none";
+function parseDocFilters(query = {}) {
+  const list = (v) => [...new Set(String(v || "").split(",").map((x) => x.trim()).filter((x) => DOC_STATUSES.includes(x)))];
+  return { oc: list(query.oc), reg: list(query.reg), mvpi: list(query.mvpi) };
+}
+async function expiring({ departmentId = null, q = null, status = null, filters = null } = {}) {
   const all = await trucks({ departmentId });
-  // Within the warning window ("warning", expiring soon) or already expired ("danger"); status narrows to one.
-  const tones = EXPIRING_TONES[status] || ["warning", "danger"];
+  const f = filters || { oc: [], reg: [], mvpi: [] };
+  // The tab lists only expired and expiring-soon cards, so only those two narrow the operation card.
+  const ocF = (f.oc || []).filter((x) => x === "expired" || x === "soon");
+  const oc = ocF.length ? ocF : ["expired", "soon"].includes(status) ? [status] : [];
+  const keep = (list, info) => !list || !list.length || list.includes(docStatus(info));
   return all.items
-    .filter((t) => !t.operationCard.exempt && tones.includes(t.operationCard.tone) && matches(q, truckTexts(t)))
+    .filter((t) => !t.operationCard.exempt && ["warning", "danger"].includes(t.operationCard.tone) && matches(q, truckTexts(t)))
+    .filter((t) => keep(oc, t.operationCard) && keep(f.reg, t.registration) && keep(f.mvpi, t.mvpi))
     .sort((a, b) => a.operationCard.days - b.operationCard.days);
 }
 
@@ -414,6 +440,7 @@ async function prepareForm(tpl, tplBuf, { assetId, driverId }, istimaraFile, day
   if (istimaraFile.mimeType !== "image/jpeg") throw err("istimara", "The picture could not be read — use JPG or PNG");
   const t = (await db.query(`${TRUCK_SELECT} WHERE a.id = $1 AND ${TRUCK}`, [assetId])).rows[0];
   if (!t) throw AppError.notFound(`${prefix}This asset is not a 007- truck with a GPS installed`);
+  if (t.active_form) throw AppError.conflict(`${prefix || `${t.asset_no}: `}WASL request in progress (${t.active_form} · ${t.active_form_status}). A new form can be created once it is OC Printed.`);
   const d = (await db.query(`${DRIVER_SELECT} WHERE id = $1 AND removed_at IS NULL`, [driverId])).rows[0];
   if (!d) throw AppError.notFound(`${prefix}WASL driver not found`);
   if (!d.iqama_storage_key) throw err("driverId", "add the driver's Iqama picture in WASL drivers");
@@ -590,14 +617,21 @@ const FORM_EXPORT = [
 function sheet(name, cols, items) {
   return buildWorkbook([{ name, columns: cols.map((c) => c.col), rows: items.map((x, i) => cols.map((c) => c.value(x, i) ?? "")) }]);
 }
-/** Excel exports of the tabs, following the tab's search (SN numbers the exported rows from 1). */
-async function exportFile(kind, { q = null, status = null } = {}) {
+/**
+ * Excel exports of the tabs, following the tab's search (SN numbers the exported rows from 1).
+ * ids (Expiring and All trucks): only the ticked trucks among the rows of the tab.
+ */
+async function exportFile(kind, { q = null, status = null, ids = null, filters = null } = {}) {
   const day = riyadhDay();
+  const picked = (items) => (ids && ids.length ? items.filter((t) => ids.includes(t.id)) : items);
+  const part = ids && ids.length ? " (ticked)" : "";
   if (kind === "expiring") {
-    const title = status === "expired" ? "Operation cards expired" : status === "soon" ? "Operation cards expiring soon" : "Operation cards expiring";
-    return { fileName: `WASL - ${title} - ${day}.xlsx`, buffer: sheet(title, TRUCK_EXPORT, await expiring({ q, status })) };
+    const oc = filters && filters.oc.length ? filters.oc : ["expired", "soon"].includes(status) ? [status] : [];
+    const title = oc.length === 1 && oc[0] === "expired" ? "Operation cards expired" : oc.length === 1 && oc[0] === "soon" ? "Operation cards expiring soon" : "Operation cards expiring";
+    const narrowed = filters && (filters.reg.length || filters.mvpi.length) ? " (filtered)" : "";
+    return { fileName: `WASL - ${title}${narrowed}${part} - ${day}.xlsx`, buffer: sheet(title, TRUCK_EXPORT, picked(await expiring({ q, status, filters }))) };
   }
-  if (kind === "trucks") return { fileName: `WASL - All trucks - ${day}.xlsx`, buffer: sheet("All trucks", [...TRUCK_EXPORT, ...LAST_FORM_COLS], (await trucks({ q })).items) };
+  if (kind === "trucks") return { fileName: `WASL - All trucks${part} - ${day}.xlsx`, buffer: sheet("All trucks", [...TRUCK_EXPORT, ...LAST_FORM_COLS], picked((await trucks({ q })).items)) };
   if (kind === "forms") {
     const st = STATUSES.includes(status) ? status : null;
     return { fileName: `WASL - Forms log${st ? ` - ${st}` : ""} - ${day}.xlsx`, buffer: sheet("WASL forms log", FORM_EXPORT, await forms({ q, status: st })) };
@@ -613,7 +647,7 @@ async function overview() {
 }
 
 module.exports = {
-  STATUSES, newInstallations, trucks, expiring, dashboardFigures, overview,
+  STATUSES, newInstallations, trucks, expiring, parseDocFilters, dashboardFigures, overview,
   currentTemplate, replaceTemplate, templateFile,
   drivers, driver, saveDriver, removeDriver, iqamaPicture, importDrivers, setIqama,
   formPreview, exportForm, exportForms, MAX_BATCH, forms, form, formFile, setStatus, deleteForm, exportFile, DRIVER_HEADERS,

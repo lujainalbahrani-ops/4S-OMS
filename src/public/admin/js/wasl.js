@@ -25,7 +25,7 @@
   ];
   // One search text per tab (kept while switching tabs).
   // sel: trucks ticked for "Create WASL forms" (several at once), kept while switching tabs.
-  var state = { tab: "new", qs: { new: "", exp: "", all: "", log: "" }, expStatus: "", logStatus: "", sel: {} };
+  var state = { tab: "new", qs: { new: "", exp: "", all: "", log: "" }, expF: { oc: [], reg: [], mvpi: [] }, logStatus: "", sel: {} };
   var seq = 0;
   var MAX_BATCH = 20;
 
@@ -38,7 +38,7 @@
   function note(text) { return el("span", { className: "toolbar__note", text: text }); }
   function table(head, rows, emptyText) {
     return el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact" }, [
-      el("thead", {}, [el("tr", {}, head.map(function (h) { return typeof h === "string" ? el("th", { text: h }) : el("th", { className: "wasl-check" }, [h]); }))]),
+      el("thead", {}, [el("tr", {}, head.map(function (h) { return typeof h === "string" ? el("th", { text: h }) : h.nodeName === "TH" ? h : el("th", { className: "wasl-check" }, [h]); }))]),
       el("tbody", {}, rows.length ? rows : [ui.emptyState("circle-check", emptyText, head.length)]),
     ])]);
   }
@@ -47,16 +47,25 @@
   var selBar = null; // the selection bar of the tab on screen
   function selCount() { return Object.keys(state.sel).length; }
   function updateSelBar() {
+    syncExport();
     if (!selBar) return;
     var n = selCount();
     selBar.hidden = n === 0;
     ui.clear(selBar);
     if (!n) return;
+    // Ticked trucks with a WASL request in progress can be exported, not given a new form.
+    var busy = Object.keys(state.sel).map(function (k) { return state.sel[k]; }).filter(function (x) { return x.activeForm; });
+    var batch = el("button", { type: "button", className: "btn btn--primary btn--small", "data-batch": "", text: "Create " + n + " WASL form" + (n === 1 ? "" : "s") + " in one file", onclick: openBatch });
+    if (busy.length) {
+      batch.disabled = true;
+      batch.title = "Untick the trucks with a WASL request in progress to create forms";
+    }
     selBar.append(
       el("span", { className: "wasl-selbar__text", text: n + (n === 1 ? " truck" : " trucks") + " ticked" + (n >= MAX_BATCH ? " (the most at once)" : "") + ": " + Object.keys(state.sel).map(function (k) { return state.sel[k].assetNo; }).join(", ") }),
+      busy.length ? el("span", { className: "wasl-selbar__busy", "data-selbar-busy": "", text: "WASL request in progress: " + busy.map(function (x) { return x.assetNo + " (" + x.activeForm.reference + ")"; }).join(", ") + " — no new form for " + (busy.length === 1 ? "it" : "them") + "." }) : null,
       el("div", { className: "toolbar__end" }, [
         el("button", { type: "button", className: "btn btn--secondary btn--small", text: "Clear", onclick: function () { state.sel = {}; render(); } }),
-        el("button", { type: "button", className: "btn btn--primary btn--small", "data-batch": "", text: "Create " + n + " WASL form" + (n === 1 ? "" : "s") + " in one file", onclick: openBatch }),
+        batch,
       ])
     );
   }
@@ -67,7 +76,7 @@
   }
   function tick(t, on) {
     if (on && !state.sel[t.id] && selCount() >= MAX_BATCH) { ui.toast("At most " + MAX_BATCH + " trucks at once", "danger"); return false; }
-    if (on) state.sel[t.id] = { id: t.id, assetNo: t.assetNo, model: t.model };
+    if (on) state.sel[t.id] = { id: t.id, assetNo: t.assetNo, model: t.model, activeForm: t.activeForm || null };
     else delete state.sel[t.id];
     return true;
   }
@@ -103,6 +112,12 @@
     headBox.indeterminate = n > 0 && n < headList.length;
   }
   function createBtn(t) {
+    if (t.activeForm) {
+      return el("button", {
+        type: "button", className: "btn btn--secondary btn--small", "data-wasl": t.assetNo, "data-wasl-busy": "", disabled: true, text: "WASL request in progress",
+        title: t.activeForm.reference + " · " + t.activeForm.status + " — a new form can be created once it is OC Printed",
+      });
+    }
     return el("button", { type: "button", className: "btn btn--primary btn--small", "data-wasl": t.assetNo, text: "Create WASL form", onclick: function () { openForm(t.id); } });
   }
   function doorCell(t) { return el("td", { className: "mono" }, [el("a", { className: "link", href: "/admin/asset.html?id=" + encodeURIComponent(t.id), text: t.assetNo })]); }
@@ -166,7 +181,7 @@
   function exportQuery(tab) {
     var p = new URLSearchParams();
     if (state.qs[tab]) p.set("q", state.qs[tab]);
-    if (tab === "exp" && state.expStatus) p.set("status", state.expStatus);
+    if (tab === "exp") Object.keys(state.expF).forEach(function (k) { if (state.expF[k].length) p.set(k, state.expF[k].join(",")); });
     if (tab === "log" && state.logStatus) p.set("status", state.logStatus);
     var s = p.toString();
     return s ? "?" + s : "";
@@ -182,11 +197,28 @@
     }, 300));
     return el("div", { className: "input-wrap toolbar__search toolbar__search--wide" }, [ui.icon("search"), input]);
   }
-  function exportBtn(tab, kind) {
-    var b = el("button", { type: "button", className: "btn btn--secondary", "data-wexport": kind, title: "Exports the rows shown (search and filter applied)" }, [ui.icon("download"), "Export to Excel"]);
+  // The Export button of the tab on screen. On Expiring and All trucks (list given) it exports
+  // only the ticked trucks among the rows shown, when there are any; otherwise every row shown.
+  var expBtn = null;
+  var expList = [];
+  function tickedShown() { return expList.filter(function (t) { return state.sel[t.id]; }); }
+  function syncExport() {
+    if (!expBtn) return;
+    var n = tickedShown().length;
+    expBtn.querySelector("[data-wexport-label]").textContent = n ? "Export " + n + " ticked to Excel" : "Export to Excel";
+    expBtn.title = n ? "Exports only the ticked trucks shown" : "Exports the rows shown (search and filter applied)";
+  }
+  function exportBtn(tab, kind, list) {
+    var b = el("button", { type: "button", className: "btn btn--secondary", "data-wexport": kind }, [ui.icon("download"), el("span", { "data-wexport-label": "" })]);
+    expBtn = b;
+    expList = list || [];
+    syncExport();
     b.addEventListener("click", function () {
+      var ticked = tickedShown();
+      var url = "/api/admin/wasl/export/" + kind + exportQuery(tab);
+      if (ticked.length) url += (url.indexOf("?") === -1 ? "?" : "&") + "ids=" + ticked.map(function (t) { return t.id; }).join(",");
       b.disabled = true;
-      download("/api/admin/wasl/export/" + kind + exportQuery(tab)).then(function () { ui.toast("Exported to Excel"); }).catch(fail).then(function () { b.disabled = false; });
+      download(url).then(function () { ui.toast(ticked.length ? "Exported " + ticked.length + " ticked truck" + (ticked.length === 1 ? "" : "s") + " to Excel" : "Exported to Excel"); }).catch(fail).then(function () { b.disabled = false; });
     });
     return b;
   }
@@ -213,35 +245,90 @@
     ]));
   }
 
+  // ---- Operation cards expiring: status filters in the column headers (15 Dec 2026)
+  var DOC = { oc: "Operation card", reg: "Registration", mvpi: "MVPI" };
+  var DOC_OPTS = {
+    oc: [["expired", "Expired", "danger"], ["soon", "Expiring soon", "warning"]],
+    reg: [["expired", "Expired", "danger"], ["soon", "Expiring soon", "warning"], ["valid", "Valid", "success"], ["none", "No date", "neutral"]],
+  };
+  DOC_OPTS.mvpi = DOC_OPTS.reg;
+  var STATUS_OF_TONE = { danger: "expired", warning: "soon", success: "valid", neutral: "none" };
+  var expFound = [];
+  var openFilter = ""; // the column whose status menu is open
+  function docOf(t, k) { return k === "oc" ? t.operationCard : k === "reg" ? t.registration : t.mvpi; }
+  function passes(t, k) { var f = state.expF[k]; return !f.length || f.indexOf(STATUS_OF_TONE[docOf(t, k).tone] || "none") !== -1; }
+  function expShown(except) {
+    return expFound.filter(function (t) { return Object.keys(DOC).every(function (k) { return k === except || passes(t, k); }); });
+  }
+  function optLabel(k, v) { return DOC_OPTS[k].filter(function (o) { return o[0] === v; })[0][1]; }
+  function setFilter(k, list) { state.expF[k] = list; drawExp(); }
+
+  function filterHead(k) {
+    var on = state.expF[k].length;
+    var btn = el("button", {
+      type: "button", className: "hf__btn" + (on ? " hf__btn--on" : "") + (openFilter === k ? " hf__btn--open" : ""), "data-hf": k,
+      "aria-label": "Filter " + DOC[k] + " by status", "aria-expanded": String(openFilter === k), title: "Filter by " + DOC[k] + " status",
+    }, [ui.icon("funnel"), on ? el("span", { className: "hf__n", text: String(on) }) : null]);
+    btn.addEventListener("click", function (e) { e.stopPropagation(); openFilter = openFilter === k ? "" : k; drawExp(); });
+    var th = el("th", { className: "hf-th" }, [el("span", { className: "hf" }, [DOC[k], btn])]);
+    if (openFilter === k) {
+      var base = expShown(k);
+      var menu = el("div", { className: "hf-menu", role: "group", "aria-label": DOC[k] + " status", "data-hf-menu": k }, [
+        el("div", { className: "hf-menu__title" }, [el("span", { text: DOC[k] + " status" }), el("button", { type: "button", className: "link hf-menu__clear", text: "Clear", disabled: !on, onclick: function () { setFilter(k, []); } })]),
+      ].concat(DOC_OPTS[k].map(function (o) {
+        var box = el("input", { type: "checkbox", className: "checkbox", checked: state.expF[k].indexOf(o[0]) !== -1, "data-hf-opt": o[0] });
+        box.addEventListener("change", function () {
+          var list = state.expF[k].filter(function (x) { return x !== o[0]; });
+          if (box.checked) list.push(o[0]);
+          setFilter(k, DOC_OPTS[k].map(function (x) { return x[0]; }).filter(function (x) { return list.indexOf(x) !== -1; }));
+        });
+        var n = base.filter(function (t) { return (STATUS_OF_TONE[docOf(t, k).tone] || "none") === o[0]; }).length;
+        return el("label", { className: "hf-menu__opt" }, [box, badge(o[1], o[2]), el("span", { className: "hf-menu__n", text: String(n) })]);
+      })).concat([el("div", { className: "hf-menu__foot" }, [el("span", { text: "Counts follow the other filters" }), el("strong", { text: expShown().length + " shown" })])]));
+      menu.addEventListener("click", function (e) { e.stopPropagation(); });
+      th.appendChild(menu);
+    }
+    return th;
+  }
+  function filterChips() {
+    var chips = Object.keys(DOC).filter(function (k) { return state.expF[k].length; }).map(function (k) {
+      return el("span", { className: "hf-chip", "data-hf-chip": k }, [
+        DOC[k] + ": " + state.expF[k].map(function (v) { return optLabel(k, v); }).join(", "),
+        el("button", { type: "button", "aria-label": "Remove the " + DOC[k] + " filter", text: "✕", onclick: function () { setFilter(k, []); } }),
+      ]);
+    });
+    if (chips.length > 1) chips.push(el("button", { type: "button", className: "link hf-clear-all", text: "Clear all", onclick: function () { state.expF = { oc: [], reg: [], mvpi: [] }; openFilter = ""; drawExp(); } }));
+    return el("div", { className: "hf-chips" }, chips);
+  }
+
   async function renderExp() {
     var mine = ++seq;
     var found = await global.ItsApi.get("/api/admin/wasl/expiring" + qOf("exp"));
     if (mine !== seq) return;
-    // Filter buttons: All · Expired · Expiring soon (counts follow the search).
-    var tone = { expired: "danger", soon: "warning" };
-    var countOf = function (s) { return s ? found.filter(function (t) { return t.operationCard.tone === tone[s]; }).length : found.length; };
-    var list = state.expStatus ? found.filter(function (t) { return t.operationCard.tone === tone[state.expStatus]; }) : found;
-    var seg = el("div", { className: "segmented", role: "group", "aria-label": "Operation card" }, [["", "All"], ["expired", "Expired"], ["soon", "Expiring soon"]].map(function (o) {
-      return el("button", {
-        type: "button", className: "segmented__btn", "aria-pressed": String(state.expStatus === o[0]), "data-exp-status": o[0],
-        text: o[1] + " (" + countOf(o[0]) + ")",
-        onclick: function () { if (state.expStatus !== o[0]) { state.expStatus = o[0]; renderExp().catch(fail); } },
-      });
-    }));
-    var empty = state.expStatus === "expired" ? "No expired operation cards." : state.expStatus === "soon" ? "No operation cards expire within 30 days." : "No operation cards expire within 30 days, and none have expired.";
+    expFound = found;
+    drawExp();
+  }
+  function drawExp() {
+    var list = expShown();
+    var filtered = Object.keys(DOC).some(function (k) { return state.expF[k].length; });
+    var empty = filtered ? "No truck matches the filters." : "No operation cards expire within 30 days, and none have expired.";
+    var focused = document.activeElement && document.activeElement.getAttribute("data-search") === "exp";
+    var tableEl = table([headCheck(list), "Door No.", "Model · M.Year", filterHead("oc"), filterHead("reg"), filterHead("mvpi"), ""], list.map(function (t) {
+      return el("tr", { "data-truck": t.assetNo }, [
+        selCell(t), doorCell(t), el("td", { text: (t.model || "—") + " · " + (t.modelYear || "—") }),
+        el("td", {}, [ocBadge(t.operationCard), el("span", { className: "cell-sub", text: t.operationCard.date ? ui.formatDate(t.operationCard.date) : "" })]),
+        el("td", {}, [ocBadge(t.registration)]), el("td", {}, [ocBadge(t.mvpi)]),
+        el("td", { className: "table__actions" }, [createBtn(t)]),
+      ]);
+    }), emptyText("exp", empty));
+    if (openFilter) tableEl.classList.add("table-wrap--menus");
     panel().appendChild(card([
-      toolbar([searchBox("exp", "Search door number, model or plate…", renderExp), seg, countNote(list.length, list.length === 1 ? "truck" : "trucks"), el("div", { className: "toolbar__end" }, [exportBtn("exp", "expiring")])]),
-      toolbar([note("Operation cards expiring within 30 days, and already expired ones. Trucks 20 years or older (by M.Year) do not need an operation card and are not listed.")]),
+      toolbar([searchBox("exp", "Search door number, model or plate…", renderExp), filterChips(), el("span", { className: "muted toolbar__count", text: (filtered ? list.length + " of " + expFound.length : list.length) + (expFound.length === 1 ? " truck" : " trucks") }), el("div", { className: "toolbar__end" }, [exportBtn("exp", "expiring", list)])]),
+      toolbar([note("Operation cards expiring within 30 days, and already expired ones. Trucks 20 years or older (by M.Year) do not need an operation card and are not listed. Use the funnel beside a column title to filter by its status; tick trucks to create their forms in one file, or to export only those.")]),
       selectionBar(),
-      table([headCheck(list), "Door No.", "Model · M.Year", "Operation card", "Registration", "MVPI", ""], list.map(function (t) {
-        return el("tr", { "data-truck": t.assetNo }, [
-          selCell(t), doorCell(t), el("td", { text: (t.model || "—") + " · " + (t.modelYear || "—") }),
-          el("td", {}, [ocBadge(t.operationCard), el("span", { className: "cell-sub", text: t.operationCard.date ? ui.formatDate(t.operationCard.date) : "" })]),
-          el("td", {}, [ocBadge(t.registration)]), el("td", {}, [ocBadge(t.mvpi)]),
-          el("td", { className: "table__actions" }, [createBtn(t)]),
-        ]);
-      }), emptyText("exp", empty)),
+      tableEl,
     ]));
+    if (focused) { var sb = document.querySelector('[data-search="exp"]'); if (sb) { sb.focus(); sb.setSelectionRange(sb.value.length, sb.value.length); } }
   }
 
   async function renderAll() {
@@ -249,7 +336,7 @@
     var d = await global.ItsApi.get("/api/admin/wasl/trucks" + qOf("all"));
     if (mine !== seq) return;
     panel().appendChild(card([
-      toolbar([searchBox("all", "Search door number, model or plate…", renderAll), el("span", { className: "muted toolbar__count", text: d.items.length + " of " + d.total + " trucks with GPS" }), el("div", { className: "toolbar__end" }, [exportBtn("all", "trucks")])]),
+      toolbar([searchBox("all", "Search door number, model or plate…", renderAll), el("span", { className: "muted toolbar__count", text: d.items.length + " of " + d.total + " trucks with GPS" }), el("div", { className: "toolbar__end" }, [exportBtn("all", "trucks", d.items)])]),
       selectionBar(),
       table([headCheck(d.items), "Door No.", "Model", "Plate", "M.Year", "Operation card", "Last WASL form", ""], d.items.map(function (t) {
         return el("tr", { "data-truck": t.assetNo }, [
@@ -362,6 +449,9 @@
   function render() {
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === state.tab)); });
     seq++; // a list still loading for the previous tab is not drawn
+    openFilter = "";
+    expBtn = null; // the next tab draws its own Export button
+    expList = [];
     var fn = { new: renderNew, exp: renderExp, all: renderAll, log: renderLog, drv: renderDrivers, tpl: renderTemplate }[state.tab];
     fn().catch(fail);
     loadCounts().catch(function () {});
@@ -838,6 +928,17 @@
     d.body.appendChild(res);
   }
 
+  // A click outside the open status menu, or Escape, closes it.
+  document.addEventListener("click", function () { if (openFilter && state.tab === "exp") { openFilter = ""; drawExp(); } });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && openFilter && state.tab === "exp") {
+      var k = openFilter;
+      openFilter = "";
+      drawExp();
+      var b = document.querySelector('[data-hf="' + k + '"]');
+      if (b) b.focus();
+    }
+  });
   global.addEventListener("its:ready", function () {
     var tab = new URLSearchParams(global.location.search).get("tab");
     if (["new", "exp", "all", "log", "drv", "tpl"].indexOf(tab) !== -1) state.tab = tab;

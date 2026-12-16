@@ -31,15 +31,21 @@
     document.querySelector("[data-count-completed]").textContent = s.completed ? s.completed.toLocaleString() : "";
   }
 
+  // Last communication in Riyadh time (date and time; older cases have the date only).
+  function lastComm(o) {
+    if (o.lastCommRiyadh) return ui.formatDate(o.lastCommRiyadh.slice(0, 10)) + " " + o.lastCommRiyadh.slice(11, 16);
+    return o.offlineSince ? ui.formatDate(o.offlineSince) : "—";
+  }
   function ageCell(o) {
     var d = o.ageDays;
     var tone = d > 14 ? "danger" : d > 7 ? "warning" : "neutral";
-    return el("td", {}, [el("span", { className: "nowrap", text: o.offlineSince ? ui.formatDate(o.offlineSince) : "—" }), el("span", { className: "cell-sub" }, [ui.badge(d + " day" + (d === 1 ? "" : "s"), tone)])]);
+    return el("td", {}, [el("span", { className: "nowrap", text: lastComm(o) }), el("span", { className: "cell-sub" }, [ui.badge(d + " day" + (d === 1 ? "" : "s"), tone)])]);
   }
+  var FLAG = { unknown_asset: "Unknown asset", no_gps: "No GPS in the system", differs: "Differs from system" };
   function assetCell(o) {
     var parts = [o.assetId ? el("a", { className: "link mono", href: "/admin/asset.html?id=" + encodeURIComponent(o.assetId), text: o.assetNo }) : el("span", { className: "mono", text: o.assetNo })];
     if (o.offlineAgain) parts.push(el("span", { className: "cell-sub" }, [ui.badge("Offline again", "info")]));
-    if (o.systemFlag) parts.push(el("span", { className: "cell-sub", title: o.systemNote || "" }, [ui.badge(o.systemFlag === "unknown_asset" ? "Unknown asset" : "Differs from system", "warning")]));
+    if (o.systemFlag) parts.push(el("span", { className: "cell-sub", title: o.systemNote || "" }, [ui.badge(FLAG[o.systemFlag] || "Check", "warning")]));
     if (o.systemFlag === "differs" && o.systemNote) parts.push(el("span", { className: "cell-sub", text: o.systemNote }));
     return el("td", {}, parts);
   }
@@ -55,8 +61,8 @@
     var head = ui.clear(document.querySelector("[data-head]"));
     var body = ui.clear(document.querySelector("[data-body]"));
     var cols = state.tab === "offline"
-      ? ["Asset No.", "Department / Project", "GPS IMEI", "SIM ICCID · SIM No", "SIM Type", "Configuration", "Offline since", ""]
-      : ["Asset No.", "Department / Project", "GPS IMEI", "SIM ICCID · SIM No", "Offline since", "Closed", "Fixing operation", "Proof"];
+      ? ["Asset No.", "Department / Project", "GPS IMEI", "SIM ICCID · SIM No", "SIM Type", "Configuration", "Last communication", ""]
+      : ["Asset No.", "Department / Project", "GPS IMEI", "SIM ICCID · SIM No", "Last communication", "Closed", "Fixing operation", "Proof"];
     head.appendChild(el("tr", {}, cols.map(function (h) { return el("th", { text: h }); })));
     if (!d.items.length) body.appendChild(ui.emptyState("circle-check", state.q || state.departmentId || state.simType ? "No device matches." : state.tab === "offline" ? "No GPS device is offline." : "Nothing completed yet.", cols.length));
     d.items.forEach(function (o) {
@@ -74,7 +80,7 @@
         var proof = o.hasProof ? el("a", { className: "photo-thumb", href: "/api/admin/offline/" + o.id + "/proof", target: "_blank", rel: "noopener", title: "Open the proof picture" }, [el("img", { src: "/api/admin/offline/" + o.id + "/proof", alt: "Proof for " + o.assetNo, loading: "lazy" })]) : el("span", { className: "muted", text: "—" });
         cells = [
           assetCell(o), el("td", { text: o.department || "—" }), el("td", { className: "mono nowrap", text: o.gpsImei || "—" }), simCell(o),
-          el("td", { className: "nowrap", text: o.offlineSince ? ui.formatDate(o.offlineSince) : "—" }),
+          el("td", { className: "nowrap", text: lastComm(o) }),
           el("td", {}, [ui.badge(o.status === "gps_removed" ? "GPS removed" : "Back online", o.status === "gps_removed" ? "neutral" : "success"), el("span", { className: "cell-sub", text: ui.formatDate(o.closedOn) + (o.closedBy ? " · " + o.closedBy : "") })]),
           el("td", {}, [el("span", { text: o.fixLabel || "—" }), o.closedNotes ? el("span", { className: "cell-sub", text: o.closedNotes }) : null]),
           el("td", {}, [proof]),
@@ -135,7 +141,7 @@
         reload();
       },
     });
-    d.body.appendChild(el("p", { className: "muted", text: "Offline since " + (o.offlineSince ? ui.formatDate(o.offlineSince) : "—") + " (" + o.ageDays + " days) · GPS " + (o.gpsImei || "—") + " · SIM " + simTypeText(o.simType) }));
+    d.body.appendChild(el("p", { className: "muted", text: "Last communication " + lastComm(o) + " (" + o.ageDays + " days) · GPS " + (o.gpsImei || "—") + " · SIM " + simTypeText(o.simType) }));
     d.body.appendChild(ui.field("New status", seg));
     d.body.appendChild(ui.field("Date", day));
     d.body.appendChild(backBox);
@@ -148,8 +154,8 @@
       title: "Import the offline list",
       inputId: "offline-file",
       dropTitle: "Drop the offline report (Excel) here",
-      columnsText: "Asset No. · Project / Department · GPS IMEI · SIM ICCID · SIM No · SIM Type · Configuration Status · Last Communication Date",
-      intro: ["Use the ", el("a", { href: "/admin/templates/offline-gps-import-template.xlsx", download: "OFFLINE GPS IMPORT TEMPLATE.xlsx", text: "offline template" }), " or a report with the same columns. Devices already offline are refreshed; each row is compared with the system. Nothing is saved until you press Import."],
+      columnsText: "Asset No. · Last Communication Date (date and time, DD/MM/YYYY HH:MM)",
+      intro: ["Use the ", el("a", { href: "/admin/templates/offline-gps-import-template.xlsx", download: "OFFLINE GPS IMPORT TEMPLATE.xlsx", text: "offline template" }), " or any report with these two columns. Department / project, GPS, SIM, SIM type and configuration status are filled from each asset\u2019s record in the system. Devices already offline are refreshed. Nothing is saved until you press Import."],
       previewUrl: "/api/admin/offline/import/preview",
       importUrl: "/api/admin/offline/import",
       toImport: function (p) { return p.newOffline + p.stillOffline + p.offlineAgain; },
@@ -159,14 +165,14 @@
       },
       notes: function (p) {
         var n = [];
-        if (p.differs) n.push(p.differs + " device(s) differ from the system (another GPS or SIM recorded); they are imported and flagged.");
-        if (p.unknownAsset) n.push(p.unknownAsset + " asset(s) are not in the system; they are imported and flagged.");
+        if (p.noGps) n.push(p.noGps + " asset(s) have no GPS installed in the system, so their GPS and SIM details are empty; they are imported and flagged.");
+        if (p.unknownAsset) n.push(p.unknownAsset + " asset(s) are not in the system, so nothing could be filled in; they are imported and flagged.");
         if (p.probablyBackOnline) n.push(p.probablyBackOnline + " device(s) are offline but not in this report: after the import you can close them as probably back online.");
         if (p.missingColumns.length) n.push("Columns not in the file: " + p.missingColumns.join(", ") + ".");
         return n;
       },
       sections: function (p) {
-        return [{ title: "Flagged by the comparison with the system", text: "Imported, with the flag shown in the Offline table.", rows: p.flaggedRows, extra: [{ header: "Check", value: function (r) { return r.reason; } }] }];
+        return [{ title: "Flagged — details missing in the system", text: "Imported, with the flag shown in the Offline table.", rows: p.flaggedRows, extra: [{ header: "Check", value: function (r) { return r.reason; } }] }];
       },
       sampleExtra: [{ header: "Result", value: function (r) { return r.action; } }],
       onImported: function (r) {

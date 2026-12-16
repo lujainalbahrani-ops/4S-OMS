@@ -44,6 +44,10 @@
             <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="nodriver"><span>No Driver</span><span class="tabs__count" data-count-nodriver></span></button>
           </div>
           <section class="card" data-panel="duplicates">
+            <div class="toolbar">
+              <div class="input-wrap toolbar__search toolbar__search--wide"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-search"></use></svg><input class="input" type="search" placeholder="Badge number, driver name or asset number" data-dup-search aria-label="Search duplicate drivers" /></div>
+              <span class="muted toolbar__count" data-dup-count></span>
+            </div>
             <div class="table-wrap"><table class="table table--compact">
               <thead><tr><th>Driver badge</th><th>Driver name</th><th class="num">Assigned assets</th><th>Assets</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
               <tbody data-dup-body><tr><td colspan="5" class="table__empty">Loading…</td></tr></tbody>

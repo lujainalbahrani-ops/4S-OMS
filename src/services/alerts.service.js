@@ -215,10 +215,11 @@ async function stuckWaslForms(c) {
   // One mark per form, status period and alert point: the next point is a new alert.
   const key = (r) => `${r.id}:${new Date(r.since).getTime()}:${r.reached}`;
   await forgetExcept(c, "wasl.stuck", rows.map(key));
-  const hours = (r) => r.reached;
+  // Up to 24 hours the time reads in hours; after that in whole days (2 days, 3 days, ...).
+  const waited = (r) => (r.reached <= 24 ? `${r.reached} hours` : `${Math.round(r.reached / 24)} days`);
   await oneByOneOrSummary(c, await fresh(c, "wasl.stuck", rows, key),
-    (r) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", entityType: "wasl_form", entityId: r.id, title: `${r.reference} · ${r.asset_no} has been ${r.status} for ${hours(r)} hours`, body: WASL_NEXT[r.status] }),
-    (list) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", title: `${plural(list.length, "WASL form")} waiting too long in the same status`, body: list.map((r) => `${r.reference} (${r.status}, ${hours(r)} h)`).slice(0, 20).join(", ") }));
+    (r) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", entityType: "wasl_form", entityId: r.id, title: `${r.reference} · ${r.asset_no} has been ${r.status} for ${waited(r)}`, body: WASL_NEXT[r.status] }),
+    (list) => ({ type: "wasl.form_stuck", permission: "wasl.manage", link: "/admin/wasl.html", title: `${plural(list.length, "WASL form")} waiting too long in the same status`, body: list.map((r) => `${r.reference} (${r.status}, ${waited(r)})`).slice(0, 20).join(", ") }));
 }
 
 const STOCK = [

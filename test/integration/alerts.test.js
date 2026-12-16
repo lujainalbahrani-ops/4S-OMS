@@ -181,14 +181,14 @@ describe("Bell notifications for changes and attention", { skip: !hasTestDatabas
     // A day later: the 48-hour alert replaces the 24-hour one in the bell.
     await older(24);
     await alerts.runChecks();
-    assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 48 hours"]);
+    assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 2 days"]);
     await alerts.runChecks();
     assert.equal((await sent("wasl.form_stuck")).length, 2, "each step is sent once");
     await older(24);
     await alerts.runChecks();
     await older(24);
     await alerts.runChecks();
-    assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 96 hours"], "and every 24 hours after 72");
+    assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 4 days"], "and every 24 hours after 72");
 
     // The status moves on: the alert leaves the bell; the new status counts from 0.
     await q("UPDATE wasl_forms SET status = 'Integration completed' WHERE id = $1", [ids.form]);
@@ -232,7 +232,7 @@ describe("Bell notifications for changes and attention", { skip: !hasTestDatabas
     assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 24 hours"]);
     await older(12);
     await alerts.runChecks();
-    assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 48 hours"]);
+    assert.deepEqual(await stuck(), ["WF-0950 · 007-95-001 has been Sent to IOT for 2 days"]);
   });
 
   test("imports with rejected rows tell the users who manage that data", async () => {

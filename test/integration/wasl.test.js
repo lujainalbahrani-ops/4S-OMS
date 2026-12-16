@@ -365,4 +365,82 @@ describe("Sprint 7 - WASL & TGA", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     assert.deepEqual((await admin.get("/api/admin/wasl/new-installations").expect(200)).body.data, []);
     assert.equal((await q("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'wasl.form_exported' AND after_json->>'batch' = '3'"))[0].n, 3);
   });
+
+  test("WASL request in progress: no new form until OC Printed (unless a GPS was installed since); Export follows the ticked trucks", async () => {
+    const readXlsx = require("read-excel-file/node").default;
+    const get = async (url) => (await admin.get(url).expect(200)).body.data;
+    const driverId = (await get("/api/admin/wasl/drivers"))[0].id;
+    const byNo = async () => Object.fromEntries((await get("/api/admin/wasl/trucks")).items.map((t) => [t.assetNo, t.activeForm]));
+
+    // WF-0003 (007-91-004) and WF-0004–6 (007-91-003, -002, -001) are Exported: requests in progress.
+    let active = await byNo();
+    assert.deepEqual(active["007-91-004"], { reference: "WF-0003", status: "Exported" });
+    assert.deepEqual(active["007-91-001"], { reference: "WF-0006", status: "Exported" });
+    assert.equal((await get("/api/admin/wasl/expiring")).find((t) => t.assetNo === "007-91-003").activeForm.reference, "WF-0004");
+
+    const one = (assetId) => admin.post("/api/admin/wasl/forms").field("assetId", assetId).field("driverId", driverId)
+      .attach("istimara", JPEG, { filename: "istimara.jpg", contentType: "image/jpeg" });
+    const refused = await one(ids.t4).expect(409);
+    assert.equal(refused.body.message, "007-91-004: WASL request in progress (WF-0003 · Exported). A new form can be created once it is OC Printed.");
+    const inBatch = await admin.post("/api/admin/wasl/forms/batch").field("items", JSON.stringify([{ assetId: ids.t4, driverId }]))
+      .attach("istimara_0", JPEG, { filename: "ist0.jpg", contentType: "image/jpeg" }).expect(409);
+    assert.match(inBatch.body.message, /^007-91-004: WASL request in progress \(WF-0003/);
+
+    // Still in progress at Sent to IOT; completed at OC Printed.
+    const wf3 = (await get("/api/admin/wasl/forms")).find((f) => f.reference === "WF-0003").id;
+    await admin.post(`/api/admin/wasl/forms/${wf3}/status`).send({ status: "Sent to IOT" }).expect(200);
+    assert.deepEqual((await byNo())["007-91-004"], { reference: "WF-0003", status: "Sent to IOT" });
+    await admin.post(`/api/admin/wasl/forms/${wf3}/status`).send({ status: "OC Printed" }).expect(200);
+    assert.equal((await byNo())["007-91-004"], null);
+    assert.equal((await one(ids.t4).expect(201)).body.data.reference, "WF-0007");
+    assert.deepEqual((await byNo())["007-91-004"], { reference: "WF-0007", status: "Exported" });
+
+    // A GPS replacement approved after the form: the truck needs a new form (New GPS installations).
+    await q(
+      `INSERT INTO transactions (reference, status, technician_id, technician_name, ownership, asset_id, category, operation, performed_at, decided_at)
+       VALUES ('TX-2026-091003', 'approved', $1, 'Test Tech Seven', 'company', $2, 'gps', 'dev', now() - interval '1 minute', now())`,
+      [ids.tech, ids.t1]
+    );
+    active = await byNo();
+    assert.equal(active["007-91-001"], null);
+    assert.deepEqual((await get("/api/admin/wasl/new-installations")).map((t) => [t.assetNo, t.activeForm]), [["007-91-001", null]]);
+
+    // Export: only the ticked trucks among the rows (search and filter still apply); none ticked → every row.
+    const xl = async (url) => {
+      const res = await admin.get(url).buffer(true).parse(binary).expect(200);
+      const [sh] = await readXlsx(res.body);
+      return { name: decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(res.headers["content-disposition"])[1]), doors: sh.data.slice(1).map((r) => r[1]) };
+    };
+    const all = await xl(`/api/admin/wasl/export/trucks?ids=${ids.t4},${ids.t1}`);
+    assert.deepEqual(all.doors, ["007-91-001", "007-91-004"]);
+    assert.match(all.name, /^WASL - All trucks \(ticked\) - /);
+    assert.deepEqual((await xl(`/api/admin/wasl/export/trucks?q=91-004&ids=${ids.t4},${ids.t1}`)).doors, ["007-91-004"], "the search still applies");
+    assert.deepEqual((await xl(`/api/admin/wasl/export/expiring?ids=${ids.t3},${ids.t4}`)).doors, ["007-91-003"], "a ticked truck not in the tab is left out");
+    assert.deepEqual((await xl(`/api/admin/wasl/export/expiring?status=soon&ids=${ids.t3},${ids.t1}`)).doors, ["007-91-001"], "the filter still applies");
+    assert.deepEqual((await xl("/api/admin/wasl/export/expiring?ids=not-an-id")).doors, ["007-91-003", "007-91-001"], "no valid tick: every row");
+  });
+
+  test("Operation cards expiring: status filters per document (operation card, registration, MVPI), and the export follows them", async () => {
+    const readXlsx = require("read-excel-file/node").default;
+    const get = async (url) => (await admin.get(url).expect(200)).body.data.map((t) => t.assetNo);
+    // 007-91-003: card expired, registration expired; 007-91-001: card expiring soon, registration valid, MVPI in 5 days.
+    await q("INSERT INTO asset_documents (asset_id, document_type, expiry_date) VALUES ($1, 'registration', $2)", [ids.t3, riyadh(-10)]);
+    await q("INSERT INTO asset_documents (asset_id, document_type, expiry_date) VALUES ($1, 'registration', $2), ($1, 'mvpi', $3)", [ids.t1, riyadh(300), riyadh(5)]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring"), ["007-91-003", "007-91-001"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?oc=expired"), ["007-91-003"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?oc=expired,soon"), ["007-91-003", "007-91-001"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?reg=valid"), ["007-91-001"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?reg=expired,valid"), ["007-91-003", "007-91-001"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?mvpi=none"), ["007-91-003"]);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?mvpi=soon&oc=soon"), ["007-91-001"], "filters combine");
+    assert.deepEqual(await get("/api/admin/wasl/expiring?oc=expired&reg=valid"), []);
+    assert.deepEqual(await get("/api/admin/wasl/expiring?oc=valid"), ["007-91-003", "007-91-001"], "a status the tab never lists for the card is not a filter that hides everything");
+    assert.deepEqual(await get("/api/admin/wasl/expiring?reg=nonsense"), ["007-91-003", "007-91-001"], "unknown values are ignored");
+    assert.deepEqual(await get("/api/admin/wasl/expiring?status=soon"), ["007-91-001"], "older links still work");
+
+    const res = await admin.get("/api/admin/wasl/export/expiring?oc=soon&reg=valid").buffer(true).parse(binary).expect(200);
+    const [sh] = await readXlsx(res.body);
+    assert.deepEqual(sh.data.slice(1).map((r) => r[1]), ["007-91-001"]);
+    assert.match(decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(res.headers["content-disposition"])[1]), /^WASL - Operation cards expiring soon \(filtered\) - /);
+  });
 });

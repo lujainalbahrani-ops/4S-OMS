@@ -117,13 +117,8 @@ function filterSql({ q, departmentId, noDepartment, scope = "installed", presenc
   if (scope === "installed") where.push(INSTALLED("gps"));
   if (dashcam === "yes") where.push(INSTALLED("dashcam"));
   if (dashcam === "no") where.push(`NOT ${INSTALLED("dashcam")}`);
-  if (q) {
-    add(
-      `(a.asset_no ILIKE ? OR d.name ILIKE ? OR a.plate_no_ar ILIKE ? OR translate(a.plate_no_en, ' -', '') ILIKE translate(?, ' -', '') OR a.chassis_full ILIKE ? OR a.maker ILIKE ? OR a.description ILIKE ? OR e.full_name ILIKE ? OR e.badge ILIKE ?
-        OR EXISTS (SELECT 1 FROM installations i JOIN devices v ON v.id IN (i.device_id, i.ai_camera_id) WHERE i.asset_id = a.id AND i.removed_at IS NULL AND (v.imei ILIKE ? OR v.serial_number ILIKE ?)))`,
-      `%${q}%`
-    );
-  }
+  // The search looks at the door number only, anywhere in it: "235" finds 007-01-235.
+  if (q) add("a.asset_no ILIKE ?", `%${q}%`);
   if (departmentId) add("a.department_id = ?", departmentId);
   if (noDepartment) where.push("a.department_id IS NULL");
   if (presence === "present") where.push("a.source_present");

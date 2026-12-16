@@ -5,20 +5,20 @@ const readXlsxFile = require("read-excel-file/node").default;
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
-const { digitCell, shown } = require("./simImport.service");
-const { deptKey } = require("./installationImport.service");
+const { shown } = require("./simImport.service");
 
 /**
  * Offline GPS devices (CR-14, decisions 1 Dec 2026). A log of offline progress, not
  * linked to technician operations.
  *
- * Import of the offline report (template columns, matched by name): Asset No. ·
- * Project / Department · GPS IMEI · SIM ICCID · SIM No · SIM Type (Public / M2MLight) ·
- * Configuration Status (Configured / Pending) · Last Communication Date (= Offline since).
+ * Import of the offline report (15 Dec 2026): only Asset No. and Last Communication Date
+ * (date and time, Riyadh) are read; other columns in the file are ignored. Department /
+ * project, GPS IMEI, SIM ICCID, SIM No, SIM Type (Public / M2MLight) and Configuration
+ * Status are filled from the asset's record (its installed GPS and that GPS's SIM).
  *  - A device already Offline is refreshed ("still offline"), not rejected; a device in
  *    Completed that comes back opens a new case marked "Offline again".
- *  - Each row is compared with the system: "Unknown asset" or "Differs from system"
- *    (IMEI / SIM in the system shown); flagged rows are still imported.
+ *  - "Unknown asset" (not in the system) and "No GPS in the system" are flagged; flagged
+ *    rows are still imported.
  *  - Devices Offline but missing from the new report are offered as "probably back
  *    online"; the ticked ones close as Back Online · Not in latest report.
  * Update status: Back Online (fixing operation + proof picture; a Public-SIM device
@@ -28,16 +28,14 @@ const { deptKey } = require("./installationImport.service");
 
 const COLUMNS = {
   asset: ["asset no.", "asset no", "asset number", "asset door no.", "door no"],
-  dept: ["project / department", "project/department", "department / project", "department", "project"],
-  imei: ["gps imei", "imei"],
-  iccid: ["sim iccid", "iccid"],
-  simNo: ["sim no", "sim no.", "msisdn", "sim number"],
-  simType: ["sim type"],
-  config: ["configuration status", "configuration", "config status"],
-  lastComm: ["last communication date", "last communication", "offline since"],
+  lastComm: ["last communication date", "last communication date & time", "last communication date and time", "last communication", "offline since"],
 };
-const HEADERS = ["Asset No.", "Project / Department", "GPS IMEI", "SIM ICCID", "SIM No", "SIM Type", "Configuration Status", "Last Communication Date"];
-const KEYS = ["asset", "dept", "imei", "iccid", "simNo", "simType", "config", "lastComm"];
+const FILE_HEADERS = ["Asset No.", "Last Communication Date"];
+const KEYS = ["asset", "lastComm"];
+// Preview columns: the two read from the file, then what the system fills in.
+const HEADERS = ["Asset No.", "Last Communication", "Department / Project", "GPS IMEI", "SIM ICCID", "SIM No", "SIM Type", "Configuration"];
+const SIM_TYPE = { public: "public", m2mlight: "m2mlight" };
+const CONFIG = { configured: "configured", requires_configuration: "pending" };
 const FIX_LABEL = { gps_replaced: "GPS replaced", sim_replaced: "SIM replaced", configuration_done: "Configuration done", maintenance: "Maintenance", not_in_report: "Not in latest report" };
 const MAX_BYTES = 15 * 1024 * 1024;
 const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[\s_]+/g, " ");
@@ -49,21 +47,49 @@ const isoDate = (y, m, d) => {
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? dt.toISOString().slice(0, 10) : null;
 };
-/** DD/MM/YYYY (a time after the date is accepted), YYYY-MM-DD, a date cell or an Excel serial. */
+const pad = (n) => String(n).padStart(2, "0");
+/** Wall-clock parts (Riyadh) -> { day: "YYYY-MM-DD", at: ISO with +03:00 }, or null when not a real date / time. */
+function riyadhStamp(y, mo, d, h, mi, s) {
+  const day = isoDate(y, mo, d);
+  if (!day || h > 23 || mi > 59 || s > 59) return null;
+  return { day, at: `${day}T${pad(h)}:${pad(mi)}:${pad(s)}+03:00` };
+}
+/**
+ * Last Communication Date, as a date and time in Riyadh time: DD/MM/YYYY HH:MM[:SS] [AM/PM],
+ * YYYY-MM-DD HH:MM[:SS], or an Excel date / time cell (a date cell without a time is midnight).
+ */
 function lastCommCell(v) {
-  if (v === null || v === undefined || shown(v) === "") return { value: null };
+  if (v === null || v === undefined || shown(v) === "") return { error: "Last Communication Date is empty" };
   let out = null;
-  if (v instanceof Date) out = Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
-  else if (typeof v === "number") out = v > 18264 && v < 73051 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10) : null;
-  else {
-    const s = String(v).trim();
+  if (v instanceof Date) {
+    // read-excel-file gives the cell's wall-clock time in the UTC fields; rounded to the second,
+    // since Excel's day fractions come back a hair short (14:40 reads as 14:39:59.999).
+    const t = new Date(Math.round(v.getTime() / 1000) * 1000);
+    if (!Number.isNaN(t.getTime())) out = riyadhStamp(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds());
+  } else if (typeof v === "number") {
+    if (v > 18264 && v < 73051) {
+      const t = new Date(Date.UTC(1899, 11, 30) + Math.round(v * 86400) * 1000);
+      out = riyadhStamp(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds());
+    }
+  } else {
+    const s = String(v).trim().replace(/\s+/g, " ");
+    const time = "[ T](\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?: ?([AaPp])\\.?[Mm]\\.?)?";
     let m;
-    if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)?$/))) out = isoDate(+m[3], +m[2], +m[1]);
-    else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/))) out = isoDate(+m[1], +m[2], +m[3]);
+    let parts = null;
+    if ((m = s.match(new RegExp(`^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})${time}$`)))) parts = [+m[3], +m[2], +m[1], m[4], m[5], m[6], m[7]];
+    else if ((m = s.match(new RegExp(`^(\\d{4})-(\\d{1,2})-(\\d{1,2})${time}$`)))) parts = [+m[1], +m[2], +m[3], m[4], m[5], m[6], m[7]];
+    if (parts) {
+      let h = +parts[3];
+      const ap = (parts[6] || "").toLowerCase();
+      if (ap && (h < 1 || h > 12)) h = 99;
+      else if (ap === "p" && h < 12) h += 12;
+      else if (ap === "a" && h === 12) h = 0;
+      out = riyadhStamp(parts[0], parts[1], parts[2], h, +parts[4], +(parts[5] || 0));
+    }
   }
-  if (!out) return { error: "Last Communication Date is not a date (use DD/MM/YYYY)" };
-  if (out > riyadhDay()) return { error: "Last Communication Date is in the future" };
-  if (out < "2015-01-01") return { error: "Last Communication Date is too old" };
+  if (!out) return { error: "Last Communication Date must be a date and time (DD/MM/YYYY HH:MM)" };
+  if (Date.parse(out.at) > Date.now() + 5 * 60000) return { error: "Last Communication Date is in the future" };
+  if (out.day < "2015-01-01") return { error: "Last Communication Date is too old" };
   return { value: out };
 }
 
@@ -97,33 +123,11 @@ async function parseWorkbook(buffer) {
       if (!assetNo) reasons.push("Asset No. is empty");
       else if (assetNo.length > 40) reasons.push("Asset No. is too long");
       else if (seen.has(assetKey(assetNo))) reasons.push(`Asset listed twice (first on row ${seen.get(assetKey(assetNo))})`);
-      const im = digitCell(cell(row, "imei"), "GPS IMEI");
-      if (im.error) reasons.push(im.error);
-      else if (im.value && !/^\d{15}$/.test(im.value)) reasons.push("GPS IMEI must be 15 digits");
-      const ic = digitCell(cell(row, "iccid"), "SIM ICCID");
-      if (ic.error) reasons.push(ic.error);
-      else if (ic.value && !/^\d{18,20}$/.test(ic.value)) reasons.push("SIM ICCID must be 18–20 digits");
-      const sn = digitCell(cell(row, "simNo"), "SIM No");
-      let simNo = sn.value;
-      if (sn.error) reasons.push(sn.error);
-      else if (simNo) {
-        if (/^8\d{11}$/.test(simNo)) simNo = `966${simNo}`;
-        if (!/^\d{9,15}$/.test(simNo)) reasons.push("SIM No must be 9–15 digits");
-      }
-      const st = norm(cell(row, "simType")).replace(/\s/g, "");
-      const simType = st === "public" ? "public" : st === "m2mlight" ? "m2mlight" : null;
-      if (st && !simType) reasons.push("SIM Type must be Public or M2MLight");
-      const cf = norm(cell(row, "config"));
-      const configuration = cf === "configured" ? "configured" : ["pending", "requires configuration", "not configured"].includes(cf) ? "pending" : null;
-      if (cf && !configuration) reasons.push("Configuration Status must be Configured or Pending");
       const lc = lastCommCell(cell(row, "lastComm"));
       if (lc.error) reasons.push(lc.error);
-      if (reasons.length) return void rejected.push({ row: rowNo, values, reason: reasons.join("; ") });
+      if (reasons.length) return void rejected.push({ row: rowNo, values: values.concat(["", "", "", "", "", ""]), reason: reasons.join("; ") });
       seen.set(assetKey(assetNo), rowNo);
-      rows.push({
-        row: rowNo, values, assetNo, key: assetKey(assetNo), dept: shown(cell(row, "dept")).replace(/\s+/g, " ").slice(0, 120) || null,
-        imei: im.value || null, iccid: ic.value || null, simNo: simNo || null, simType, configuration, offlineSince: lc.value,
-      });
+      rows.push({ row: rowNo, assetNo, key: assetKey(assetNo), offlineSince: lc.value.day, lastCommAt: lc.value.at, lastCommText: `${lc.value.day.split("-").reverse().join("/")} ${lc.value.at.slice(11, 16)}` });
     });
     return { sheet: sheet.sheet, rows, rejected, columnsFound: Object.fromEntries(Object.entries(idx).map(([k, v]) => [k, v !== -1])) };
   }
@@ -135,40 +139,31 @@ async function plan(c, parsed) {
   const keys = parsed.rows.map((r) => r.key);
   const open = new Map((await c.query("SELECT id, asset_key FROM offline_gps_cases WHERE status = 'offline'")).rows.map((x) => [x.asset_key, x.id]));
   const closed = new Set((await c.query("SELECT DISTINCT asset_key FROM offline_gps_cases WHERE status <> 'offline' AND asset_key = ANY($1::text[])", [keys])).rows.map((x) => x.asset_key));
+  // The asset's record: department / project, installed GPS (IMEI, configuration) and that GPS's SIM.
   const sys = new Map((await c.query(
-    `SELECT upper(replace(a.asset_no, ' ', '')) AS k, a.id, a.department_id, d.imei, s.iccid
+    `SELECT DISTINCT ON (upper(replace(a.asset_no, ' ', ''))) upper(replace(a.asset_no, ' ', '')) AS k, a.id, a.department_id, dp.name AS department,
+            d.imei, d.configuration_status, s.iccid, s.msisdn, s.profile
        FROM assets a
+       LEFT JOIN departments dp ON dp.id = a.department_id
        LEFT JOIN installations i ON i.asset_id = a.id AND i.device_type = 'gps' AND i.removed_at IS NULL
        LEFT JOIN devices d ON d.id = i.device_id LEFT JOIN sim_cards s ON s.id = i.sim_card_id
-      WHERE upper(replace(a.asset_no, ' ', '')) = ANY($1::text[])`,
+      WHERE upper(replace(a.asset_no, ' ', '')) = ANY($1::text[])
+      ORDER BY upper(replace(a.asset_no, ' ', '')), i.created_at DESC NULLS LAST`,
     [keys]
   )).rows.map((x) => [x.k, x]));
-  const departments = new Map((await c.query("SELECT id, name FROM departments")).rows.map((d) => [deptKey(d.name), d.id]));
-  const aliases = new Map((await c.query("SELECT alias_key, canonical_name FROM department_aliases")).rows.map((a) => [a.alias_key, a.canonical_name]));
-  const deptOf = (name) => {
-    if (!name) return null;
-    const k = deptKey(name);
-    return departments.get(k) || (aliases.has(k) ? departments.get(deptKey(aliases.get(k))) : null) || null;
-  };
   const rows = parsed.rows.map((r) => {
     const s = sys.get(r.key);
-    let flag = null;
-    let note = null;
-    if (!s) {
-      flag = "unknown_asset";
-      note = "Asset not in the system";
-    } else {
-      const diffs = [];
-      if (!s.imei) diffs.push("no GPS installed in the system");
-      else if (r.imei && r.imei !== s.imei) diffs.push(`GPS in the system: ${s.imei}`);
-      if (s.imei && r.iccid && r.iccid !== s.iccid) diffs.push(`SIM in the system: ${s.iccid || "none"}`);
-      if (diffs.length) {
-        flag = "differs";
-        note = diffs.join(" · ");
-      }
-    }
+    const flag = !s ? "unknown_asset" : !s.imei ? "no_gps" : null;
+    const note = !s ? "Asset not in the system" : !s.imei ? "No GPS installed in the system" : null;
+    const filled = {
+      assetId: s ? s.id : null, departmentId: s ? s.department_id : null, department: s ? s.department : null,
+      imei: (s && s.imei) || null, configuration: (s && CONFIG[s.configuration_status]) || null,
+      iccid: (s && s.iccid) || null, simNo: (s && s.msisdn) || null, simType: (s && SIM_TYPE[s.profile]) || null,
+    };
     const action = open.has(r.key) ? "still" : closed.has(r.key) ? "again" : "new";
-    return { ...r, action, caseId: open.get(r.key) || null, assetId: s ? s.id : null, departmentId: deptOf(r.dept) || (s ? s.department_id : null), flag, note };
+    const values = [r.assetNo, r.lastCommText, filled.department || "", filled.imei || "", filled.iccid || "", filled.simNo || "",
+      filled.simType === "public" ? "Public" : filled.simType === "m2mlight" ? "M2MLight" : "", filled.configuration === "configured" ? "Configured" : filled.configuration === "pending" ? "Pending" : ""];
+    return { ...r, ...filled, values, action, caseId: open.get(r.key) || null, flag, note };
   });
   const inFile = new Set(keys);
   const missing = (await c.query(
@@ -186,10 +181,10 @@ function counts(parsed, p) {
     stillOffline: n((r) => r.action === "still"),
     offlineAgain: n((r) => r.action === "again"),
     rejected: parsed.rejected.length,
-    differs: n((r) => r.flag === "differs"),
+    noGps: n((r) => r.flag === "no_gps"),
     unknownAsset: n((r) => r.flag === "unknown_asset"),
     probablyBackOnline: p.missing.length,
-    missingColumns: Object.entries(parsed.columnsFound).filter(([, v]) => !v).map(([k]) => HEADERS[KEYS.indexOf(k)]),
+    missingColumns: Object.entries(parsed.columnsFound).filter(([, v]) => !v).map(([k]) => FILE_HEADERS[KEYS.indexOf(k)]),
   };
 }
 
@@ -201,7 +196,7 @@ function sampleOf(p) {
 async function preview({ buffer }) {
   const parsed = await parseWorkbook(buffer);
   const p = await plan(db, parsed);
-  return { headers: HEADERS, ...counts(parsed, p), validSample: sampleOf(p), rejectedRows: parsed.rejected, flaggedRows: p.rows.filter((r) => r.flag).map((r) => ({ row: r.row, values: r.values, reason: r.flag === "differs" ? `Differs from system: ${r.note}` : "Unknown asset" })), missing: p.missing };
+  return { headers: HEADERS, ...counts(parsed, p), validSample: sampleOf(p), rejectedRows: parsed.rejected, flaggedRows: p.rows.filter((r) => r.flag).map((r) => ({ row: r.row, values: r.values, reason: r.note })), missing: p.missing };
 }
 
 async function apply(principal, { buffer, fileName }, requestId) {
@@ -217,17 +212,17 @@ async function apply(principal, { buffer, fileName }, requestId) {
     for (const r of p.rows) {
       if (r.action === "still") {
         await c.query(
-          `UPDATE offline_gps_cases SET asset_no = $2, asset_id = $3, department_text = $4, department_id = $5, gps_imei = $6, sim_iccid = $7, sim_no = $8,
-                  sim_type = $9, configuration = $10, offline_since = coalesce($11, offline_since), system_flag = $12, system_note = $13, last_import_id = $14, updated_at = now()
+          `UPDATE offline_gps_cases SET asset_no = $2, asset_id = $3, department_text = NULL, department_id = $4, gps_imei = $5, sim_iccid = $6, sim_no = $7,
+                  sim_type = $8, configuration = $9, offline_since = $10, last_communication_at = $11, system_flag = $12, system_note = $13, last_import_id = $14, updated_at = now()
             WHERE id = $1`,
-          [r.caseId, r.assetNo, r.assetId, r.dept, r.departmentId, r.imei, r.iccid, r.simNo, r.simType, r.configuration, r.offlineSince, r.flag, r.note, imp]
+          [r.caseId, r.assetNo, r.assetId, r.departmentId, r.imei, r.iccid, r.simNo, r.simType, r.configuration, r.offlineSince, r.lastCommAt, r.flag, r.note, imp]
         );
       } else {
         await c.query(
-          `INSERT INTO offline_gps_cases (asset_no, asset_key, asset_id, department_text, department_id, gps_imei, sim_iccid, sim_no, sim_type, configuration,
-                                          offline_since, offline_again, system_flag, system_note, first_import_id, last_import_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce($11, ${RIYADH_TODAY}), $12, $13, $14, $15, $15)`,
-          [r.assetNo, r.key, r.assetId, r.dept, r.departmentId, r.imei, r.iccid, r.simNo, r.simType, r.configuration, r.offlineSince, r.action === "again", r.flag, r.note, imp]
+          `INSERT INTO offline_gps_cases (asset_no, asset_key, asset_id, department_id, gps_imei, sim_iccid, sim_no, sim_type, configuration,
+                                          offline_since, last_communication_at, offline_again, system_flag, system_note, first_import_id, last_import_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)`,
+          [r.assetNo, r.key, r.assetId, r.departmentId, r.imei, r.iccid, r.simNo, r.simType, r.configuration, r.offlineSince, r.lastCommAt, r.action === "again", r.flag, r.note, imp]
         );
       }
     }
@@ -288,6 +283,7 @@ async function updateStatus(principal, id, { status, closedOn, fix, notes }, pro
 const AGE = `(${RIYADH_TODAY} - o.offline_since)`;
 const SELECT = `
   SELECT o.*, o.offline_since::text AS since, o.closed_on::text AS closed_day, ${AGE} AS age_days,
+         to_char(o.last_communication_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM-DD HH24:MI:SS') AS last_comm_riyadh,
          coalesce(d.name, o.department_text) AS department, u.display_name AS closed_by
     FROM offline_gps_cases o LEFT JOIN departments d ON d.id = o.department_id LEFT JOIN users u ON u.id = o.closed_by_user_id`;
 
@@ -295,7 +291,7 @@ function dto(r) {
   return {
     id: r.id, assetNo: r.asset_no, assetId: r.asset_id, department: r.department, departmentId: r.department_id,
     gpsImei: r.gps_imei, simIccid: r.sim_iccid, simNo: r.sim_no, simType: r.sim_type, configuration: r.configuration,
-    offlineSince: r.since, ageDays: r.age_days, status: r.status, offlineAgain: r.offline_again, systemFlag: r.system_flag, systemNote: r.system_note,
+    offlineSince: r.since, lastCommunicationAt: r.last_communication_at, lastCommRiyadh: r.last_comm_riyadh, ageDays: r.age_days, status: r.status, offlineAgain: r.offline_again, systemFlag: r.system_flag, systemNote: r.system_note,
     closedOn: r.closed_day, fix: r.closed_fix, fixLabel: r.closed_fix ? FIX_LABEL[r.closed_fix] : null, closedNotes: r.closed_notes, closedBy: r.closed_by, closedAt: r.closed_at,
     hasProof: Boolean(r.proof_storage_key),
   };

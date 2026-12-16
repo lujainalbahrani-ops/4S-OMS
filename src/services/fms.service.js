@@ -93,7 +93,7 @@ async function list({ status = "waiting", kind = null, q, page = 1, pageSize = 5
   params.push(pageSize, (page - 1) * pageSize);
   const { rows } = await db.query(
     `SELECT ${COLS} ${FROM} ${whereSql}
-      ORDER BY ${status === "waiting" ? "f.created_at ASC" : "coalesce(f.confirmed_at, f.cancelled_at, f.created_at) DESC"} LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      ORDER BY coalesce(f.confirmed_at, f.cancelled_at, f.created_at) DESC, f.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
   const stats = (await db.query(

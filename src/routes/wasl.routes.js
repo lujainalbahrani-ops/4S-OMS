@@ -51,12 +51,14 @@ function createWaslRouter(config) {
   const statusParam = (req) => (typeof req.query.status === "string" ? req.query.status.slice(0, 40) : null);
   r.get("/overview", async (req, res) => ok(res, await wasl.overview()));
   r.get("/new-installations", async (req, res) => ok(res, await wasl.newInstallations({ q: q(req) })));
-  r.get("/expiring", async (req, res) => ok(res, await wasl.expiring({ q: q(req), status: statusParam(req) })));
+  r.get("/expiring", async (req, res) => ok(res, await wasl.expiring({ q: q(req), status: statusParam(req), filters: wasl.parseDocFilters(req.query) })));
   r.get("/trucks", async (req, res) => ok(res, await wasl.trucks({ q: q(req) })));
 
   // ---- Excel exports of the tabs (follow the search box): /export/expiring, /export/trucks, /export/forms
   r.get("/export/:kind", async (req, res) => {
-    const f = await wasl.exportFile(req.params.kind, { q: q(req), status: statusParam(req) });
+    // ids: the trucks ticked on Expiring / All trucks (comma-separated); unknown values are ignored.
+    const ids = String(req.query.ids || "").split(",").map((x) => x.trim()).filter((x) => UUID.test(x)).slice(0, 500);
+    const f = await wasl.exportFile(req.params.kind, { q: q(req), status: statusParam(req), ids: ids.length ? ids : null, filters: wasl.parseDocFilters(req.query) });
     res.setHeader("Content-Type", XLSX);
     res.setHeader("Cache-Control", "no-store");
     attachment(res, f.fileName);

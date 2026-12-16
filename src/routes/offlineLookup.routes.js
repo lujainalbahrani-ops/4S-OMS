@@ -52,13 +52,13 @@ function createOfflineRouter(config) {
     const cols = [
       { header: "Asset No.", width: 14, kind: "text" }, { header: "Project / Department", width: 24 }, { header: "GPS IMEI", width: 18, kind: "text" },
       { header: "SIM ICCID", width: 22, kind: "text" }, { header: "SIM No", width: 16, kind: "text" }, { header: "SIM Type", width: 10 }, { header: "Configuration Status", width: 14 },
-      { header: "Offline since", width: 14, kind: "date" }, { header: done ? "Closed" : "Days offline", width: done ? 14 : 12 },
+      { header: "Last communication", width: 18, kind: "datetime" }, { header: done ? "Closed" : "Days offline", width: done ? 14 : 12 },
     ].concat(done ? [{ header: "Closed on", width: 14, kind: "date" }, { header: "Fixing operation", width: 22 }, { header: "Notes", width: 30 }, { header: "By", width: 18 }] : [{ header: "System check", width: 40 }]);
     const rows = items.map((o) => [
       o.assetNo, o.department || "", o.gpsImei || "", o.simIccid || "", o.simNo || "", o.simType === "public" ? "Public" : o.simType === "m2mlight" ? "M2MLight" : "",
-      o.configuration === "configured" ? "Configured" : o.configuration === "pending" ? "Pending" : "", o.offlineSince || "",
+      o.configuration === "configured" ? "Configured" : o.configuration === "pending" ? "Pending" : "", o.lastCommRiyadh || o.offlineSince || "",
       done ? (o.status === "gps_removed" ? "GPS removed" : "Back online") : o.ageDays,
-    ].concat(done ? [o.closedOn || "", o.fixLabel || "", o.closedNotes || "", o.closedBy || ""] : [o.systemFlag === "unknown_asset" ? "Unknown asset" : o.systemFlag === "differs" ? `Differs from system: ${o.systemNote}` : ""]));
+    ].concat(done ? [o.closedOn || "", o.fixLabel || "", o.closedNotes || "", o.closedBy || ""] : [o.systemFlag === "unknown_asset" ? "Unknown asset" : o.systemFlag === "no_gps" ? "No GPS in the system" : o.systemFlag === "differs" ? `Differs from system: ${o.systemNote}` : ""]));
     const buf = buildWorkbook([{ name: done ? "Completed" : "Offline", columns: cols, rows }]);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="offline-gps-${f.tab}-${new Date().toISOString().slice(0, 10)}.xlsx"`);
