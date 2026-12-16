@@ -238,11 +238,15 @@
     document.querySelectorAll("[data-tab]").forEach(function (b) {
       b.addEventListener("click", function () { setTab(b.getAttribute("data-tab")); });
     });
-    document.querySelector("[data-add]").addEventListener("click", function () {
+    var add = document.querySelector("[data-add]");
+    add.addEventListener("click", function () {
       if (state.tab === "users") openUserDialog(null);
       else openRoleDialog(null);
     });
     setTab("users");
-    load().catch(function (err) { ui.toast(ui.errorText(err), "danger"); });
+    // Add stays off until the roles and permissions are in: opened earlier, the dialog
+    // would show an empty Roles list.
+    add.disabled = true;
+    load().then(function () { add.disabled = false; }, function (err) { ui.toast(ui.errorText(err), "danger"); });
   });
 })(window, document);

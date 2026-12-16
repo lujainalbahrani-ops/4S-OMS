@@ -104,23 +104,7 @@ function findHeader(rows) {
 }
 
 const IS_EXP = /\bexp\b|\bexp\.|expiry/;
-const IS_EXP_DATE_ONLY = /^exp\.? ?date$/;
 const docTypeOf = (text) => (/mvpi|فحص/.test(text) ? "mvpi" : /operation|تشغيل/.test(text) ? "operation_card" : /registration|استمارة/.test(text) ? "registration" : null);
-
-/**
- * The live sheet (15 Dec 2026) has two header rows: the document names
- * ("Registration Exp.", "MVPI EXP.", "Operation Card EXP") merged over
- * "M · Y · EXP. Date · EXP. Date", where the first EXP. Date is the Hijri date
- * and the second the Gregorian one. Older copies have one row and one
- * "EXP. Date" per document. The row holding bare "EXP. Date" cells is the
- * column row; the row above it, if any, holds the document names.
- */
-function findSubHeader(rows, headerIndex) {
-  for (const i of [headerIndex + 1, headerIndex]) {
-    if ((rows[i] || []).some((c) => IS_EXP_DATE_ONLY.test(norm(c)))) return i;
-  }
-  return headerIndex;
-}
 
 /**
  * Locate the columns by header text and the expiry groups by their "EXP" cells.
