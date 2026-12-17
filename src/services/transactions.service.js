@@ -24,8 +24,11 @@ function opLabel(cat, op) {
   return OP_LABEL[op];
 }
 
-/** Maintenance changes nothing on the asset, so it is recorded at once without approval (decision 5 Dec 2026). */
-const recordedWithoutApproval = (r) => r.status === "approved" && r.operation === "mnt" && !r.decided_by_user_id;
+/**
+ * Recorded at once without approval: Maintenance (it changes nothing on the asset, decision 5 Dec 2026)
+ * and a PWAS Install on an existing asset (decision 17 Dec 2026).
+ */
+const recordedWithoutApproval = (r) => r.status === "approved" && !r.decided_by_user_id && (r.operation === "mnt" || (r.category === "pwas" && r.operation === "new"));
 
 const SELECT = `
   SELECT t.*, a.asset_no, a.description, a.maker,
@@ -104,7 +107,7 @@ function compare(r) {
   }
   if (cat === "pwas") {
     before.push(["PWAS", b.pwas ? `Installed · ${b.pwas.model}` : "Not installed"]);
-    after.push(["PWAS", op === "new" ? `Installed · ${r.pwas_model} (on approval)` : op === "rem" ? "Not installed (on approval)" : "Maintenance recorded — nothing changes"]);
+    after.push(["PWAS", op === "new" ? `Installed · ${r.pwas_model}${recordedWithoutApproval(r) ? "" : " (on approval)"}` : op === "rem" ? "Not installed (on approval)" : "Maintenance recorded — nothing changes"]);
     return { before, after };
   }
   const cur = b[cat];

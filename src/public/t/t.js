@@ -21,6 +21,10 @@
   var MAX_PHOTOS = 10;
   // Maintenance changes nothing on the asset, so it does not wait for approval (decision 5 Dec 2026).
   var MNT_NOTE = "Nothing changes on the asset, so no approval is needed: the work, photos and notes are recorded in the asset's history as soon as it is sent.";
+  // A PWAS Install on an asset already in the system is recorded at once too, so its Maintenance can follow (decision 17 Dec 2026).
+  var PWAS_NEW_NOTE = "No approval is needed: as soon as it is sent, {asset} is recorded as having this PWAS installed, and you can then record its Maintenance.";
+  /** Recorded at once, without approval (same rule as the server). */
+  function recordsAtOnce() { return state.op === "mnt" || (state.category === "pwas" && state.op === "new" && !state.newAsset); }
 
   var $ = function (sel) { return document.querySelector(sel); };
   var Outbox = global.ItsOutbox;
@@ -176,11 +180,15 @@
     var a = state.pack && state.pack.assets.filter(function (x) { return x.id === id; })[0];
     return a ? JSON.parse(JSON.stringify(a)) : null;
   }
-  /** Operations saved on this phone but not sent yet count as "waiting" for the rules (one per asset and category). */
+  /**
+   * Operations saved on this phone but not sent yet count as "waiting" for the rules (one per asset and category).
+   * A PWAS Install is recorded at once when sent, so the asset counts as having that PWAS (its Maintenance can follow).
+   */
   function withQueued(a) {
     if (!a) return a;
     state.outbox.forEach(function (e) {
       if (e.status === "sent" || e.clientId === state.editing || !e.form || e.form.assetId !== a.id) return;
+      if (e.form.category === "pwas" && e.form.op === "new") { a.pwas = { model: e.form.pwasModel }; return; }
       a.pending = (a.pending || []).concat([{ reference: "saved on this phone, not sent yet", category: e.form.category, operation: e.form.op }]);
     });
     return a;
@@ -312,7 +320,7 @@
     if (cat === "pwas") {
       if (op === "new" && a.pwas) return name + " already has a PWAS installed. Use Remove if it has been taken off.";
       if (op === "rem" && !a.pwas) return name + " has no PWAS recorded. Use Install instead.";
-      if (op === "mnt" && !a.pwas) return name + " has no PWAS recorded. Maintenance needs an installed PWAS.";
+      if (op === "mnt" && !a.pwas) return name + " has no PWAS recorded. Maintenance needs an installed PWAS: if there is one on the asset, record its Install first (no approval needed), then its Maintenance.";
       return null;
     }
     var cur = a[cat];
@@ -474,7 +482,7 @@
         other.addEventListener("input", function () { state.pwasModel = other.value.trim(); });
         box.appendChild(field("PWAS model", el("div", { className: "tfield" }, [sel, other]), true));
       }
-      var pw = op === "new" ? "After approval, " + name + " will be recorded as having a PWAS installed."
+      var pw = op === "new" ? (a.isNew ? "After approval, " + name + " will be recorded as having a PWAS installed." : PWAS_NEW_NOTE.replace("{asset}", name))
         : op === "rem" ? "After approval, " + name + " will be recorded as having no PWAS."
           : "Maintenance on the PWAS of " + name + (a.pwas && a.pwas.model ? " (" + a.pwas.model + ")" : "") + ". " + MNT_NOTE;
       box.appendChild(field("PWAS", el("div", { className: "tcard tcard--solid", text: pw })));
@@ -526,7 +534,7 @@
     }
   }
 
-  function submitLabel() { return state.op === "mnt" ? "Record maintenance" : "Submit for approval"; }
+  function submitLabel() { return state.op === "mnt" ? "Record maintenance" : recordsAtOnce() ? "Record installation" : "Submit for approval"; }
   function render() {
     renderOps();
     renderDyn();
@@ -693,9 +701,10 @@
     var sent = kind === "sent";
     $("[data-receipt-tick]").textContent = sent ? "✓" : "⏳";
     $("[data-receipt-tick]").className = "treceipt__tick" + (sent ? "" : " treceipt__tick--saved");
-    $("[data-receipt-title]").textContent = sent ? (r.recorded ? "Maintenance recorded" : "Submitted for approval") : "Saved on this phone";
+    var install = r.recorded && state.last && state.last.op === "new";
+    $("[data-receipt-title]").textContent = sent ? (r.recorded ? (install ? "PWAS installation recorded" : "Maintenance recorded") : "Submitted for approval") : "Saved on this phone";
     $("[data-receipt-text]").textContent = sent
-      ? (r.recorded ? "No approval is needed for maintenance. " : "") + "Keep this reference for your records."
+      ? (r.recorded ? (install ? "No approval is needed: the PWAS is now recorded on the asset, so its Maintenance can be recorded. " : "No approval is needed for maintenance. ") : "") + "Keep this reference for your records."
       : "There is no signal. It will be sent by itself when the phone has signal again: keep the form open, or open it again when you have signal. Do not clear the browser data.";
     $("[data-ref]").textContent = sent ? r.reference : "";
     $("[data-ref]").hidden = !sent;

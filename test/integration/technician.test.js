@@ -185,9 +185,13 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     await submit({ assetId: ids["900-02-001"], category: "gps", operation: "sim", newSimId: ids.simFree2 }).expect(201);
     assert.equal((await q("SELECT old_sim_becomes FROM transactions WHERE operation = 'sim'"))[0].old_sim_becomes, "public");
     await submit({ assetId: ids["900-02-001"], category: "dashcam", operation: "ai", newAiId: ids.aiFree, oldAiGoesTo: "defective" }).expect(201);
-    await submit({ assetId: ids["900-02-002"], category: "pwas", operation: "new", pwasModel: "hq-yx924" }).expect(201);
-    assert.equal((await q("SELECT pwas_model FROM transactions WHERE category = 'pwas'"))[0].pwas_model, "HQ-YX924");
-    // A new asset only allows a GPS New installation (or PWAS Install) and must not exist already.
+    // A PWAS Install on an existing asset is recorded at once, without approval (decision 17 Dec 2026).
+    const pwasNew = (await submit({ assetId: ids["900-02-002"], category: "pwas", operation: "new", pwasModel: "hq-yx924" }).expect(201)).body.data;
+    assert.deepEqual([pwasNew.summary, pwasNew.recorded], ["Install · PWAS · Asset 900-02-002", true]);
+    const pwasTx = (await q("SELECT id, pwas_model, status, decided_by_user_id FROM transactions WHERE category = 'pwas'"))[0];
+    assert.deepEqual([pwasTx.pwas_model, pwasTx.status, pwasTx.decided_by_user_id], ["HQ-YX924", "approved", null]);
+    const unit = (await q("SELECT model, installed_source, transaction_id, technician_name FROM pwas_units WHERE asset_no = '900-02-002' AND removed_at IS NULL"))[0];
+    assert.deepEqual([unit.model, unit.installed_source, unit.transaction_id, Boolean(unit.technician_name)], ["HQ-YX924", "technician", pwasTx.id, true]);    // A new asset only allows a GPS New installation (or PWAS Install) and must not exist already.
     const exists = await submit({ newAssetNo: "900-02-001", newAssetReason: "new_asset", newAssetChassis5: "AB123", category: "gps", operation: "new" }).expect(400);
     assert.match(exists.body.errors[0].message, /already exists/);
     const res = await submit({ ownership: "rental", newAssetNo: "rnt-0001", newAssetReason: "rental_asset", newAssetChassis5: "ab123", newAssetType: "Crane", category: "pwas", operation: "new", pwasModel: "ENSCO681" }).expect(201);
@@ -201,7 +205,7 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     await request(app).get("/api/admin/transactions").expect(401);
     await operator.get("/api/admin/transactions").expect(403); // Operators: no Approvals / Operations (roles sheet)
     const list = (await approver.get("/api/admin/transactions").expect(200)).body.data;
-    assert.equal(list.counts.pending, 5);
+    assert.equal(list.counts.pending, 4, "the PWAS Install on an existing asset does not wait");
     assert.equal(list.items[0].reference.endsWith("000001"), true, "oldest first");
     assert.deepEqual([list.items[0].operationLabel, list.items[0].categoryLabel, list.items[0].assetNo, list.items[0].photos], ["New installation", "GPS", "900-02-003", 2]);
     const found = (await approver.get("/api/admin/transactions?q=RNT-0001").expect(200)).body.data.items;
@@ -251,7 +255,7 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     // Not sent for review: approvers only get "Maintenance recorded", for information.
     const sent = await q("SELECT type, audience_permission FROM notifications ORDER BY created_at OFFSET $1", [notifiedBefore]);
     assert.deepEqual(sent.map((n) => [n.type, n.audience_permission]), Array(4).fill(["operation.maintenance", "operations.approve"]));
-    assert.equal((await q("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'transaction.recorded'"))[0].n, 4);
+    assert.equal((await q("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'transaction.recorded'"))[0].n, 5, "4 maintenance + the PWAS Install of the earlier test");
     assert.equal((await q("SELECT count(*)::int AS n FROM pwas_units WHERE asset_no = '900-02-001' AND removed_at IS NULL"))[0].n, 1, "the PWAS stays as it is");
 
     const list = (await approver.get("/api/admin/transactions").expect(200)).body.data;
@@ -261,6 +265,29 @@ describe("Sprint 3 - technician form", { skip: !hasTestDatabase && NO_DB_REASON 
     assert.deepEqual([detail.status, detail.recordedWithoutApproval, detail.operationLabel, detail.decidedBy], ["approved", true, "Maintenance", null]);
     assert.deepEqual(detail.after, [["PWAS", "Maintenance recorded — nothing changes"]]);
     assert.equal((await admin.post(`/api/admin/transactions/${id}/approve`).send({}).expect(409)).body.message, "This operation was already approved");
+  });
+
+  test("a PWAS found on a truck but never recorded: Install it (no approval), then its Maintenance straight away", async () => {
+    const asset = ids["900-02-003"];
+    const blocked = await submit({ assetId: asset, category: "pwas", operation: "mnt" }).expect(400);
+    assert.match(blocked.body.errors[0].message, /record its Install first \(no approval needed\)/);
+
+    const inst = (await submit({ assetId: asset, category: "pwas", operation: "new", pwasModel: "ENSCO681" }).expect(201)).body.data;
+    assert.equal(inst.recorded, true);
+    const mnt = (await submit({ assetId: asset, category: "pwas", operation: "mnt", notes: "Checked the PWAS" }).expect(201)).body.data;
+    assert.equal(mnt.recorded, true);
+    // Installed only once: a second Install is refused.
+    const again = await submit({ assetId: asset, category: "pwas", operation: "new", pwasModel: "ENSCO681" }).expect(400);
+    assert.match(again.body.errors[0].message, /already has a PWAS installed/);
+
+    const id = (await q("SELECT id FROM transactions WHERE reference = $1", [inst.reference]))[0].id;
+    const detail = (await approver.get(`/api/admin/transactions/${id}`).expect(200)).body.data;
+    assert.deepEqual([detail.status, detail.recordedWithoutApproval, detail.operationLabel, detail.decidedBy], ["approved", true, "Install", null]);
+    assert.deepEqual(detail.after, [["PWAS", "Installed · ENSCO681"]]);
+    const bell = (await q("SELECT title FROM notifications WHERE entity_id = $1", [id])).map((n) => n.title);
+    assert.deepEqual(bell, ["Installation recorded: PWAS · 900-02-003"]);
+    // The PWAS page lists it as installed by the technician.
+    assert.equal((await q("SELECT count(*)::int AS n FROM pwas_units WHERE asset_no = '900-02-003' AND removed_at IS NULL AND installed_source = 'technician'"))[0].n, 1);
   });
 
   test("the form switch: with TECHNICIAN_SUBMISSION_ENABLED off everything answers 503", async () => {

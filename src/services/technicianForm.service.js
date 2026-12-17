@@ -27,6 +27,10 @@ const notifications = require("./notifications.service");
  *   - Maintenance changes nothing on the asset, so it does not wait for approval:
  *     it is recorded at once (approved, with no approver) with its photos and notes
  *     (decision 5 Dec 2026).
+ *   - A PWAS Install on an asset already in the system does not wait for approval either:
+ *     the PWAS is recorded on the asset at once, so technicians who find a PWAS that was
+ *     never recorded can record it and then its maintenance (decision 17 Dec 2026). On a
+ *     new asset it still waits, because the asset itself is only created on approval.
  */
 
 const CATEGORIES = ["gps", "dashcam", "weight_sensor", "pwas"];
@@ -253,6 +257,9 @@ function parse(fields) {
   return f;
 }
 
+/** Recorded at once (approved, no approver): Maintenance, and a PWAS Install on an asset already in the system. */
+const recordsAtOnce = (cat, op, isNewAsset) => op === "mnt" || (cat === "pwas" && op === "new" && !isNewAsset);
+
 const uuidOk = (v) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 /** The GPS New installation waiting for approval on this asset, if any (Dashcam / weight sensor may follow it). */
 const gpsNewWaiting = (state) => state.pending.find((p) => p.category === "gps" && p.operation === "new") || null;
@@ -328,7 +335,7 @@ async function check(c, f) {
   if (cat === "pwas") {
     if (op === "new" && state.pwas) throw bad(`${name} already has a PWAS installed. Use Remove if it has been taken off.`);
     if (op === "rem" && !state.pwas) throw bad(`${name} has no PWAS recorded. Use Install instead.`);
-    if (op === "mnt" && !state.pwas) throw bad(`${name} has no PWAS recorded. Maintenance needs an installed PWAS.`);
+    if (op === "mnt" && !state.pwas) throw bad(`${name} has no PWAS recorded. Maintenance needs an installed PWAS: if there is one on the asset, record its Install first (no approval needed), then its Maintenance.`);
     if (op === "new") {
       if (!f.pwasModel) throw bad("Choose the PWAS model", "pwasModel");
       out.store.pwasModel = f.pwasModel.toUpperCase();
@@ -418,7 +425,8 @@ async function earlierSubmission(c, clientId) {
     [clientId]
   )).rows[0];
   if (!r) return null;
-  return { reference: r.reference, summary: summaryText(r.category, r.operation, r.asset_label), recorded: r.status === "approved" && r.operation === "mnt" && !r.decided_by_user_id, duplicate: true };
+  const recorded = r.status === "approved" && !r.decided_by_user_id && (r.operation === "mnt" || (r.category === "pwas" && r.operation === "new"));
+  return { reference: r.reference, summary: summaryText(r.category, r.operation, r.asset_label), recorded, duplicate: true };
 }
 
 async function submit(link, fields, files, requestId) {
@@ -443,8 +451,8 @@ async function submit(link, fields, files, requestId) {
     const s = v.state;
     const snap = (x) => x && { imei: x.imei, serialNumber: x.serialNumber, configured: x.configured, aiCamera: x.aiCamera, sim: x.sim };
     const before = { assetNo: s.assetNo || null, gps: snap(s.gps), dashcam: snap(s.dashcam), weightSensor: s.weightSensor, pwas: s.pwas };
-    // Maintenance: nothing to approve, recorded at once (no approver; nothing applied, nothing reserved).
-    const recorded = v.op === "mnt";
+    // Maintenance and a PWAS Install on an existing asset: recorded at once (no approver; nothing reserved).
+    const recorded = recordsAtOnce(v.cat, v.op, Boolean(v.newAsset));
     const { rows } = await c.query(
       `INSERT INTO transactions (reference, technician_id, technician_name, ownership, asset_id,
               new_asset_reason, new_asset_no, new_asset_type, new_asset_chassis5, new_asset_plate,
@@ -468,6 +476,16 @@ async function submit(link, fields, files, requestId) {
       ]
     );
     const txId = rows[0].id;
+    if (recorded && v.cat === "pwas" && v.op === "new") {
+      // The PWAS is on the asset from now on (one installed per asset: a PWAS import in between wins).
+      const added = await c.query(
+        `INSERT INTO pwas_units (asset_no, model, installed_at, installed_source, transaction_id, technician_name)
+         VALUES (upper(replace($1, ' ', '')), $2, $3, 'technician', $4, $5)
+         ON CONFLICT (asset_no) WHERE removed_at IS NULL DO NOTHING`,
+        [s.assetNo, v.store.pwasModel, v.performed.toISOString(), txId, v.tech.display_name]
+      );
+      if (!added.rowCount) throw bad(`${s.assetNo} already has a PWAS installed. Use Remove if it has been taken off.`);
+    }
     for (const r of v.reserve) {
       await c.query("INSERT INTO inventory_reservations (transaction_id, device_id, sim_card_id) VALUES ($1, $2, $3)", [txId, r.deviceId || null, r.simId || null]);
       if (r.deviceId) await c.query("UPDATE devices SET inventory_status = 'reserved', status_changed_at = now(), updated_at = now() WHERE id = $1", [r.deviceId]);
@@ -482,7 +500,7 @@ async function submit(link, fields, files, requestId) {
     await audit.record(c, {
       actor: { userId: null, label: `Technician ${v.tech.display_name}` }, action: recorded ? "transaction.recorded" : "transaction.submitted", entityType: "transaction", entityId: txId,
       entityLabel: reference,
-      after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, ...(v.store.removalReason ? { removalReason: REMOVAL_REASONS[v.store.removalReason] + (v.store.removalReasonOther ? `: ${v.store.removalReasonOther}` : "") } : {}), reserved: v.reserve.length, capturedOffline: f.capturedOffline, ...(recorded ? { approval: "not needed (maintenance)" } : {}) },
+      after: { asset: assetLabel, category: CAT_LABEL[v.cat], operation: OP_LABEL[v.op], photos: files.length, ...(v.store.removalReason ? { removalReason: REMOVAL_REASONS[v.store.removalReason] + (v.store.removalReasonOther ? `: ${v.store.removalReasonOther}` : "") } : {}), reserved: v.reserve.length, capturedOffline: f.capturedOffline, ...(recorded ? { approval: v.op === "mnt" ? "not needed (maintenance)" : "not needed (PWAS installation)" } : {}) },
       requestId,
     });
     if (!recorded) {

@@ -275,7 +275,7 @@ async function get(id, principal = null) {
       decisionReason: o.decision_reason,
       returned: o.is_returned,
       reversed: o.was_reversed,
-      recordedWithoutApproval: o.status === "approved" && o.operation === "mnt" && !o.decided_by,
+      recordedWithoutApproval: o.status === "approved" && !o.decided_by && (o.operation === "mnt" || (o.category === "pwas" && o.operation === "new")),
       removalReason: tx.removalReasonText(o),
     })),
   };

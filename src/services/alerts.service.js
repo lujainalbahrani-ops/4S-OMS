@@ -75,7 +75,8 @@ async function onAudit(c, { actor, action, entityId, entityLabel, reason, after 
     case "transaction.recorded":
       return send({
         type: "operation.maintenance", permission: "operations.approve", link: `/admin/approvals.html?tx=${entityId}`, entityType: "transaction",
-        title: `Maintenance recorded: ${after && after.category ? after.category : ""} · ${after && after.asset ? after.asset : ""}`.slice(0, 160),
+        // Maintenance, or a PWAS Install on an existing asset (both recorded without approval).
+        title: `${after && after.operation && after.operation !== "Maintenance" ? "Installation recorded" : "Maintenance recorded"}: ${after && after.category ? after.category : ""} · ${after && after.asset ? after.asset : ""}`.slice(0, 160),
         body: `${entityLabel} by ${by.replace(/^Technician /, "")}. No approval needed; for information.`,
       });
     default:
