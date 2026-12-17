@@ -5,7 +5,7 @@ const path = require("node:path");
 const express = require("express");
 const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
-const { PERMISSIONS } = require("../auth/permissions");
+const { PERMISSIONS, ROLES } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
 const fileStore = require("../services/files.service");
 const { buildWorkbook } = require("../utils/xlsxWriter");
@@ -77,6 +77,10 @@ function createOfflineRouter(config) {
   r.post("/imports/:id/close-missing", manage, idParam("id", "Import not found"), async (req, res) => {
     ok(res, await offline.closeMissing(req.principal, req.params.id, req.body && req.body.caseIds, req.id));
   });
+  // Deleting an import (to start again from a clean list) is for the System Administrator only.
+  const sysAdmin = (req, res, next) => ((req.principal.roles || []).includes(ROLES.SYSTEM_ADMINISTRATOR) ? next() : next(AppError.forbidden("Only the System Administrator can delete an offline report import")));
+  r.get("/imports/:id/delete-check", sysAdmin, idParam("id", "Import not found"), async (req, res) => ok(res, await offline.importToDelete(req.params.id)));
+  r.delete("/imports/:id", sysAdmin, idParam("id", "Import not found"), async (req, res) => ok(res, await offline.deleteImport(req.principal, req.params.id, req.id)));
   r.post(
     "/:id/status",
     manage,

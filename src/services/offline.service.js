@@ -5,6 +5,7 @@ const readXlsxFile = require("read-excel-file/node").default;
 const db = require("../config/db");
 const AppError = require("../utils/AppError");
 const audit = require("./audit.service");
+const fileStore = require("./files.service");
 const { shown } = require("./simImport.service");
 
 /**
@@ -40,6 +41,21 @@ const FIX_LABEL = { gps_replaced: "GPS replaced", sim_replaced: "SIM replaced", 
 const MAX_BYTES = 15 * 1024 * 1024;
 const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/[\s_]+/g, " ");
 const assetKey = (v) => String(v || "").replace(/\s+/g, "").toUpperCase();
+/**
+ * Asset numbers to look up for an Asset No. cell, the most exact first (17 Dec 2026): the
+ * whole cell, then the cell without its trailing words ("002-02-229 BREAKDOWN",
+ * "001-01-367 Battery Removed" → the asset number), then its first 10 characters, like
+ * Excel's TRIM(LEFT(A2, 10)) ("002-02-229BREAKDOWN"). The first one that is in the system
+ * wins, so longer asset numbers (006-01-1000, JEERA 2858-ZGB) are never cut short.
+ */
+function assetCandidates(text) {
+  const out = [];
+  const add = (v) => { v = v.trim(); if (v && !out.some((x) => assetKey(x) === assetKey(v))) out.push(v); };
+  const words = text.split(" ");
+  for (let n = words.length; n >= 1; n--) add(words.slice(0, n).join(" "));
+  add(text.slice(0, 10));
+  return out;
+}
 const RIYADH_TODAY = "(now() AT TIME ZONE 'Asia/Riyadh')::date";
 const riyadhDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
@@ -127,7 +143,7 @@ async function parseWorkbook(buffer) {
       if (lc.error) reasons.push(lc.error);
       if (reasons.length) return void rejected.push({ row: rowNo, values: values.concat(["", "", "", "", "", ""]), reason: reasons.join("; ") });
       seen.set(assetKey(assetNo), rowNo);
-      rows.push({ row: rowNo, assetNo, key: assetKey(assetNo), offlineSince: lc.value.day, lastCommAt: lc.value.at, lastCommText: `${lc.value.day.split("-").reverse().join("/")} ${lc.value.at.slice(11, 16)}` });
+      rows.push({ row: rowNo, assetNo, key: assetKey(assetNo), candidates: assetCandidates(assetNo), offlineSince: lc.value.day, lastCommAt: lc.value.at, lastCommText: `${lc.value.day.split("-").reverse().join("/")} ${lc.value.at.slice(11, 16)}` });
     });
     return { sheet: sheet.sheet, rows, rejected, columnsFound: Object.fromEntries(Object.entries(idx).map(([k, v]) => [k, v !== -1])) };
   }
@@ -136,9 +152,7 @@ async function parseWorkbook(buffer) {
 
 /** Compare the rows with the open / closed cases and with the system. */
 async function plan(c, parsed) {
-  const keys = parsed.rows.map((r) => r.key);
-  const open = new Map((await c.query("SELECT id, asset_key FROM offline_gps_cases WHERE status = 'offline'")).rows.map((x) => [x.asset_key, x.id]));
-  const closed = new Set((await c.query("SELECT DISTINCT asset_key FROM offline_gps_cases WHERE status <> 'offline' AND asset_key = ANY($1::text[])", [keys])).rows.map((x) => x.asset_key));
+  const tryKeys = [...new Set(parsed.rows.flatMap((r) => r.candidates.map(assetKey)))];
   // The asset's record: department / project, installed GPS (IMEI, configuration) and that GPS's SIM.
   const sys = new Map((await c.query(
     `SELECT DISTINCT ON (upper(replace(a.asset_no, ' ', ''))) upper(replace(a.asset_no, ' ', '')) AS k, a.id, a.department_id, dp.name AS department,
@@ -149,10 +163,33 @@ async function plan(c, parsed) {
        LEFT JOIN devices d ON d.id = i.device_id LEFT JOIN sim_cards s ON s.id = i.sim_card_id
       WHERE upper(replace(a.asset_no, ' ', '')) = ANY($1::text[])
       ORDER BY upper(replace(a.asset_no, ' ', '')), i.created_at DESC NULLS LAST`,
-    [keys]
+    [tryKeys]
   )).rows.map((x) => [x.k, x]));
-  const rows = parsed.rows.map((r) => {
+  // Each row takes the asset number found in the system ("002-02-229 BREAKDOWN" → 002-02-229);
+  // two rows that come to the same asset: the second is rejected as listed twice.
+  const seen = new Map();
+  const resolved = [];
+  for (const r of parsed.rows) {
+    const hit = r.candidates.find((v) => sys.has(assetKey(v)));
+    const assetNo = hit || r.assetNo;
+    const key = assetKey(assetNo);
+    if (seen.has(key)) {
+      parsed.rejected.push({ row: r.row, values: [r.assetNo, r.lastCommText, "", "", "", "", "", ""], reason: `Asset listed twice (first on row ${seen.get(key)})` });
+      continue;
+    }
+    seen.set(key, r.row);
+    resolved.push({ ...r, assetNo, key, fileKey: r.key });
+  }
+  parsed.rejected.sort((a, b) => a.row - b.row);
+  parsed.rows = resolved;
+  const keys = resolved.map((r) => r.key);
+  const open = new Map((await c.query("SELECT id, asset_key FROM offline_gps_cases WHERE status = 'offline'")).rows.map((x) => [x.asset_key, x.id]));
+  const closed = new Set((await c.query("SELECT DISTINCT asset_key FROM offline_gps_cases WHERE status <> 'offline' AND asset_key = ANY($1::text[])", [keys])).rows.map((x) => x.asset_key));
+  const rows = resolved.map((r) => {
     const s = sys.get(r.key);
+    // A case opened before 17 Dec 2026 may still be under the whole cell ("002-02-229BREAKDOWN"):
+    // it is the same device, refreshed and moved to the asset number.
+    const caseId = open.get(r.key) || open.get(r.fileKey) || null;
     const flag = !s ? "unknown_asset" : !s.imei ? "no_gps" : null;
     const note = !s ? "Asset not in the system" : !s.imei ? "No GPS installed in the system" : null;
     const filled = {
@@ -160,12 +197,12 @@ async function plan(c, parsed) {
       imei: (s && s.imei) || null, configuration: (s && CONFIG[s.configuration_status]) || null,
       iccid: (s && s.iccid) || null, simNo: (s && s.msisdn) || null, simType: (s && SIM_TYPE[s.profile]) || null,
     };
-    const action = open.has(r.key) ? "still" : closed.has(r.key) ? "again" : "new";
+    const action = caseId ? "still" : closed.has(r.key) ? "again" : "new";
     const values = [r.assetNo, r.lastCommText, filled.department || "", filled.imei || "", filled.iccid || "", filled.simNo || "",
       filled.simType === "public" ? "Public" : filled.simType === "m2mlight" ? "M2MLight" : "", filled.configuration === "configured" ? "Configured" : filled.configuration === "pending" ? "Pending" : ""];
-    return { ...r, ...filled, values, action, caseId: open.get(r.key) || null, flag, note };
+    return { ...r, ...filled, values, action, caseId, flag, note };
   });
-  const inFile = new Set(keys);
+  const inFile = new Set(rows.flatMap((r) => (r.caseId && r.caseId === open.get(r.fileKey) ? [r.key, r.fileKey] : [r.key])));
   const missing = (await c.query(
     `SELECT o.id, o.asset_no, o.asset_key, o.sim_type, o.offline_since::text AS offline_since FROM offline_gps_cases o WHERE o.status = 'offline' ORDER BY o.asset_no`
   )).rows.filter((x) => !inFile.has(x.asset_key)).map((x) => ({ caseId: x.id, assetNo: x.asset_no, simType: x.sim_type, offlineSince: x.offline_since, tick: x.sim_type !== "public" }));
@@ -212,10 +249,10 @@ async function apply(principal, { buffer, fileName }, requestId) {
     for (const r of p.rows) {
       if (r.action === "still") {
         await c.query(
-          `UPDATE offline_gps_cases SET asset_no = $2, asset_id = $3, department_text = NULL, department_id = $4, gps_imei = $5, sim_iccid = $6, sim_no = $7,
+          `UPDATE offline_gps_cases SET asset_no = $2, asset_key = $15, asset_id = $3, department_text = NULL, department_id = $4, gps_imei = $5, sim_iccid = $6, sim_no = $7,
                   sim_type = $8, configuration = $9, offline_since = $10, last_communication_at = $11, system_flag = $12, system_note = $13, last_import_id = $14, updated_at = now()
             WHERE id = $1`,
-          [r.caseId, r.assetNo, r.assetId, r.departmentId, r.imei, r.iccid, r.simNo, r.simType, r.configuration, r.offlineSince, r.lastCommAt, r.flag, r.note, imp]
+          [r.caseId, r.assetNo, r.assetId, r.departmentId, r.imei, r.iccid, r.simNo, r.simType, r.configuration, r.offlineSince, r.lastCommAt, r.flag, r.note, imp, r.key]
         );
       } else {
         await c.query(
@@ -244,6 +281,64 @@ async function closeMissing(principal, importId, caseIds, requestId) {
     );
     if (rows.length) await audit.record(c, { actor: audit.actorOf(principal), action: "offline.closed_not_in_report", entityType: "offline_import", entityId: importId, entityLabel: imp.file_name, after: { closed: rows.length }, requestId });
     return { closed: rows.length };
+  });
+}
+
+/**
+ * Deleting an import (System Administrator only, 17 Dec 2026), to start again from a clean
+ * list. Only the latest report can be deleted, so imports are undone newest first. It removes
+ * the cases the report opened (still offline or already completed, with their proof pictures),
+ * reopens the devices its "probably back online" step closed, and leaves the devices that were
+ * already offline from an earlier report open, with the details from this report.
+ */
+async function deleteImpact(c, id, lock = false) {
+  const imp = (await c.query(
+    `SELECT i.id, i.file_name, i.uploaded_at, u.display_name AS by FROM offline_imports i LEFT JOIN users u ON u.id = i.uploaded_by_user_id WHERE i.id = $1${lock ? " FOR UPDATE OF i" : ""}`,
+    [id]
+  )).rows[0];
+  if (!imp) throw AppError.notFound("Import not found");
+  const latest = (await c.query("SELECT id FROM offline_imports ORDER BY uploaded_at DESC, id DESC LIMIT 1")).rows[0];
+  if (latest.id !== imp.id) throw AppError.conflict("Only the latest offline report can be deleted: delete the newer reports first");
+  const n = (await c.query(
+    `SELECT count(*) FILTER (WHERE first_import_id = $1)::int AS opened,
+            count(*) FILTER (WHERE first_import_id = $1 AND status = 'offline')::int AS still_offline,
+            count(*) FILTER (WHERE first_import_id = $1 AND status <> 'offline')::int AS completed,
+            count(*) FILTER (WHERE first_import_id = $1 AND proof_storage_key IS NOT NULL)::int AS pictures,
+            count(*) FILTER (WHERE first_import_id <> $1 AND last_import_id = $1)::int AS refreshed,
+            count(*) FILTER (WHERE first_import_id <> $1 AND status = 'back_online' AND closed_fix = 'not_in_report' AND closed_at >= $2 AND closed_notes = $3)::int AS reopened
+       FROM offline_gps_cases`,
+    [imp.id, imp.uploaded_at, `Not in latest report (${imp.file_name})`.slice(0, 500)]
+  )).rows[0];
+  const previous = (await c.query("SELECT file_name, uploaded_at FROM offline_imports WHERE id <> $1 ORDER BY uploaded_at DESC, id DESC LIMIT 1", [imp.id])).rows[0] || null;
+  return {
+    importId: imp.id, fileName: imp.file_name, uploadedAt: imp.uploaded_at, by: imp.by,
+    opened: n.opened, stillOffline: n.still_offline, completed: n.completed, pictures: n.pictures, refreshed: n.refreshed, reopened: n.reopened,
+    previous: previous ? { fileName: previous.file_name, uploadedAt: previous.uploaded_at } : null,
+  };
+}
+
+/** What deleting the import would do, for the confirmation. */
+async function importToDelete(id) {
+  return deleteImpact(db, id);
+}
+
+async function deleteImport(principal, id, requestId) {
+  return db.withTransaction(async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(hashtext('offline_gps_import'))");
+    const d = await deleteImpact(c, id, true);
+    const pictures = (await c.query("SELECT proof_storage_key AS k FROM offline_gps_cases WHERE first_import_id = $1 AND proof_storage_key IS NOT NULL", [id])).rows.map((x) => x.k);
+    await c.query("DELETE FROM offline_gps_cases WHERE first_import_id = $1", [id]);
+    await c.query(
+      `UPDATE offline_gps_cases SET status = 'offline', closed_fix = NULL, closed_on = NULL, closed_notes = NULL, closed_by_user_id = NULL, closed_at = NULL, updated_at = now()
+        WHERE status = 'back_online' AND closed_fix = 'not_in_report' AND closed_at >= $1 AND closed_notes = $2`,
+      [d.uploadedAt, `Not in latest report (${d.fileName})`.slice(0, 500)]
+    );
+    await c.query("UPDATE offline_gps_cases SET last_import_id = first_import_id WHERE last_import_id = $1", [id]);
+    await c.query("DELETE FROM offline_imports WHERE id = $1", [id]);
+    await fileStore.discard(c, pictures);
+    const before = { fileName: d.fileName, uploadedAt: d.uploadedAt, by: d.by, opened: d.opened, stillOffline: d.stillOffline, completed: d.completed, pictures: d.pictures, refreshed: d.refreshed, reopened: d.reopened };
+    await audit.record(c, { actor: audit.actorOf(principal), action: "offline.import_deleted", entityType: "offline_import", entityId: d.importId, entityLabel: d.fileName, before, requestId });
+    return { deleted: true, ...d };
   });
 }
 
@@ -331,7 +426,7 @@ async function list(opts = {}) {
             count(*) FILTER (WHERE o.status = 'gps_removed')::int AS gps_removed
        FROM offline_gps_cases o`
   )).rows[0];
-  const lastImport = (await db.query("SELECT i.file_name, i.uploaded_at, u.display_name AS by FROM offline_imports i LEFT JOIN users u ON u.id = i.uploaded_by_user_id ORDER BY i.uploaded_at DESC LIMIT 1")).rows[0] || null;
+  const lastImport = (await db.query("SELECT i.id, i.file_name, i.uploaded_at, u.display_name AS by FROM offline_imports i LEFT JOIN users u ON u.id = i.uploaded_by_user_id ORDER BY i.uploaded_at DESC, i.id DESC LIMIT 1")).rows[0] || null;
   return { total, stats, lastImport, items: rows.map(dto) };
 }
 
@@ -367,4 +462,4 @@ async function openCount() {
   return (await db.query("SELECT count(*)::int AS n FROM offline_gps_cases WHERE status = 'offline'")).rows[0].n;
 }
 
-module.exports = { preview, apply, closeMissing, updateStatus, list, get, proof, perDepartment, openCount, parseWorkbook, HEADERS, FIX_LABEL };
+module.exports = { preview, apply, closeMissing, importToDelete, deleteImport, updateStatus, list, get, proof, perDepartment, openCount, parseWorkbook, HEADERS, FIX_LABEL };

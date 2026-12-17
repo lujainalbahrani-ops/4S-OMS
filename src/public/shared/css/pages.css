@@ -612,6 +612,7 @@ html[data-theme="dark"] .badge--info { background: rgba(167, 139, 250, 0.14); co
 .plain-list li { margin: 2px 0; }
 .stat__icon--red { background: var(--color-danger-bg); color: var(--color-danger); }
 .ops-hint { padding: 0 var(--space-5) var(--space-3); margin: 0; }
+.ops-hint .btn { margin-left: var(--space-3); vertical-align: middle; }
 /* ---- Sprint 5: consumption and cancellation ---- */
 .usage { display: inline-flex; flex-direction: column; }
 .usage__pct { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }

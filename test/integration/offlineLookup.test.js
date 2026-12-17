@@ -157,6 +157,81 @@ describe("Sprint 6 part 2 - offline GPS and AI Lookup", { skip: !hasTestDatabase
     assert.equal((await operator.get("/api/admin/dashboard/counts").expect(200)).body.data.offline, 2);
   });
 
+  test("offline report: an Asset No. with words after it matches the asset (whole cell, then without the words, then the first 10 characters)", async () => {
+    // An 11-character asset number must not be cut to another asset's 10 characters.
+    const longId = (await one("INSERT INTO assets (asset_no, department_id) VALUES ('905-01-0010', $1) RETURNING id", [ids.depB.id])).id;
+    // A case opened before this change, under the whole cell.
+    const lastImp = (await one("SELECT id FROM offline_imports ORDER BY uploaded_at DESC LIMIT 1")).id;
+    const oldCase = (await one("INSERT INTO offline_gps_cases (asset_no, asset_key, first_import_id, last_import_id, system_flag) VALUES ('905-01-002 DHA Parking', '905-01-002DHAPARKING', $1, $1, 'unknown_asset') RETURNING id", [lastImp])).id;
+    try {
+      const file = buildXlsx([
+        OFF_HEAD,
+        ["905-01-001 BREAKDOWN", `${ddmmyyyy(3)} 08:00`],
+        ["905-01-003Battery Removed", `${ddmmyyyy(3)} 08:00`],
+        ["905-01-0010 DHA Parking", `${ddmmyyyy(3)} 08:00`],
+        ["905-01-002 DHA Parking", `${ddmmyyyy(3)} 08:00`],
+        ["905-01-002", `${ddmmyyyy(2)} 08:00`],
+        ["ZZ-404 BREAKDOWN", `${ddmmyyyy(3)} 08:00`],
+      ]);
+      const p = (await upload(admin, "/api/admin/offline/import/preview", file, "offline 3.xlsx").expect(200)).body.data;
+      assert.deepEqual(p.validSample.map((x) => [x.values[0], x.values[3]]), [["905-01-001", imei(1)], ["905-01-003", imei(3)], ["905-01-0010", ""], ["905-01-002", imei(2)], ["ZZ-404 BREAKDOWN", ""]]);
+      assert.deepEqual(p.validSample.map((x) => x.action), ["Still offline", "New offline", "New offline", "Still offline", "New offline"], "open cases of 905-01-001 and of the old '905-01-002 DHA Parking' are found");
+      assert.ok(!p.missing.some((m) => m.caseId === oldCase), "the old case is in the file, not probably back online");
+      assert.deepEqual(p.rejectedRows.map((x) => [x.row, x.reason]), [[6, "Asset listed twice (first on row 5)"]]);
+      assert.deepEqual(p.flaggedRows.map((x) => [x.values[0], x.reason]), [["905-01-0010", "No GPS installed in the system"], ["ZZ-404 BREAKDOWN", "Asset not in the system"]]);
+    } finally {
+      await q("DELETE FROM assets WHERE id = $1", [longId]);
+    }
+    // Importing moves the old case to the asset number and links it to the asset.
+    await upload(admin, "/api/admin/offline/import", buildXlsx([OFF_HEAD, ["905-01-002 DHA Parking", `${ddmmyyyy(3)} 08:00`]]), "offline 3.xlsx").expect(201);
+    const moved = await one("SELECT asset_no, asset_key, asset_id, gps_imei, system_flag FROM offline_gps_cases WHERE id = $1", [oldCase]);
+    assert.deepEqual(moved, { asset_no: "905-01-002", asset_key: "905-01-002", asset_id: ids.a2, gps_imei: imei(2), system_flag: null });
+  });
+
+  test("Delete import: System Administrator only, newest first; removes the cases it opened and their pictures, reopens what it closed", async () => {
+    const imps = await q("SELECT id, file_name FROM offline_imports ORDER BY uploaded_at");
+    assert.deepEqual(imps.map((x) => x.file_name), ["offline 1.xlsx", "offline 2.xlsx", "offline 3.xlsx"]);
+    const [imp1, imp2, imp3] = imps.map((x) => x.id);
+    assert.equal((await admin.get("/api/admin/offline").expect(200)).body.data.lastImport.id, imp3);
+    await operator.get(`/api/admin/offline/imports/${imp3}/delete-check`).expect(403);
+    await operator.delete(`/api/admin/offline/imports/${imp3}`).expect(403);
+    // Admin and Approver can import (offline.manage) but cannot delete: System Administrator only.
+    for (const [email, role] of [["admin-role@test.local", ROLES.ADMIN], ["approver@test.local", ROLES.APPROVER]]) {
+      await env.createUser({ email, displayName: `Test ${role}`, password: PW, roles: [role] });
+      const agent = await signIn(email);
+      await agent.get(`/api/admin/offline/imports/${imp3}/delete-check`).expect(403);
+      await agent.delete(`/api/admin/offline/imports/${imp3}`).expect(403);
+    }
+    await admin.delete(`/api/admin/offline/imports/${imp1}`).expect(409);
+
+    // offline 3 opened nothing; it refreshed the case of 905-01-002 opened by offline 2.
+    let x = (await admin.get(`/api/admin/offline/imports/${imp3}/delete-check`).expect(200)).body.data;
+    assert.deepEqual([x.opened, x.refreshed, x.reopened, x.previous.fileName], [0, 1, 0, "offline 2.xlsx"]);
+    await admin.delete(`/api/admin/offline/imports/${imp3}`).expect(200);
+    assert.deepEqual(await q("SELECT asset_no, status FROM offline_gps_cases WHERE first_import_id = $1 ORDER BY asset_no", [imp2]), [{ asset_no: "905-01-001", status: "offline" }, { asset_no: "905-01-002", status: "offline" }]);
+
+    // offline 2 opened 905-01-001 (again) and 905-01-002; it refreshed 905-01-004 and closed ZZ-404 as not in the report.
+    x = (await admin.get(`/api/admin/offline/imports/${imp2}/delete-check`).expect(200)).body.data;
+    assert.deepEqual([x.opened, x.stillOffline, x.completed, x.refreshed, x.reopened], [2, 2, 0, 1, 1]);
+    await admin.delete(`/api/admin/offline/imports/${imp2}`).expect(200);
+    assert.deepEqual(await q("SELECT asset_no, status, closed_fix FROM offline_gps_cases ORDER BY asset_no"), [
+      { asset_no: "905-01-001", status: "back_online", closed_fix: "sim_replaced" },
+      { asset_no: "905-01-002", status: "gps_removed", closed_fix: null },
+      { asset_no: "905-01-004", status: "offline", closed_fix: null },
+      { asset_no: "ZZ-404", status: "offline", closed_fix: null },
+    ]);
+
+    // offline 1 is the last one: deleting it leaves a clean list, and its proof picture goes with it.
+    const pic = (await one("SELECT proof_storage_key AS k FROM offline_gps_cases WHERE proof_storage_key IS NOT NULL")).k;
+    x = (await admin.get(`/api/admin/offline/imports/${imp1}/delete-check`).expect(200)).body.data;
+    assert.deepEqual([x.opened, x.stillOffline, x.completed, x.pictures, x.previous], [4, 2, 2, 1, null]);
+    await admin.delete(`/api/admin/offline/imports/${imp1}`).expect(200);
+    assert.equal((await one("SELECT count(*)::int AS n FROM offline_gps_cases")).n, 0);
+    assert.equal((await one("SELECT count(*)::int AS n FROM stored_files WHERE storage_key = $1", [pic])).n, 0);
+    assert.equal((await admin.get("/api/admin/offline").expect(200)).body.data.lastImport, null);
+    assert.equal((await one("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'offline.import_deleted'")).n, 3);
+  });
+
   test("Department Lookup: differences, problems, confirm one and all (history source AI Lookup, FMS updates)", async () => {
     const file = buildXlsx([["Asset No.", "Department"], ["905-01-001", ids.depB.name], ["905-01-002", "Jafurah"], ["905-01-003", ids.depA.name], ["905-01-004", ids.depB.name], ["NOT-THERE", ids.depB.name], ["905-01-003", "Nowhere Project"]]);
     await upload(operator, "/api/admin/lookups/department/import", file, "dept.xlsx").expect(403);

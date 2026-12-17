@@ -57,7 +57,9 @@
     renderStats(d.stats);
     document.querySelector("[data-count]").textContent = d.total.toLocaleString() + " device" + (d.total === 1 ? "" : "s") + (d.items.length < d.total ? " · first " + d.items.length + " shown" : "");
     var li = d.lastImport;
-    document.querySelector("[data-last-import]").textContent = li ? "Last report: " + li.file_name + " · " + ui.formatDateTime(li.uploaded_at) + (li.by ? " by " + li.by : "") : "No offline report imported yet.";
+    var liBox = ui.clear(document.querySelector("[data-last-import]"));
+    liBox.appendChild(document.createTextNode(li ? "Last report: " + li.file_name + " · " + ui.formatDateTime(li.uploaded_at) + (li.by ? " by " + li.by : "") : "No offline report imported yet."));
+    if (li && isSysAdmin()) liBox.appendChild(el("button", { type: "button", className: "btn btn--danger-outline btn--small", "data-delete-import": "", text: "Delete this import", onclick: function () { deleteImport(li.id); } }));
     var head = ui.clear(document.querySelector("[data-head]"));
     var body = ui.clear(document.querySelector("[data-body]"));
     var cols = state.tab === "offline"
@@ -205,6 +207,43 @@
       boxes.push(cb);
       return el("label", { className: "pick", "data-missing": m.assetNo }, [cb, el("div", {}, [el("strong", { className: "mono", text: m.assetNo }), " · " + simTypeText(m.simType) + " · offline since " + (m.offlineSince ? ui.formatDate(m.offlineSince) : "—")])]);
     })));
+  }
+
+  // ---- Delete the latest import, to start again from a clean list (System Administrator only; the server checks it too).
+  function isSysAdmin() {
+    var p = global.ItsSession && global.ItsSession.principal;
+    return Boolean(p && (p.roles || []).indexOf("system_administrator") !== -1);
+  }
+  function plural(n, one, many) { return n.toLocaleString() + " " + (n === 1 ? one : many || one + "s"); }
+  async function deleteImport(id) {
+    var x;
+    try {
+      x = await global.ItsApi.get("/api/admin/offline/imports/" + id + "/delete-check");
+    } catch (e) {
+      ui.toast(ui.errorText(e), "danger");
+      return;
+    }
+    var d = ui.openDialog({
+      title: "Delete the import " + x.fileName + "?",
+      icon: "trash-2",
+      submitLabel: "Delete import",
+      onSubmit: async function () {
+        await global.ItsApi.del("/api/admin/offline/imports/" + id);
+        ui.toast("Import " + x.fileName + " deleted");
+        reload();
+      },
+    });
+    d.dialog.querySelector("[type=submit]").className = "btn btn--danger";
+    var parts = [];
+    if (x.stillOffline) parts.push(plural(x.stillOffline, "still offline"));
+    if (x.completed) parts.push(plural(x.completed, "completed"));
+    if (x.pictures) parts.push(plural(x.pictures, "proof picture"));
+    d.body.appendChild(el("p", { text: "Imported " + ui.formatDateTime(x.uploadedAt) + (x.by ? " by " + x.by : "") + ". Deleting it removes the " + plural(x.opened, "device") + " this report added to the list" + (parts.length ? " (" + parts.join(", ") + ")" : "") + ". This cannot be undone; the audit log keeps a record of the deletion." }));
+    var more = [];
+    if (x.reopened) more.push(plural(x.reopened, "device") + " closed as Back online · Not in latest report after this import go back to Offline.");
+    if (x.refreshed) more.push(plural(x.refreshed, "device") + " already offline from an earlier report stay offline, with the details from this report.");
+    more.push(x.previous ? "The report " + x.previous.fileName + " (" + ui.formatDateTime(x.previous.uploadedAt) + ") becomes the last one; you can delete it too." : "No report is left after this: the next import starts from a clean list.");
+    more.forEach(function (t) { d.body.appendChild(el("p", { className: "field__hint", text: t })); });
   }
 
   global.addEventListener("its:ready", async function () {
