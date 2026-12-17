@@ -9,7 +9,7 @@ const assets = require("./assets.service");
  *  - Duplicate drivers: employees (badge) currently assigned to more than one asset.
  *    Inspect lists the assets with since / by; Cancel assignment (confirmed, no
  *    reason) ends it there and creates an FMS Updates task. A driver leaves the list
- *    once only one asset remains.
+ *    once only one asset remains. Cancel all ends every one of them (one FMS task each).
  *  - No Driver: assets with a GPS installed and no driver, with the last driver
  *    and who removed them.
  */
@@ -86,9 +86,29 @@ async function cancelAssignment(principal, assetId, requestId) {
   return duplicates();
 }
 
+/**
+ * Cancel every current assignment of a duplicate driver (each asset → No driver, one FMS task each).
+ * assetIds are the assets the user saw in Inspect: if the driver's assignments changed since, nothing
+ * is cancelled and the user is asked to look again.
+ */
+async function cancelAllAssignments(principal, employeeId, assetIds, requestId) {
+  const emp = (await db.query("SELECT full_name FROM employees WHERE id = $1", [employeeId])).rows[0];
+  if (!emp) throw AppError.notFound("Driver not found");
+  const current = (await db.query("SELECT asset_id FROM driver_assignments WHERE employee_id = $1 AND ended_at IS NULL", [employeeId])).rows.map((r) => r.asset_id);
+  if (current.length < 2) throw AppError.conflict(`${emp.full_name} is no longer assigned to more than one asset.`);
+  const seen = new Set(assetIds);
+  if (seen.size !== current.length || current.some((id) => !seen.has(id))) {
+    throw AppError.conflict(`${emp.full_name}'s assignments have changed since you opened this. Close it and inspect again.`);
+  }
+  for (const assetId of current) {
+    await assets.unassignDriver(principal, assetId, requestId, { endReason: "duplicate_cancelled", note: " (duplicate drivers clean-up)", employeeId });
+  }
+  return duplicates();
+}
+
 async function counts() {
   const dup = (await db.query("SELECT count(*)::int AS n FROM (SELECT employee_id FROM driver_assignments WHERE ended_at IS NULL GROUP BY employee_id HAVING count(*) > 1) x")).rows[0].n;
   return { duplicates: dup };
 }
 
-module.exports = { duplicates, noDriver, cancelAssignment, counts };
+module.exports = { duplicates, noDriver, cancelAssignment, cancelAllAssignments, counts };

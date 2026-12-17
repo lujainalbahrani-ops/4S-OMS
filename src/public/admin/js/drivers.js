@@ -1,5 +1,6 @@
 /* Duplicate Drivers · No Driver (CR-11). Viewing needs assets.view; cancelling an assignment needs
-   assets.manage. Cancelling asks for confirmation (no reason) and creates an FMS update. */
+   assets.manage. Cancelling asks for confirmation (no reason) and creates an FMS update.
+   Cancel all assignments ends every one of the driver's assignments (one FMS update each). */
 (function (global, document) {
   "use strict";
 
@@ -49,21 +50,32 @@
     var d = ui.openDialog({ title: "", icon: "users", cancelLabel: "Close" });
     d.dialog.classList.add("dialog--wide", "dialog--xwide");
     var title = d.dialog.querySelector(".dialog__title");
+    var canManage = global.ItsSession.can("assets.manage");
+    var resolvedText = "This driver is now assigned to one asset only and has left the Duplicate Drivers list.";
+    function refresh(fresh) { dupData = fresh; renderDuplicates(fresh); g = fresh.items.filter(function (x) { return x.employeeId === employeeId; })[0]; draw(); }
+    // Cancel all, above the single Cancel buttons: ends every listed assignment; the driver is then on no asset.
+    function cancelAllButton() {
+      if (!canManage) return null;
+      var b = el("button", { type: "button", className: "btn btn--danger-outline btn--small", "data-cancel-all-assignments": "", text: "Cancel all assignments" });
+      b.addEventListener("click", function () {
+        confirmCancelAll(g, function (fresh) { resolvedText = "This driver is no longer assigned to any asset and has left the Duplicate Drivers list."; refresh(fresh); });
+      });
+      return b;
+    }
     function draw() {
       ui.clear(d.body);
       if (!g) {
         title.textContent = "Resolved";
-        d.body.appendChild(el("div", { className: "inline-alert inline-alert--success" }, [ui.icon("circle-check"), el("p", { text: "This driver is now assigned to one asset only and has left the Duplicate Drivers list." })]));
+        d.body.appendChild(el("div", { className: "inline-alert inline-alert--success" }, [ui.icon("circle-check"), el("p", { text: resolvedText })]));
         return;
       }
       title.textContent = g.fullName + " · " + g.badge;
-      d.body.appendChild(el("p", { className: "muted", text: "Assigned to " + g.assets.length + " assets. Cancel the assignments that are wrong; each one creates an FMS update and shows on that asset's Driver card." }));
-      var canManage = global.ItsSession.can("assets.manage");
+      d.body.appendChild(el("p", { className: "muted", text: "Assigned to " + g.assets.length + " assets. Cancel the assignments that are wrong, or all of them; each one creates an FMS update and shows on that asset's Driver card." }));
       d.body.appendChild(el("div", { className: "table-wrap" }, [el("table", { className: "table table--compact dup-inspect" }, [
-        el("thead", {}, [el("tr", {}, ["Asset No.", "Model", "Department / Project", "Assigned since", ""].map(function (h) { return el("th", { text: h }); }))]),
+        el("thead", {}, [el("tr", {}, ["Asset No.", "Model", "Department / Project", "Assigned since"].map(function (h) { return el("th", { text: h }); }).concat([el("th", { className: "table__actions" }, [cancelAllButton()])]))]),
         el("tbody", {}, g.assets.map(function (a) {
           var cancel = canManage ? el("button", { type: "button", className: "btn btn--danger-outline btn--small", "data-cancel-assignment": a.assetNo, text: "Cancel assignment" }) : null;
-          if (cancel) cancel.addEventListener("click", function () { confirmCancel(g, a, function (fresh) { dupData = fresh; renderDuplicates(fresh); g = fresh.items.filter(function (x) { return x.employeeId === employeeId; })[0]; draw(); }); });
+          if (cancel) cancel.addEventListener("click", function () { confirmCancel(g, a, refresh); });
           return el("tr", {}, [
             el("td", { className: "nowrap" }, [assetLink(a)]), el("td", { className: "dup-model", text: a.model || "—" }), el("td", { text: a.department || "—" }),
             el("td", {}, [el("span", { className: "nowrap", text: ui.formatDateTime(a.since) }), el("span", { className: "cell-sub", text: a.by ? "by " + a.by : "Imported" })]),
@@ -88,6 +100,26 @@
         loadNoDriver().catch(function () {});
       },
     }).body.appendChild(el("p", { text: "The assignment is ended, an FMS update is created and the asset's Driver card shows who removed it and when." }));
+  }
+
+  function confirmCancelAll(g, done) {
+    var n = g.assets.length;
+    var dlg = ui.openDialog({
+      title: "Remove " + g.fullName + " from all " + n + " assets?",
+      icon: "unlink",
+      submitLabel: "Remove from all",
+      onSubmit: async function () {
+        var fresh = await global.ItsApi.post("/api/admin/drivers/duplicates/employees/" + g.employeeId + "/cancel-all", { assetIds: g.assets.map(function (a) { return a.assetId; }) });
+        ui.toast(g.fullName + " removed from " + n + " assets — " + n + " FMS updates created");
+        done(fresh);
+        if (global.ItsRefreshNavCounts) global.ItsRefreshNavCounts();
+        loadNoDriver().catch(function () {});
+      },
+    });
+    dlg.body.appendChild(el("div", { className: "stack" }, [
+      el("p", { text: "Every assignment below is ended, so none of these assets will have a driver. An FMS update is created for each asset, and each Driver card shows who removed it and when." }),
+      el("p", { className: "mono", text: g.assets.map(function (a) { return a.assetNo; }).join(", ") }),
+    ]));
   }
 
   async function loadDuplicates() {

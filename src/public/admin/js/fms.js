@@ -66,6 +66,7 @@
       var status;
       if (t.status === "confirmed") status = el("td", {}, [ui.badge("FMS updated", "success"), el("span", { className: "cell-sub", text: "by " + (t.confirmedBy || "—") + " · " + ui.formatDateTime(t.confirmedAt) }), t.confirmNote ? el("span", { className: "cell-sub", text: t.confirmNote }) : null]);
       else if (t.status === "cancelled") status = el("td", {}, [ui.badge("Cancelled", "neutral"), el("span", { className: "cell-sub", text: "operation reversed by " + (t.cancelledBy || "—") })]);
+      else if (t.status === "superseded") status = el("td", {}, [ui.badge("Replaced", "neutral"), el("span", { className: "cell-sub", text: t.supersededBy ? "by " + t.supersededBy + " (newer driver change)" : "a later change undid it" })]);
       else if (t.status === "returned") status = el("td", {}, [ui.badge("Returned to approver", "info"), el("span", { className: "cell-sub", text: "by " + (t.returned ? t.returned.by + " · " + ui.formatDateTime(t.returned.at) : "—") })]);
       else status = el("td", {}, [ui.badge("Waiting", "warning"), el("span", { className: "cell-sub", text: days(t.createdAt) })]);
       var btn = el("button", { type: "button", className: "btn btn--secondary btn--small", "data-fms": t.reference, text: "Show details" });
@@ -135,6 +136,12 @@
     }
     if (t.status === "cancelled") {
       d.body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("info"), el("p", {}, [el("strong", { text: "The approver (" + (t.cancelledBy || "—") + ") reversed this operation" }), " on " + ui.formatDateTime(t.cancelledAt) + ". Nothing to update in the FMS."])]));
+      return;
+    }
+    if (t.status === "superseded") {
+      d.body.appendChild(el("div", { className: "inline-alert inline-alert--info inline-alert--spaced" }, [ui.icon("info"), el("p", {}, t.supersededBy
+        ? [el("strong", { text: "Replaced by " + t.supersededBy }), " on " + ui.formatDateTime(t.supersededAt) + ": the driver changed again before this was entered. Enter only the newest update in the FMS."]
+        : [el("strong", { text: "No longer needed" }), " since " + ui.formatDateTime(t.supersededAt) + ": a later change put the driver back as it was. Nothing to update in the FMS."])]));
       return;
     }
     if (t.status === "returned") {

@@ -135,6 +135,8 @@ textarea.input { resize: vertical; min-height: 72px; }
 /* Duplicate Drivers → Inspect: wider, and the model wraps as a whole line instead of word by word. */
 .dialog.dialog--xwide { width: min(1240px, calc(100vw - 2rem)); }
 .dup-inspect td.dup-model { min-width: 190px; white-space: normal; }
+.dup-inspect th.table__actions { text-align: right; padding-top: 6px; padding-bottom: 6px; }
+.dup-inspect th .btn { text-transform: none; letter-spacing: normal; }
 .import-file { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-top: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 .import-file .icon { width: 22px; height: 22px; color: var(--color-text-muted); }
 .import-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-4); }

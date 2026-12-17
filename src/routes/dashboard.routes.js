@@ -52,6 +52,15 @@ function createDriversRouter() {
     if (!UUID.test(req.params.assetId)) throw AppError.notFound("Asset not found");
     ok(res, await drivers.cancelAssignment(req.principal, req.params.assetId, req.id));
   });
+  // Cancel all: body.assetIds are the assets shown in Inspect, so nothing added since is cancelled unseen.
+  r.post("/duplicates/employees/:employeeId/cancel-all", requirePermission(PERMISSIONS.ASSETS_MANAGE), async (req, res) => {
+    if (!UUID.test(req.params.employeeId)) throw AppError.notFound("Driver not found");
+    const assetIds = req.body && Array.isArray(req.body.assetIds) ? req.body.assetIds.map(String) : null;
+    if (!assetIds || !assetIds.length || assetIds.length > 500 || !assetIds.every((id) => UUID.test(id))) {
+      throw AppError.validation([{ field: "assetIds", message: "List the assets whose assignments to cancel" }]);
+    }
+    ok(res, await drivers.cancelAllAssignments(req.principal, req.params.employeeId, assetIds, req.id));
+  });
   return r;
 }
 

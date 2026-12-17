@@ -150,4 +150,28 @@ describe("Sprint 6 - dashboard, notifications and duplicate drivers", { skip: !h
     assert.deepEqual(filtered.items.map((a) => a.assetNo), ["904-01-002"]);
     await request(app).get("/api/admin/drivers/duplicates").expect(401);
   });
+
+  test("Duplicate Drivers: cancel all assignments of a driver (one FMS update each); a changed list cancels nothing", async () => {
+    // Imported assignments create no FMS update, so the earlier driver updates count as entered in the FMS.
+    await q("UPDATE fms_tasks SET status = 'confirmed', confirmed_at = now() WHERE task_type = 'driver' AND status = 'waiting'");
+    await q("INSERT INTO driver_assignments (asset_id, employee_id, source) VALUES ($1, $2, 'import'), ($3, $2, 'import')", [ids.a2, ids.e2, ids.a3]);
+    const dup = (await operator.get("/api/admin/drivers/duplicates").expect(200)).body.data;
+    assert.deepEqual(dup.items.map((g) => [g.badge, g.assets.map((a) => a.assetNo)]), [["90062", ["904-01-002", "904-01-003"]]]);
+    const url = `/api/admin/drivers/duplicates/employees/${ids.e2}/cancel-all`;
+
+    await operator.post(url).send({}).expect(400);
+    await operator.post(url).send({ assetIds: ["nope"] }).expect(400);
+    await operator.post(url).send({ assetIds: [ids.a2] }).expect(409);
+    assert.equal((await one("SELECT count(*)::int AS n FROM driver_assignments WHERE employee_id = $1 AND ended_at IS NULL", [ids.e2])).n, 2, "a stale list cancels nothing");
+    await operator.post("/api/admin/drivers/duplicates/employees/00000000-0000-4000-8000-000000000000/cancel-all").send({ assetIds: [ids.a2] }).expect(404);
+
+    const left = (await operator.post(url).send({ assetIds: [ids.a3, ids.a2] }).expect(200)).body.data;
+    assert.equal(left.total, 0);
+    const ended = await q("SELECT end_reason FROM driver_assignments WHERE employee_id = $1 AND asset_id = ANY($2::uuid[]) AND source = 'import' AND ended_at IS NOT NULL AND end_reason = 'duplicate_cancelled'", [ids.e2, [ids.a2, ids.a3]]);
+    assert.equal(ended.length, 2);
+    assert.equal((await one("SELECT count(*)::int AS n FROM driver_assignments WHERE employee_id = $1 AND ended_at IS NULL", [ids.e2])).n, 0);
+    const tasks = await q("SELECT asset_id FROM fms_tasks WHERE task_type = 'driver' AND what LIKE 'Test Driver Sixty-Two (90062) → No driver (duplicate drivers clean-up)%'");
+    assert.deepEqual(tasks.map((t) => t.asset_id).sort(), [ids.a2, ids.a3].sort());
+    await operator.post(url).send({ assetIds: [ids.a2, ids.a3] }).expect(409);
+  });
 });

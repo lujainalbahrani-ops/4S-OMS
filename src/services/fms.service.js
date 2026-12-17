@@ -17,8 +17,39 @@ const TYPE_LABEL = {
   driver: "Driver change", dept: "Department / project change", asset_linked: "New asset linked to BQ FLEET",
 };
 
-/** Create a task inside the caller's transaction. */
+/**
+ * Driver changes (17 Dec 2026): only the latest one of an asset waits. Earlier waiting driver updates
+ * are superseded, and the new one keeps the Before of the oldest of them (what the FMS still shows).
+ * When that Before equals the new After, the changes cancel out: all are superseded and no task is made.
+ * Returns the new Before and What, or null when nothing is left to enter in the FMS.
+ */
+async function supersedeWaitingDriver(c, assetId, { what, before, after }) {
+  const waiting = (await c.query(
+    "SELECT id, before_rows FROM fms_tasks WHERE asset_id = $1 AND task_type = 'driver' AND status = 'waiting' ORDER BY created_at, reference FOR UPDATE",
+    [assetId]
+  )).rows;
+  if (!waiting.length) return { what, before, replaced: [] };
+  const first = waiting[0].before_rows;
+  const firstValue = first && first[0] ? first[0][1] : null;
+  const newValue = after && after[0] ? after[0][1] : null;
+  const ids = waiting.map((w) => w.id);
+  if (firstValue !== null && firstValue === newValue) {
+    await c.query("UPDATE fms_tasks SET status = 'superseded', superseded_at = now() WHERE id = ANY($1::uuid[])", [ids]);
+    return null;
+  }
+  const arrow = String(what).indexOf(" → ");
+  return { what: firstValue !== null && arrow !== -1 ? firstValue + String(what).slice(arrow) : what, before: firstValue !== null ? first : before, replaced: ids };
+}
+
+/** Create a task inside the caller's transaction. A driver task may replace waiting ones (null: nothing to enter). */
 async function createTask(c, { type, assetId, transactionId = null, what, before = [], after = [], dispositions = [], actor, notify = true }) {
+  let superseded = [];
+  if (type === "driver") {
+    const merged = await supersedeWaitingDriver(c, assetId, { what, before, after });
+    if (!merged) return null;
+    ({ what, before } = merged);
+    superseded = merged.replaced;
+  }
   const seq = (await c.query("SELECT nextval('fms_task_reference_seq') AS n")).rows[0].n;
   const reference = `FMS-${String(seq).padStart(6, "0")}`;
   const { rows } = await c.query(
@@ -26,6 +57,9 @@ async function createTask(c, { type, assetId, transactionId = null, what, before
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
     [reference, type, assetId, transactionId, String(what).slice(0, 500), JSON.stringify(before), JSON.stringify(after), JSON.stringify(dispositions), actor.label, actor.userId]
   );
+  if (superseded.length) {
+    await c.query("UPDATE fms_tasks SET status = 'superseded', superseded_at = now(), superseded_by_task_id = $2 WHERE id = ANY($1::uuid[])", [superseded, rows[0].id]);
+  }
   // Bell: Operators (fms.confirm) have an FMS update to enter.
   if (notify) {
     const assetNo = (await c.query("SELECT asset_no FROM assets WHERE id = $1", [assetId])).rows[0].asset_no;
@@ -54,6 +88,9 @@ function dto(r) {
     confirmNote: r.confirm_note,
     cancelledAt: r.cancelled_at,
     cancelledBy: r.cancelled_by,
+    // Superseded: a newer driver change replaced it (supersededBy, its reference) or undid it (null).
+    supersededAt: r.superseded_at,
+    supersededBy: r.superseded_by_ref || null,
     // While returned: who sent it back and why (CR-5).
     returned: r.ret_at ? { by: r.ret_by, at: r.ret_at, reason: r.ret_reason } : null,
     // Approved GPS / Dashcam operations may be returned to the approver while waiting.
@@ -64,10 +101,11 @@ function dto(r) {
 const FROM = `FROM fms_tasks f JOIN assets a ON a.id = f.asset_id
   LEFT JOIN transactions t ON t.id = f.transaction_id LEFT JOIN users u ON u.id = f.confirmed_by_user_id
   LEFT JOIN users uc ON uc.id = f.cancelled_by_user_id
+  LEFT JOIN fms_tasks fs ON fs.id = f.superseded_by_task_id
   LEFT JOIN LATERAL (SELECT r.returned_at AS ret_at, r.reason AS ret_reason, ur.display_name AS ret_by FROM operation_returns r
                        LEFT JOIN users ur ON ur.id = r.returned_by_user_id
                       WHERE r.fms_task_id = f.id AND r.decision IS NULL LIMIT 1) ret ON true`;
-const COLS = "f.*, a.asset_no, t.reference AS tx_reference, u.display_name AS confirmed_by, uc.display_name AS cancelled_by, ret.*";
+const COLS = "f.*, a.asset_no, t.reference AS tx_reference, u.display_name AS confirmed_by, uc.display_name AS cancelled_by, fs.reference AS superseded_by_ref, ret.*";
 
 // Filter by kind (13 Dec 2026): installations are the GPS / Dashcam operations approved in Approvals.
 const KIND_SQL = {
@@ -93,7 +131,7 @@ async function list({ status = "waiting", kind = null, q, page = 1, pageSize = 5
   params.push(pageSize, (page - 1) * pageSize);
   const { rows } = await db.query(
     `SELECT ${COLS} ${FROM} ${whereSql}
-      ORDER BY coalesce(f.confirmed_at, f.cancelled_at, f.created_at) DESC, f.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      ORDER BY coalesce(f.confirmed_at, f.cancelled_at, f.superseded_at, f.created_at) DESC, f.created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
   const stats = (await db.query(
@@ -160,7 +198,7 @@ async function confirm(principal, id, { note }, requestId) {
     const cur = (await c.query("SELECT f.id, f.status, f.reference, f.task_type, a.asset_no FROM fms_tasks f JOIN assets a ON a.id = f.asset_id WHERE f.id = $1 FOR UPDATE OF f", [id])).rows[0];
     if (!cur) throw AppError.notFound("FMS task not found");
     if (cur.status !== "waiting") {
-      throw AppError.conflict({ confirmed: "This FMS update has already been confirmed", returned: "This operation was returned to the approver — wait for the decision", cancelled: "This operation was reversed — nothing to update in the FMS" }[cur.status]);
+      throw AppError.conflict({ confirmed: "This FMS update has already been confirmed", returned: "This operation was returned to the approver — wait for the decision", cancelled: "This operation was reversed — nothing to update in the FMS", superseded: "A newer driver change replaced this FMS update — confirm the newest one" }[cur.status]);
     }
     await c.query("UPDATE fms_tasks SET status = 'confirmed', confirmed_at = now(), confirmed_by_user_id = $2, confirm_note = $3 WHERE id = $1", [id, principal.userId, n]);
     await audit.record(c, {

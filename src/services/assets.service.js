@@ -393,15 +393,19 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
   return get(id, principal);
 }
 
-/** End the current driver assignment. endReason "duplicate_cancelled" when done from Duplicate Drivers (CR-11). */
-async function unassignDriver(principal, id, requestId, { endReason = "unassigned", note = "" } = {}) {
+/**
+ * End the current driver assignment. endReason "duplicate_cancelled" when done from Duplicate Drivers (CR-11).
+ * With employeeId, only when that employee is still the asset's driver.
+ */
+async function unassignDriver(principal, id, requestId, { endReason = "unassigned", note = "", employeeId = null } = {}) {
   await db.withTransaction(async (c) => {
     const asset = await lockAsset(c, id);
     const cur = await c.query(
-      "SELECT da.id, e.badge, e.full_name FROM driver_assignments da JOIN employees e ON e.id = da.employee_id WHERE da.asset_id = $1 AND da.ended_at IS NULL",
+      "SELECT da.id, da.employee_id, e.badge, e.full_name FROM driver_assignments da JOIN employees e ON e.id = da.employee_id WHERE da.asset_id = $1 AND da.ended_at IS NULL",
       [id]
     );
     if (!cur.rows[0]) return;
+    if (employeeId && cur.rows[0].employee_id !== employeeId) return;
     await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = $3 WHERE id = $1", [cur.rows[0].id, principal.userId, endReason]);
     await audit.record(c, { actor: audit.actorOf(principal), action: "asset.driver_unassigned", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { driver: `${cur.rows[0].badge} ${cur.rows[0].full_name}` }, after: { driver: null }, requestId });
     const prev = `${cur.rows[0].full_name} (${cur.rows[0].badge})`;
