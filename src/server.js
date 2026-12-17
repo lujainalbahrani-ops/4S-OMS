@@ -54,12 +54,15 @@ async function start({ port, host } = {}) {
   logger.info("server_listening", { host: address.address, port: address.port, env: config.nodeEnv });
   // Bell: the 15-minute attention check (overdue items, low stock, daily expiry). Not in tests.
   const stopChecks = !config.isTest && config.db.configured ? require("./services/alerts.service").startChecks() : () => {};
+  // Session ended (Audit Log): tabs closed or gone silent, checked every minute. Not in tests.
+  const stopPresence = !config.isTest && config.db.configured ? require("./services/presence.service").startSweep() : () => {};
 
   let stopping = null;
   function stop(reason = "stop") {
     if (stopping) return stopping;
     logger.info("server_stopping", { reason });
     stopChecks();
+    stopPresence();
     stopping = (async () => {
       const closed = new Promise((resolve) => server.close(() => resolve()));
       server.closeIdleConnections();

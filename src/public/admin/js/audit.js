@@ -24,12 +24,15 @@
     "wasl.form_remarks": ["WASL form remarks updated", "neutral", "pencil"],
     "employees.driver_added": ["Driver added (not in BQ EMP)", "neutral", "user-plus"],
     "data.exported": ["Exported data", "warning", "download"],
+    "session.started": ["Session started", "success", "eye"],
+    "session.ended": ["Session ended", "neutral", "log-out"],
   };
 
   function fmt(v) {
     if (v === null || v === undefined || v === "") return "–";
     if (Array.isArray(v)) return v.length ? v.join(", ") : "none";
     if (typeof v === "boolean") return v ? "yes" : "no";
+    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return ui.formatDateTime(v);
     return String(v);
   }
 

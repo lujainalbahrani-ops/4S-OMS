@@ -20,6 +20,7 @@ const { createSessionMiddleware } = require("../config/session");
 const { sameOriginMutations } = require("../middleware/security");
 const { createRateLimiters } = require("../middleware/rateLimiters");
 const { loadPrincipal: dbLoadPrincipal } = require("../services/principal.service");
+const { createPresenceRouter } = require("./presence.routes");
 
 /**
  * API route mounting. One router per module; each module router declares its
@@ -82,6 +83,7 @@ function createApiRouter(config, deps = {}) {
   admin.use("/lookups", createLookupRouter());
   admin.use("/wasl", createWaslRouter(config));
   admin.use("/legacy", createLegacyRouter());
+  admin.use("/presence", createPresenceRouter());
   api.use("/admin", sessionMiddleware, admin);
 
   // Technician surface: never has a session. Off unless TECHNICIAN_SUBMISSION_ENABLED is set,

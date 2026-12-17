@@ -57,6 +57,8 @@ module.exports = {
   async searchAudit(req, res) {
     const q = req.validated.query;
     const iso = (d) => (d ? d.toISOString().slice(0, 10) : undefined);
+    // Sessions whose tab has closed are ended first, so the list is up to date.
+    await require("../services/presence.service").endStale();
     ok(res, await auditService.search({ ...q, from: iso(q.from), to: iso(q.to) }));
   },
 };

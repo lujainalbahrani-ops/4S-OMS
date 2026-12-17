@@ -326,6 +326,53 @@
     }).catch(function () {});
   }
 
+  /**
+   * Session started / Session ended (Audit Log): the platform open in this browser tab.
+   * The tab keeps its session id in sessionStorage (same tab = same session across pages
+   * and reloads, a new tab = a new session), signals every minute while open and says when
+   * a page closes. A duplicated tab inherits the id: it asks the other tabs first and starts
+   * its own session when another tab answers.
+   */
+  function startPresence() {
+    var KEY = "its.tabSession";
+    var id = null;
+    try { id = global.sessionStorage.getItem(KEY); } catch (e) { id = null; }
+    var tabToken = Math.random().toString(36).slice(2);
+    var channel = typeof global.BroadcastChannel === "function" ? new global.BroadcastChannel("its-presence") : null;
+    if (channel) {
+      channel.onmessage = function (e) {
+        var m = e.data || {};
+        if (m.ask && id && m.ask === id && m.from !== tabToken) channel.postMessage({ taken: id, to: m.from });
+        if (m.taken && m.to === tabToken && m.taken === id) id = null; // another open tab has this session
+      };
+    }
+    function signal() {
+      global.ItsApi.post("/api/admin/presence", { sessionId: id, page: global.location.pathname })
+        .then(function (r) {
+          if (!r || !r.sessionId) return;
+          id = r.sessionId;
+          try { global.sessionStorage.setItem(KEY, id); } catch (e) { /* private mode: one session per page */ }
+        })
+        .catch(function () {});
+    }
+    function begin() {
+      signal();
+      setInterval(signal, 60000);
+    }
+    if (channel && id) {
+      channel.postMessage({ ask: id, from: tabToken });
+      setTimeout(begin, 250);
+    } else {
+      begin();
+    }
+    global.addEventListener("pagehide", function () {
+      if (!id || !global.navigator.sendBeacon) return;
+      global.navigator.sendBeacon("/api/admin/presence/leave", new Blob([JSON.stringify({ sessionId: id })], { type: "application/json" }));
+    });
+    // Back/forward cache: the page comes back without loading again.
+    global.addEventListener("pageshow", function (e) { if (e.persisted) signal(); });
+  }
+
   async function init() {
     var shell = document.querySelector(".shell");
     var nav = document.querySelector("[data-nav]");
@@ -352,6 +399,7 @@
     if (page === "home" && (principal.roles || []).indexOf("system_administrator") === -1) {
       return void global.location.replace(landingPage(principal));
     }
+    startPresence();
     renderNav(nav, page, principal);
     nav.querySelectorAll(".nav__item").forEach(function (a) {
       var name = a.querySelector(".nav__label");
