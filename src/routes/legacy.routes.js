@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
 const { buildWorkbook } = require("../utils/xlsxWriter");
+const audit = require("../services/audit.service");
 const legacy = require("../services/legacy.service");
 
 const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
@@ -68,7 +69,9 @@ function createLegacyRouter() {
       ],
       rows: items.map((x) => [x.category === "gps" ? "GPS" : "Dashcam", x.iccid, x.msisdn || "", x.simType || "", x.serviceProfile || "", x.providerStatus || "", x.activatedOn || "", x.note || "", x.comment || ""]),
     }]);
-    sendXlsx(res, buf, `cancelled-sims-before-4s-oms-${stamp()}.xlsx`);
+    const name = `cancelled-sims-before-4s-oms-${stamp()}.xlsx`;
+    await audit.recordExport(req, { what: "SIMs cancelled before 4S-OMS", fileName: name, rows: items.length, filters: { q, category } });
+    sendXlsx(res, buf, name);
   });
 
   r.get("/", admin, async (req, res) => ok(res, await legacy.runs()));
@@ -81,7 +84,10 @@ function createLegacyRouter() {
   });
   r.get("/runs/:id/report", admin, async (req, res) => {
     if (!UUID.test(req.params.id)) throw AppError.notFound("Import not found");
-    sendXlsx(res, await legacy.runReport(req.params.id), `legacy-import-${stamp()}.xlsx`);
+    const buf = await legacy.runReport(req.params.id);
+    const name = `legacy-import-${stamp()}.xlsx`;
+    await audit.recordExport(req, { what: "Legacy import report", fileName: name, entityId: req.params.id });
+    sendXlsx(res, buf, name);
   });
   return r;
 }

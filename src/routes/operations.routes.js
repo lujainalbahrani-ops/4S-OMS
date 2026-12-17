@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
 const { buildWorkbook } = require("../utils/xlsxWriter");
+const audit = require("../services/audit.service");
 const operations = require("../services/operations.service");
 
 const ok = (res, data) => res.status(200).json({ success: true, data });
@@ -80,9 +81,10 @@ function createOperationsRouter() {
         ]),
       },
     ]);
-    const stamp = new Date().toISOString().slice(0, 10);
+    const name = `operations-report-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    await audit.recordExport(req, { what: "Operations report", fileName: name, rows: items.length, filters: f });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="operations-report-${stamp}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(buf);
   });

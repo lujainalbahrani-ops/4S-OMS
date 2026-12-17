@@ -9,6 +9,7 @@ const { PERMISSIONS } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
 const fileStore = require("../services/files.service");
 const { buildWorkbook } = require("../utils/xlsxWriter");
+const audit = require("../services/audit.service");
 const offline = require("../services/offline.service");
 const lookup = require("../services/lookup.service");
 
@@ -60,8 +61,10 @@ function createOfflineRouter(config) {
       done ? (o.status === "gps_removed" ? "GPS removed" : "Back online") : o.ageDays,
     ].concat(done ? [o.closedOn || "", o.fixLabel || "", o.closedNotes || "", o.closedBy || ""] : [o.systemFlag === "unknown_asset" ? "Unknown asset" : o.systemFlag === "no_gps" ? "No GPS in the system" : o.systemFlag === "differs" ? `Differs from system: ${o.systemNote}` : ""]));
     const buf = buildWorkbook([{ name: done ? "Completed" : "Offline", columns: cols, rows }]);
+    const name = `offline-gps-${f.tab}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    await audit.recordExport(req, { what: done ? "Offline GPS (completed)" : "Offline GPS", fileName: name, rows: rows.length, filters: f });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="offline-gps-${f.tab}-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(buf);
   });
@@ -117,7 +120,9 @@ function createLookupRouter() {
       rows: (run.problems || []).map((p) => [p.row, p.assetNo || "", p.value || "", p.reason || ""]),
     }]);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="${run.kind}-lookup-problems-${new Date(run.uploadedAt).toISOString().slice(0, 10)}.xlsx"`);
+    const name = `${run.kind}-lookup-problems-${new Date(run.uploadedAt).toISOString().slice(0, 10)}.xlsx`;
+    await audit.recordExport(req, { what: `AI Lookup problems (${run.kind})`, fileName: name, rows: (run.problems || []).length, entityId: req.params.id });
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(buf);
   });

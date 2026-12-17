@@ -5,6 +5,7 @@ const AppError = require("../utils/AppError");
 const { requirePermission } = require("../middleware/auth");
 const { PERMISSIONS } = require("../auth/permissions");
 const { buildWorkbook } = require("../utils/xlsxWriter");
+const audit = require("../services/audit.service");
 const consumption = require("../services/consumption.service");
 const cancellation = require("../services/cancellation.service");
 
@@ -75,6 +76,7 @@ function createCancellationRouter() {
       rows: rows.filter((s) => s.category === cat).map((s, i) => [i + 1, s.iccid, s.msisdn || "", "Public", cat === "gps" ? "GPS" : "Dashcam", s.providerStatus === "active" ? "ACTIVE" : "INACTIVE", s.activationDate || ""]),
     });
     const buf = buildWorkbook([sheet("GPS SIMs", "gps"), sheet("Dashcam SIMs", "dashcam")]);
+    await audit.recordExport(req, { what: `Cancellation batch ${batchNo}`, fileName: `${batchNo} - Public SIMs for cancellation.xlsx`, rows: rows.length, entityId: req.params.id });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="${batchNo} - Public SIMs for cancellation.xlsx"`);
     res.setHeader("Cache-Control", "no-store");

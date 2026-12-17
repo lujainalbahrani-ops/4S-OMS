@@ -9,6 +9,7 @@ const { PERMISSIONS, ROLES } = require("../auth/permissions");
 const { createUploadMiddleware } = require("../middleware/uploads");
 const fileStore = require("../services/files.service");
 const wasl = require("../services/wasl.service");
+const audit = require("../services/audit.service");
 
 const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +59,9 @@ function createWaslRouter(config) {
   r.get("/export/:kind", async (req, res) => {
     // ids: the trucks ticked on Expiring / All trucks (comma-separated); unknown values are ignored.
     const ids = String(req.query.ids || "").split(",").map((x) => x.trim()).filter((x) => UUID.test(x)).slice(0, 500);
-    const f = await wasl.exportFile(req.params.kind, { q: q(req), status: statusParam(req), ids: ids.length ? ids : null, filters: wasl.parseDocFilters(req.query) });
+    const filters = wasl.parseDocFilters(req.query);
+    const f = await wasl.exportFile(req.params.kind, { q: q(req), status: statusParam(req), ids: ids.length ? ids : null, filters });
+    await audit.recordExport(req, { what: f.title, fileName: f.fileName, rows: f.rows, filters: { q: q(req), status: statusParam(req), ticked: ids.length || null, ...(filters || {}) } });
     res.setHeader("Content-Type", XLSX);
     res.setHeader("Cache-Control", "no-store");
     attachment(res, f.fileName);
@@ -124,6 +127,7 @@ function createWaslRouter(config) {
       res.setHeader("Content-Type", XLSX);
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("X-Wasl-References", out.forms.map((f) => f.reference).join(","));
+      await audit.recordExport(req, { what: "WASL forms", fileName: out.fileName, rows: out.forms.length, filters: { forms: out.forms.map((x) => x.reference) } });
       attachment(res, out.fileName);
       res.status(201).send(out.buffer);
     } finally {
@@ -134,6 +138,7 @@ function createWaslRouter(config) {
   r.get("/forms/:id", idParam("id", "WASL form not found"), async (req, res) => ok(res, await wasl.form(req.params.id)));
   r.get("/forms/:id/file", idParam("id", "WASL form not found"), async (req, res) => {
     const f = await wasl.formFile(req.params.id);
+    await audit.recordExport(req, { what: "WASL form", fileName: f.fileName, entityId: req.params.id });
     attachment(res, f.fileName);
     fileStore.send(res, { ...f.file, mimeType: XLSX }, { cacheControl: "no-store", disposition: null });
   });

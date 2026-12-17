@@ -2,6 +2,7 @@
 
 const AppError = require("../utils/AppError");
 const { buildWorkbook } = require("../utils/xlsxWriter");
+const audit = require("../services/audit.service");
 const inventory = require("../services/inventory.service");
 const simImport = require("../services/simImport.service");
 const pwas = require("../services/pwas.service");
@@ -74,6 +75,7 @@ module.exports = {
     parts.push(new Date().toISOString().slice(0, 10));
     const name = `${parts.join(" - ")}.xlsx`;
     const buf = buildWorkbook([{ name: "SIM cards", columns, rows }]);
+    await audit.recordExport(req, { what: "SIM cards", fileName: name, rows: rows.length, filters: f });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="${name.replace(/[^\w .-]/g, "_")}"`);
     res.setHeader("Cache-Control", "no-store");
@@ -132,6 +134,7 @@ module.exports = {
     parts.push(new Date().toISOString().slice(0, 10));
     const name = `${parts.join(" - ")}.xlsx`;
     const buf = buildWorkbook([{ name: inventory.LABEL[f.type], columns, rows }]);
+    await audit.recordExport(req, { what: `${inventory.LABEL[f.type]} devices`, fileName: name, rows: rows.length, filters: f });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="${name.replace(/[^\w .-]/g, "_")}"`);
     res.setHeader("Cache-Control", "no-store");

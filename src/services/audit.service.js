@@ -28,6 +28,35 @@ async function record(client, { actor, action, entityType, entityId = null, enti
   await require("./alerts.service").onAudit(client, { actor: a, action, entityId, entityLabel, reason, after });
 }
 
+/** The filters of an export as the Audit Log shows them: empty values, paging and internal flags left out. */
+const SKIP_FILTER = new Set(["page", "pageSize", "all"]);
+function exportFilters(filters) {
+  const out = {};
+  for (const [k, v] of Object.entries(filters || {})) {
+    if (SKIP_FILTER.has(k) || v === null || v === undefined || v === "" || v === false) continue;
+    if (Array.isArray(v) && !v.length) continue;
+    out[k === "q" ? "search" : k] = Array.isArray(v) ? v.map(String).slice(0, 20) : typeof v === "object" ? JSON.stringify(v).slice(0, 200) : String(v).slice(0, 200);
+  }
+  return out;
+}
+
+/**
+ * A file of platform data downloaded by a user (Excel exports): one "data.exported"
+ * entry per download, written before the file is sent. `what` names the data
+ * ("SIM cards", "Operations report"), `rows` how many records the file holds.
+ */
+async function recordExport(req, { what, fileName, rows = null, filters = null, entityId = null }) {
+  await record(db, {
+    actor: actorOf(req.principal),
+    action: "data.exported",
+    entityType: "export",
+    entityId,
+    entityLabel: String(what).slice(0, 200),
+    after: { file: fileName, ...(rows === null ? {} : { rows }), ...exportFilters(filters) },
+    requestId: req.id || null,
+  });
+}
+
 /** Paginated search of the audit log for the Audit Log screen. */
 async function search({ entityType, action, actorUserId, from, to, q, page = 1, pageSize = 50 } = {}) {
   const where = [];
@@ -76,4 +105,4 @@ async function search({ entityType, action, actorUserId, from, to, q, page = 1, 
   };
 }
 
-module.exports = { record, search, actorOf };
+module.exports = { record, recordExport, search, actorOf };

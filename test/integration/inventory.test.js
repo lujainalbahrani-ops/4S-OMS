@@ -259,6 +259,16 @@ describe("Sprint 2 - SIM import", { skip: !hasTestDatabase && NO_DB_REASON }, ()
     assert.match(view.name, /SIM cards - GPS - Defective - /);
     const searched = await download(admin, `?category=dashcam&q=${msisdn(7)}`);
     assert.deepEqual(searched.rows.slice(1).map((r) => r[0]), [iccid(7)]);
+
+    // Every download is in the Audit Log: who, what, how many rows and which filters.
+    const logged = await env.pool.query("SELECT actor_label, entity_type, entity_label, after_json FROM audit_logs WHERE action = 'data.exported' ORDER BY created_at, id");
+    assert.equal(logged.rows.length, 3);
+    assert.deepEqual([logged.rows[0].entity_type, logged.rows[0].entity_label, logged.rows[0].after_json.rows], ["export", "SIM cards", total]);
+    assert.match(logged.rows[0].after_json.file, /^SIM cards - All - /);
+    assert.deepEqual([logged.rows[1].after_json.category, logged.rows[1].after_json.status, logged.rows[1].after_json.rows], ["gps", "defective", 1]);
+    assert.equal(logged.rows[2].after_json.search, msisdn(7));
+    const page = await admin.get("/api/admin/audit?entityType=export").expect(200);
+    assert.equal(page.body.data.total, 3);
   });
 
   test("files that are not SIM workbooks are refused with a clear message", async () => {

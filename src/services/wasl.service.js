@@ -629,12 +629,17 @@ async function exportFile(kind, { q = null, status = null, ids = null, filters =
     const oc = filters && filters.oc.length ? filters.oc : ["expired", "soon"].includes(status) ? [status] : [];
     const title = oc.length === 1 && oc[0] === "expired" ? "Operation cards expired" : oc.length === 1 && oc[0] === "soon" ? "Operation cards expiring soon" : "Operation cards expiring";
     const narrowed = filters && (filters.reg.length || filters.mvpi.length) ? " (filtered)" : "";
-    return { fileName: `WASL - ${title}${narrowed}${part} - ${day}.xlsx`, buffer: sheet(title, TRUCK_EXPORT, picked(await expiring({ q, status, filters }))) };
+    const items = picked(await expiring({ q, status, filters }));
+    return { title: `WASL - ${title}`, rows: items.length, fileName: `WASL - ${title}${narrowed}${part} - ${day}.xlsx`, buffer: sheet(title, TRUCK_EXPORT, items) };
   }
-  if (kind === "trucks") return { fileName: `WASL - All trucks${part} - ${day}.xlsx`, buffer: sheet("All trucks", [...TRUCK_EXPORT, ...LAST_FORM_COLS], picked((await trucks({ q })).items)) };
+  if (kind === "trucks") {
+    const items = picked((await trucks({ q })).items);
+    return { title: "WASL - All trucks", rows: items.length, fileName: `WASL - All trucks${part} - ${day}.xlsx`, buffer: sheet("All trucks", [...TRUCK_EXPORT, ...LAST_FORM_COLS], items) };
+  }
   if (kind === "forms") {
     const st = STATUSES.includes(status) ? status : null;
-    return { fileName: `WASL - Forms log${st ? ` - ${st}` : ""} - ${day}.xlsx`, buffer: sheet("WASL forms log", FORM_EXPORT, await forms({ q, status: st })) };
+    const items = await forms({ q, status: st });
+    return { title: "WASL - Forms log", rows: items.length, fileName: `WASL - Forms log${st ? ` - ${st}` : ""} - ${day}.xlsx`, buffer: sheet("WASL forms log", FORM_EXPORT, items) };
   }
   throw AppError.notFound("Export not found");
 }

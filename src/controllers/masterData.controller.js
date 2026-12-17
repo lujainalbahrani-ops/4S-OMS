@@ -9,6 +9,7 @@ const assets = require("../services/assets.service");
 const googleAuth = require("../services/googleAuth.service");
 const fleetSync = require("../services/fleetSync.service");
 const { buildWorkbook } = require("../utils/xlsxWriter");
+const audit = require("../services/audit.service");
 
 /** Departments, employees (BQ EMP import), assets and the Google / BQ FLEET integration. */
 
@@ -124,8 +125,10 @@ module.exports = {
   async exportAssets(req, res) {
     const rows = await assets.exportRows(req.validated.query);
     const buf = buildWorkbook([{ name: "Assets", columns: ASSET_EXPORT.map((c) => c.col), rows: rows.map((r, i) => ASSET_EXPORT.map((c) => c.value(r, i) ?? "")) }]);
+    const name = `assets-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    await audit.recordExport(req, { what: "Assets", fileName: name, rows: rows.length, filters: req.validated.query });
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="assets-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
     res.setHeader("Cache-Control", "no-store");
     res.send(buf);
   },

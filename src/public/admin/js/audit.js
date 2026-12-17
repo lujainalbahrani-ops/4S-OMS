@@ -23,6 +23,7 @@
     "wasl.form_status": ["WASL form status changed", "neutral", "file-check"],
     "wasl.form_remarks": ["WASL form remarks updated", "neutral", "pencil"],
     "employees.driver_added": ["Driver added (not in BQ EMP)", "neutral", "user-plus"],
+    "data.exported": ["Exported data", "warning", "download"],
   };
 
   function fmt(v) {
