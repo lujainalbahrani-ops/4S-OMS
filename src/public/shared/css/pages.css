@@ -579,7 +579,7 @@ html[data-theme="dark"] .badge--info { background: rgba(167, 139, 250, 0.14); co
 .ops-filters .field .input { width: 100%; }
 .ops-filters__presets { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-bottom: 2px; }
 .ops-filters__clear { margin-left: auto; margin-bottom: 2px; }
-.ops-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
+.ops-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
 @media (max-width: 1100px) { .ops-grid { grid-template-columns: minmax(0, 1fr); } }
 .ops-stats { margin-top: var(--space-4); }
 .day-chart { display: flex; align-items: flex-end; gap: 3px; height: 160px; padding-top: 18px; }
@@ -587,7 +587,10 @@ html[data-theme="dark"] .badge--info { background: rgba(167, 139, 250, 0.14); co
 .day-chart__bar { width: 100%; max-width: 26px; background: linear-gradient(180deg, #7b5cf0, #3b82f6); border-radius: 5px 5px 0 0; position: relative; min-height: 0; }
 .day-chart__bar span { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--color-text-muted); }
 .day-chart__label { font-size: 10px; color: var(--color-text-muted); margin-top: 4px; height: 12px; white-space: nowrap; }
-.tech-chart__row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 36px; gap: var(--space-2); align-items: center; font-size: var(--text-sm); margin: 8px 0; background: none; border: 0; width: 100%; text-align: left; cursor: var(--cursor-click, pointer); color: inherit; padding: 0; }
+/* The rows share one set of columns, so the name column fits the longest name (capped). */
+.tech-chart { display: grid; grid-template-columns: fit-content(240px) minmax(0, 1fr) 36px; column-gap: var(--space-2); }
+.tech-chart > p { grid-column: 1 / -1; }
+.tech-chart__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: var(--space-2); align-items: center; font-size: var(--text-sm); margin: 8px 0; background: none; border: 0; width: 100%; text-align: left; cursor: var(--cursor-click, pointer); color: inherit; padding: 0; }
 .tech-chart__row:hover .tech-chart__name { color: var(--color-danger); }
 .tech-chart__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tech-chart__track { height: 13px; background: var(--color-surface-muted); border-radius: 4px; display: flex; overflow: hidden; }
