@@ -620,6 +620,8 @@ html[data-theme="dark"] .badge--info { background: rgba(167, 139, 250, 0.14); co
 .usage--over .usage__pct { color: var(--color-danger); }
 .cons-toolbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
 .cons-toolbar .input { width: auto; min-width: 240px; }
+/* The module-wide SIM type filter: hide the other type's columns, legend items and chart bars. */
+[data-sim-type-filter="gps"] [data-cat-col="dashcam"], [data-sim-type-filter="dashcam"] [data-cat-col="gps"] { display: none; }
 .pair-chart { display: flex; align-items: flex-end; gap: var(--space-3); height: 170px; padding-top: 18px; }
 .pair-chart__group { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .pair-chart__bars { display: flex; align-items: flex-end; gap: 3px; height: 100%; width: 100%; justify-content: center; }

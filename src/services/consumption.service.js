@@ -352,17 +352,30 @@ async function importParsed(c, principal, { parsed, sha, name, till, replace = f
   return { importId, fileName: name, week, ...s, replaced: Boolean(ex.date) };
 }
 
-async function listImports({ limit = 30 } = {}) {
+/** "gps" or "dashcam" for the GPS / Dashcam filter of the module; anything else is no filter. */
+const categoryOf = (v) => (v === "gps" || v === "dashcam" ? v : null);
+
+/**
+ * The import history. With a category, the matched and "to review" counts are that
+ * type's only; unmatched, duplicate and invalid rows have no SIM, so no type, and stay
+ * the file's totals.
+ */
+async function listImports({ limit = 30, category = null } = {}) {
+  const cat = categoryOf(category);
   const { rows } = await db.query(
-    `SELECT i.*, i.usage_till::text AS till, i.billing_month_start::text AS start, u.display_name AS uploaded_by
+    `SELECT i.*, i.usage_till::text AS till, i.billing_month_start::text AS start, u.display_name AS uploaded_by, c.matched AS cat_matched, c.review AS cat_review
        FROM sim_consumption_imports i LEFT JOIN users u ON u.id = i.uploaded_by_user_id
+       LEFT JOIN LATERAL (
+         SELECT count(*)::int AS matched, count(*) FILTER (WHERE r.review_flag)::int AS review
+           FROM sim_consumption_records r JOIN sim_cards s ON s.id = r.sim_id
+          WHERE r.import_id = i.id AND s.sim_category = $2) c ON $2::text IS NOT NULL
       ORDER BY i.usage_till DESC, i.uploaded_at DESC LIMIT $1`,
-    [limit]
+    [limit, cat]
   );
   return rows.map((r) => ({
     id: r.id, usageTill: r.till, billingMonth: cycleOf(r.start), week: r.week_no, fileName: r.file_name, uploadedBy: r.uploaded_by, uploadedAt: r.uploaded_at,
-    rowsTotal: r.rows_total, matched: r.rows_matched, unmatched: r.rows_unmatched, duplicates: r.rows_duplicate, invalid: r.rows_invalid, review: r.rows_review,
-    status: r.status, exceptions: r.exceptions.length,
+    rowsTotal: r.rows_total, matched: cat ? r.cat_matched : r.rows_matched, unmatched: r.rows_unmatched, duplicates: r.rows_duplicate, invalid: r.rows_invalid,
+    review: cat ? r.cat_review : r.rows_review, status: r.status, exceptions: r.exceptions.length, category: cat,
   }));
 }
 
@@ -384,9 +397,11 @@ function band(p) {
 /**
  * The Analysis view of one billing month (default: the latest one with a file):
  * week by week, the latest figures per SIM, warnings, usage bands, top consumers,
- * and the previous billing months.
+ * and the previous billing months. With a category ("gps" or "dashcam") every figure
+ * counts that type of SIM only.
  */
-async function analysis({ month } = {}) {
+async function analysis({ month, category } = {}) {
+  const cat = categoryOf(category);
   const months = (await db.query(
     `SELECT billing_month_start::text AS start, max(usage_till)::text AS till, count(*)::int AS files
        FROM sim_consumption_imports WHERE status = 'active' GROUP BY billing_month_start ORDER BY billing_month_start DESC`
@@ -400,8 +415,8 @@ async function analysis({ month } = {}) {
   const recs = (await db.query(
     `SELECT r.import_id, r.sim_id, r.usage_mb_to_date::float8 AS usage, r.review_flag, s.iccid, s.msisdn, s.sim_category AS cat, s.profile
        FROM sim_consumption_records r JOIN sim_cards s ON s.id = r.sim_id
-      WHERE r.import_id = ANY($1::uuid[])`,
-    [imports.map((i) => i.id)]
+      WHERE r.import_id = ANY($1::uuid[]) AND ($2::text IS NULL OR s.sim_category = $2)`,
+    [imports.map((i) => i.id), cat]
   )).rows;
   const weekOf = new Map(imports.map((i, k) => [i.id, k]));
   // Per SIM: to-date usage in each file of the month.
@@ -479,8 +494,9 @@ async function analysis({ month } = {}) {
     const t = (await db.query(
       `SELECT s.sim_category AS cat, count(*)::int AS n, sum(r.usage_mb_to_date)::float8 AS mb,
               count(*) FILTER (WHERE r.usage_mb_to_date >= CASE WHEN s.sim_category = 'gps' THEN $2::numeric ELSE $3::numeric END)::int AS over100
-         FROM sim_consumption_records r JOIN sim_cards s ON s.id = r.sim_id WHERE r.import_id = $1 GROUP BY s.sim_category`,
-      [lastImp.id, ALLOWANCE_MB.gps, ALLOWANCE_MB.dashcam]
+         FROM sim_consumption_records r JOIN sim_cards s ON s.id = r.sim_id
+        WHERE r.import_id = $1 AND ($4::text IS NULL OR s.sim_category = $4) GROUP BY s.sim_category`,
+      [lastImp.id, ALLOWANCE_MB.gps, ALLOWANCE_MB.dashcam, cat]
     )).rows;
     const g = t.find((x) => x.cat === "gps") || { n: 0, mb: 0, over100: 0 };
     const d = t.find((x) => x.cat === "dashcam") || { n: 0, mb: 0, over100: 0 };
@@ -491,6 +507,7 @@ async function analysis({ month } = {}) {
   return {
     months: months.map((m) => ({ ...cycleOf(m.start), usageTill: m.till, files: m.files })),
     month: { ...cycleOf(cur.start), usageTill: cur.till, files: imports.length },
+    category: cat,
     allowanceMb: ALLOWANCE_MB,
     kpis: {
       sims: inLatest.length,

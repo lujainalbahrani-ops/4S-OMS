@@ -12,7 +12,13 @@
     installedZero: "SIMs installed on a device that used nothing this month: possibly an offline device, wiring or SIM problem.",
     review: "Usage lower than in an earlier file of the same month (kept for review; no negative week is counted).",
   };
-  var state = { month: null, warn: "over100", data: null };
+  var TYPES = ["gps", "dashcam"];
+  /** The module-wide SIM type filter ("" = all), kept in the address (?category=gps) like the SIM list. */
+  var startType = new URLSearchParams(global.location.search).get("category");
+  var state = { month: null, warn: "over100", data: null, category: TYPES.indexOf(startType) !== -1 ? startType : "" };
+  function shownTypes() { return state.category ? [state.category] : TYPES; }
+  function typeQuery(sep) { return state.category ? sep + "category=" + state.category : ""; }
+  function catCell(cat, attrs) { attrs["data-cat-col"] = cat; return el("td", attrs); }
 
   function simCell(s) {
     return el("td", { className: "mono nowrap" }, [el("a", { className: "link", href: "/admin/sims.html?category=" + s.category + "&q=" + encodeURIComponent(s.iccid), text: s.iccid })]);
@@ -27,7 +33,9 @@
   function renderKpis(d) {
     var k = d.kpis;
     var box = ui.clear(document.querySelector("[data-kpis]"));
-    box.appendChild(ui.stat("card-sim", k.sims.toLocaleString(), "SIMs in the latest file · GPS " + ui.mb(k.gpsMb) + " · Dashcam " + ui.mb(k.dashcamMb)));
+    var label = state.category ? CAT[state.category][0] + " SIMs in the latest file · " + ui.mb(state.category === "gps" ? k.gpsMb : k.dashcamMb)
+      : "SIMs in the latest file · GPS " + ui.mb(k.gpsMb) + " · Dashcam " + ui.mb(k.dashcamMb);
+    box.appendChild(ui.stat("card-sim", k.sims.toLocaleString(), label));
     box.appendChild(ui.stat("circle-x", k.over100.toLocaleString(), "At or above 100 %" + (k.over100FirstWeek ? " · " + k.over100FirstWeek + " in the first week" : ""), k.over100 ? "red" : null));
     box.appendChild(ui.stat("triangle-alert", k.over80.toLocaleString(), "Between 80 % and 100 %", k.over80 ? "amber" : null));
     box.appendChild(ui.stat("circle-dashed", k.installedZero.toLocaleString(), "Installed but 0 % used", k.installedZero ? "amber" : null));
@@ -68,17 +76,19 @@
       return;
     }
     // GPS and Dashcam differ by about a thousand times, so each is scaled to its own largest value.
-    var maxG = Math.max.apply(null, [0.0001].concat(groups.map(function (g) { return g.gps; })));
-    var maxD = Math.max.apply(null, [0.0001].concat(groups.map(function (g) { return g.dashcam; })));
-    box.appendChild(el("div", { className: "pair-chart", role: "img", "aria-label": "GPS and Dashcam usage" }, groups.map(function (g) {
-      var bar = function (v, max, kind) {
-        var b = el("div", { className: "pair-chart__bar pair-chart__bar--" + kind, title: (kind === "gps" ? "GPS " : "Dashcam ") + ui.mb(v) });
-        b.style.height = Math.max(v ? 2 : 0, (v / max) * 100) + "%";
+    var kinds = shownTypes();
+    var max = {};
+    kinds.forEach(function (kind) { max[kind] = Math.max.apply(null, [0.0001].concat(groups.map(function (g) { return g[kind]; }))); });
+    box.appendChild(el("div", { className: "pair-chart", role: "img", "aria-label": kinds.map(function (kind) { return CAT[kind][0]; }).join(" and ") + " usage" }, groups.map(function (g) {
+      var bar = function (kind) {
+        var v = g[kind];
+        var b = el("div", { className: "pair-chart__bar pair-chart__bar--" + kind, title: CAT[kind][0] + " " + ui.mb(v) });
+        b.style.height = Math.max(v ? 2 : 0, (v / max[kind]) * 100) + "%";
         return b;
       };
-      return el("div", { className: "pair-chart__group" }, [el("div", { className: "pair-chart__bars" }, [bar(g.gps, maxG, "gps"), bar(g.dashcam, maxD, "dashcam")]), el("div", { className: "pair-chart__label", text: g.label })]);
+      return el("div", { className: "pair-chart__group" }, [el("div", { className: "pair-chart__bars" }, kinds.map(bar)), el("div", { className: "pair-chart__label", text: g.label })]);
     })));
-    box.appendChild(el("p", { className: "field__hint", text: "GPS and Dashcam bars are each scaled to their own largest value; the figures are in the table below." }));
+    if (kinds.length > 1) box.appendChild(el("p", { className: "field__hint", text: "GPS and Dashcam bars are each scaled to their own largest value; the figures are in the table below." }));
   }
 
   function renderWeeks(d) {
@@ -87,7 +97,7 @@
     d.weeks.forEach(function (w) {
       body.appendChild(el("tr", {}, [
         el("td", { text: "W" + w.week }), el("td", { className: "nowrap", text: ui.formatDate(w.usageTill) }),
-        el("td", { className: "num", text: w.sims.toLocaleString() }), el("td", { className: "num nowrap", text: ui.mb(w.gpsMb) }), el("td", { className: "num nowrap", text: ui.mb(w.dashcamMb) }),
+        el("td", { className: "num", text: w.sims.toLocaleString() }), catCell("gps", { className: "num nowrap", text: ui.mb(w.gpsMb) }), catCell("dashcam", { className: "num nowrap", text: ui.mb(w.dashcamMb) }),
         el("td", { className: "num", text: String(w.over80) }), el("td", { className: "num", text: String(w.over100) }),
       ]));
     });
@@ -96,7 +106,7 @@
   function renderBands(d) {
     var box = ui.clear(document.querySelector("[data-bands]"));
     var LABEL = { zero: "0 %", low: "1–79 %", high: "80–99 %", over: "≥ 100 %" };
-    ["gps", "dashcam"].forEach(function (cat) {
+    shownTypes().forEach(function (cat) {
       var b = d.bands[cat];
       var total = b.zero + b.low + b.high + b.over;
       var group = el("div", { className: "band-group" }, [el("div", { className: "band-group__title", text: CAT[cat][0] + " SIMs (" + total.toLocaleString() + ")" })]);
@@ -116,8 +126,8 @@
       body.appendChild(el("tr", {}, [
         el("td", {}, [el("span", { text: h.label }), el("span", { className: "cell-sub", text: ui.formatDate(h.start) + " – " + ui.formatDate(h.end) })]),
         el("td", {}, [el("span", { className: "nowrap", text: ui.formatDate(h.usageTill) }), h.complete ? null : el("span", { className: "cell-sub", text: "month not complete" })]),
-        el("td", { className: "num", text: h.gpsSims.toLocaleString() }), el("td", { className: "num nowrap", text: ui.mb(h.gpsMb) }),
-        el("td", { className: "num", text: h.dashcamSims.toLocaleString() }), el("td", { className: "num nowrap", text: ui.mb(h.dashcamMb) }),
+        catCell("gps", { className: "num", text: h.gpsSims.toLocaleString() }), catCell("gps", { className: "num nowrap", text: ui.mb(h.gpsMb) }),
+        catCell("dashcam", { className: "num", text: h.dashcamSims.toLocaleString() }), catCell("dashcam", { className: "num nowrap", text: ui.mb(h.dashcamMb) }),
         el("td", { className: "num", text: String(h.over100) }),
       ]));
     });
@@ -143,7 +153,7 @@
   }
 
   async function loadAnalysis() {
-    var d = await global.ItsApi.get("/api/admin/consumption/analysis" + (state.month ? "?month=" + encodeURIComponent(state.month) : ""));
+    var d = await global.ItsApi.get("/api/admin/consumption/analysis?month=" + encodeURIComponent(state.month || "") + typeQuery("&"));
     if (!d.month) return renderEmpty();
     var panel = document.querySelector('[data-panel="analysis"]');
     Array.prototype.forEach.call(panel.children, function (n) { n.hidden = n.hasAttribute("data-empty-note"); });
@@ -162,8 +172,11 @@
 
   // ---- imports
   async function loadImports() {
-    var list = await global.ItsApi.get("/api/admin/consumption/imports");
+    var list = await global.ItsApi.get("/api/admin/consumption/imports" + typeQuery("?"));
     document.querySelector("[data-count-imports]").textContent = list.length ? String(list.length) : "";
+    var note = document.querySelector("[data-imports-type-note]");
+    note.hidden = !state.category;
+    note.textContent = state.category ? "Matched and To review count " + CAT[state.category][0] + " SIMs only. Unmatched, duplicate and invalid rows have no SIM in the inventory, so no type: they are the file's totals." : "";
     var body = ui.clear(document.querySelector("[data-imports-body]"));
     if (!list.length) body.appendChild(ui.emptyState("upload", "No file imported yet.", 10));
     list.forEach(function (i) {
@@ -236,6 +249,22 @@
     till.addEventListener("change", function () { dlg.refresh(); });
   }
 
+  /** Apply the SIM type filter to the whole module: the buttons, the address, the hidden columns, then the data. */
+  function setType(cat) {
+    state.category = cat;
+    document.querySelectorAll("[data-sim-type]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-sim-type") === cat)); });
+    var content = document.getElementById("content");
+    if (cat) content.setAttribute("data-sim-type-filter", cat);
+    else content.removeAttribute("data-sim-type-filter");
+    var typeNote = document.querySelector("[data-type-note]");
+    typeNote.hidden = !cat;
+    typeNote.textContent = cat ? "Every figure below counts " + CAT[cat][0] + " SIMs only (allowance " + (cat === "gps" ? "10 MB" : "10 GB") + " a month)." : "";
+    var url = new URL(global.location.href);
+    if (cat) url.searchParams.set("category", cat);
+    else url.searchParams.delete("category");
+    global.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+
   function reloadAll() {
     loadAnalysis().catch(function (err) { ui.toast(ui.errorText(err), "danger"); });
     loadImports().catch(function (err) { ui.toast(ui.errorText(err), "danger"); });
@@ -258,6 +287,15 @@
       b.addEventListener("click", function () { state.warn = b.getAttribute("data-warn"); renderWarnings(); });
     });
     document.querySelector("[data-month]").addEventListener("change", function (e) { state.month = e.target.value; reloadAll(); });
+    document.querySelectorAll("[data-sim-type]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var cat = b.getAttribute("data-sim-type");
+        if (cat === state.category) return;
+        setType(cat);
+        reloadAll();
+      });
+    });
+    setType(state.category);
     reloadAll();
   });
 })(window, document);

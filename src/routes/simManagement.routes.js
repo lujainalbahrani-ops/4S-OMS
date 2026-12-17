@@ -36,9 +36,9 @@ function createConsumptionRouter() {
   r.use(requirePermission(PERMISSIONS.CONSUMPTION_VIEW));
   r.get("/analysis", async (req, res) => {
     const month = String(req.query.month || "");
-    ok(res, await consumption.analysis({ month: DAY.test(month) ? month : null }));
+    ok(res, await consumption.analysis({ month: DAY.test(month) ? month : null, category: String(req.query.category || "") }));
   });
-  r.get("/imports", async (req, res) => ok(res, await consumption.listImports()));
+  r.get("/imports", async (req, res) => ok(res, await consumption.listImports({ category: String(req.query.category || "") })));
   r.get("/imports/:id/exceptions", id("id", "Import not found"), async (req, res) => ok(res, await consumption.exceptions(req.params.id)));
   const imp = requirePermission(PERMISSIONS.CONSUMPTION_IMPORT);
   r.post("/import/preview", imp, excel, async (req, res) => ok(res, await consumption.preview({ buffer: fileBody(req), usageTill: req.query.usageTill, fileName: fileName(req) })));

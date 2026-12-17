@@ -42,6 +42,15 @@
             </div>
             <button type="button" class="btn btn--primary" data-import hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-upload"></use></svg>Import weekly file</button>
           </div>
+          <div class="cons-toolbar cons-toolbar--type">
+            <span class="field__label" id="cons-type-label">SIM type</span>
+            <div class="segmented" role="group" aria-labelledby="cons-type-label">
+              <button type="button" class="segmented__btn" aria-pressed="true" data-sim-type="">All</button>
+              <button type="button" class="segmented__btn" aria-pressed="false" data-sim-type="gps">GPS</button>
+              <button type="button" class="segmented__btn" aria-pressed="false" data-sim-type="dashcam">Dashcam</button>
+            </div>
+            <span class="muted" data-type-note hidden></span>
+          </div>
           <div class="tabs" role="tablist" aria-label="View">
             <button type="button" class="tabs__tab" role="tab" aria-selected="true" data-tab="analysis"><span>Analysis</span></button>
             <button type="button" class="tabs__tab" role="tab" aria-selected="false" data-tab="imports"><span>Imports</span><span class="tabs__count" data-count-imports></span></button>
@@ -69,16 +78,16 @@
               </table></div>
             </section>
             <div class="ops-grid">
-              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-chart-column"></use></svg>Week by week (usage of each week)</div><span class="legend"><span><i class="legend__dot legend__dot--gps"></i>GPS</span><span><i class="legend__dot legend__dot--dashcam"></i>Dashcam</span></span></div>
+              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-chart-column"></use></svg>Week by week (usage of each week)</div><span class="legend"><span data-cat-col="gps"><i class="legend__dot legend__dot--gps"></i>GPS</span><span data-cat-col="dashcam"><i class="legend__dot legend__dot--dashcam"></i>Dashcam</span></span></div>
                 <div class="card__body" data-week-chart></div>
-                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>Week</th><th>Usage till</th><th class="num">SIMs</th><th class="num">GPS</th><th class="num">Dashcam</th><th class="num">≥ 80 %</th><th class="num">≥ 100 %</th></tr></thead><tbody data-week-body></tbody></table></div>
+                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>Week</th><th>Usage till</th><th class="num">SIMs</th><th class="num" data-cat-col="gps">GPS</th><th class="num" data-cat-col="dashcam">Dashcam</th><th class="num">≥ 80 %</th><th class="num">≥ 100 %</th></tr></thead><tbody data-week-body></tbody></table></div>
               </section>
               <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-layers"></use></svg>SIMs per usage band</div><span class="muted">latest file</span></div><div class="card__body" data-bands></div></section>
             </div>
             <div class="ops-grid">
-              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-calendar"></use></svg>Billing months</div><span class="legend"><span><i class="legend__dot legend__dot--gps"></i>GPS</span><span><i class="legend__dot legend__dot--dashcam"></i>Dashcam</span></span></div>
+              <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-calendar"></use></svg>Billing months</div><span class="legend"><span data-cat-col="gps"><i class="legend__dot legend__dot--gps"></i>GPS</span><span data-cat-col="dashcam"><i class="legend__dot legend__dot--dashcam"></i>Dashcam</span></span></div>
                 <div class="card__body" data-month-chart></div>
-                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>Billing month</th><th>Usage till</th><th class="num">GPS SIMs</th><th class="num">GPS</th><th class="num">Dashcam SIMs</th><th class="num">Dashcam</th><th class="num">≥ 100 %</th></tr></thead><tbody data-month-body></tbody></table></div>
+                <div class="table-wrap"><table class="table table--compact"><thead><tr><th>Billing month</th><th>Usage till</th><th class="num" data-cat-col="gps">GPS SIMs</th><th class="num" data-cat-col="gps">GPS</th><th class="num" data-cat-col="dashcam">Dashcam SIMs</th><th class="num" data-cat-col="dashcam">Dashcam</th><th class="num">≥ 100 %</th></tr></thead><tbody data-month-body></tbody></table></div>
               </section>
               <section class="card"><div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-activity"></use></svg>Top consumers</div><span class="muted">% of allowance</span></div>
                 <div class="table-wrap"><table class="table table--compact"><thead><tr><th>SIM (ICCID)</th><th>SIM</th><th>Used</th><th>Installed on</th></tr></thead><tbody data-top-body></tbody></table></div>
@@ -88,6 +97,7 @@
           <div data-panel="imports" hidden>
             <section class="card">
               <div class="card__head"><div class="card__title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/shared/img/icons.svg#i-history"></use></svg>Import history</div><span class="muted">one dataset per “usage till” date</span></div>
+              <p class="field__hint ops-hint" data-imports-type-note hidden></p>
               <div class="table-wrap"><table class="table table--compact">
                 <thead><tr><th>Billing month · usage till</th><th>Week</th><th>File</th><th>Uploaded</th><th class="num">Matched</th><th class="num">Unmatched</th><th class="num">Duplicate / invalid</th><th class="num">To review</th><th>Status</th><th><span class="visually-hidden">Exceptions</span></th></tr></thead>
                 <tbody data-imports-body></tbody>

@@ -91,6 +91,13 @@ describe("Sprint 5 - SIM consumption and cancellation batches", { skip: !hasTest
     await upload(admin, "/api/admin/consumption/import/preview", w1, "consumption.xlsx").expect(400);
     const hist = (await operator.get("/api/admin/consumption/imports").expect(200)).body.data;
     assert.deepEqual([hist[0].usageTill, hist[0].unmatched, hist[0].exceptions], ["2026-11-03", 1, 3]);
+    // The SIM type filter: matched counts that type only; unmatched rows have no type and stay the file's total.
+    const histDash = (await operator.get("/api/admin/consumption/imports?category=dashcam").expect(200)).body.data;
+    assert.deepEqual([histDash[0].matched, histDash[0].unmatched, histDash[0].category], [1, 1, "dashcam"]);
+    const histGps = (await operator.get("/api/admin/consumption/imports?category=gps").expect(200)).body.data;
+    assert.equal(histGps[0].matched, 3);
+    const histAll = (await operator.get("/api/admin/consumption/imports?category=other").expect(200)).body.data;
+    assert.deepEqual([histAll[0].matched, histAll[0].category], [4, null], "an unknown type is no filter");
     const ex = (await operator.get(`/api/admin/consumption/imports/${hist[0].id}/exceptions`).expect(200)).body.data;
     assert.deepEqual(ex.rows.map((x) => x.reason), ["Unmatched — not in the SIM inventory", "Duplicate of row 3", "ICCID must be 18–20 digits"]);
     assert.ok(await one("SELECT 1 AS ok FROM audit_logs WHERE action = 'consumption.imported'"));
@@ -109,6 +116,19 @@ describe("Sprint 5 - SIM consumption and cancellation batches", { skip: !hasTest
     assert.deepEqual(a.bands.gps, { zero: 1, low: 0, high: 1, over: 1 });
     assert.deepEqual([a.kpis.over100, a.kpis.over100FirstWeek, a.kpis.installedZero], [2, 1, 1]);
     assert.equal(a.top[0].iccid, iccid(1));
+
+    // The SIM type filter applies to every part of the analysis.
+    const g = (await operator.get("/api/admin/consumption/analysis?category=gps").expect(200)).body.data;
+    assert.equal(g.category, "gps");
+    assert.deepEqual(g.weeks.map((w) => [w.sims, w.gpsMb, w.dashcamMb]), [[3, 14, 0], [3, 7, 0]]);
+    assert.deepEqual(g.warnings.over100.map((w) => w.iccid), [iccid(1)]);
+    assert.deepEqual([g.kpis.sims, g.kpis.over100, g.kpis.dashcamMb], [3, 1, 0]);
+    assert.deepEqual(g.bands.dashcam, { zero: 0, low: 0, high: 0, over: 0 });
+    assert.ok(g.top.every((t) => t.category === "gps"));
+    assert.deepEqual(g.history.map((h) => [h.gpsSims, h.dashcamSims, h.over100]), [[3, 0, 1]]);
+    const dc = (await operator.get("/api/admin/consumption/analysis?category=dashcam").expect(200)).body.data;
+    assert.deepEqual([dc.kpis.sims, dc.kpis.over100, dc.warnings.over80.length, dc.warnings.installedZero.length, dc.weeks[0].gpsMb], [1, 1, 0, 0, 0]);
+    assert.deepEqual(dc.top.map((t) => t.iccid), [iccid(5)]);
 
     // A second file for 10 Nov replaces the first only when confirmed.
     const w2b = buildXlsx([HEAD, row(1, 12.5), row(2, 9.5), row(3, 0.2), row(5, 12000, "10 GB")]);
