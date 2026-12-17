@@ -41,6 +41,10 @@ module.exports = defineConfig({
       LOG_LEVEL: "warn",
       // The technician form (mobile project) needs submissions switched on.
       TECHNICIAN_SUBMISSION_ENABLED: "true",
+      // The suite signs in more than the live limit (20 per 15 minutes, successful ones
+      // included) allows from one address; as in the integration tests, the limit is
+      // raised for this test server only. The live setting is unchanged.
+      LOGIN_RATE_LIMIT_MAX: "1000",
     },
   },
 });
