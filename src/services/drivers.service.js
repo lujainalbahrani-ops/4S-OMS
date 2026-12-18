@@ -88,21 +88,35 @@ async function cancelAssignment(principal, assetId, requestId) {
 
 /**
  * Cancel every current assignment of a duplicate driver (each asset → No driver, one FMS task each).
- * assetIds are the assets the user saw in Inspect: if the driver's assignments changed since, nothing
- * is cancelled and the user is asked to look again.
+ * assetIds are the assets the user saw in Inspect.
+ *
+ * All or nothing: one transaction locks the driver, the assets (in id order, so concurrent requests
+ * cannot deadlock on them) and the driver's current assignments, checks them against
+ * assetIds, then ends each assignment with its audit entry and FMS update. If the assignments changed
+ * (before or while this runs) or any step fails, everything is rolled back.
  */
 async function cancelAllAssignments(principal, employeeId, assetIds, requestId) {
-  const emp = (await db.query("SELECT full_name FROM employees WHERE id = $1", [employeeId])).rows[0];
-  if (!emp) throw AppError.notFound("Driver not found");
-  const current = (await db.query("SELECT asset_id FROM driver_assignments WHERE employee_id = $1 AND ended_at IS NULL", [employeeId])).rows.map((r) => r.asset_id);
-  if (current.length < 2) throw AppError.conflict(`${emp.full_name} is no longer assigned to more than one asset.`);
-  const seen = new Set(assetIds);
-  if (seen.size !== current.length || current.some((id) => !seen.has(id))) {
-    throw AppError.conflict(`${emp.full_name}'s assignments have changed since you opened this. Close it and inspect again.`);
-  }
-  for (const assetId of current) {
-    await assets.unassignDriver(principal, assetId, requestId, { endReason: "duplicate_cancelled", note: " (duplicate drivers clean-up)", employeeId });
-  }
+  await db.withTransaction(async (c) => {
+    // Two Cancel all requests for the same driver run one after the other.
+    const emp = (await c.query("SELECT full_name FROM employees WHERE id = $1 FOR UPDATE", [employeeId])).rows[0];
+    if (!emp) throw AppError.notFound("Driver not found");
+    const changed = () => AppError.conflict(`${emp.full_name}'s assignments have changed since you opened this. Close it and inspect again.`);
+    const wanted = [...new Set(assetIds)];
+    const locked = (await c.query("SELECT id FROM assets WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [wanted])).rows.map((r) => r.id);
+    if (locked.length !== wanted.length) throw changed();
+    // Read after the asset locks: an assignment ended or moved meanwhile is seen here, not missed.
+    const current = (await c.query(
+      "SELECT asset_id FROM driver_assignments WHERE employee_id = $1 AND ended_at IS NULL ORDER BY asset_id FOR UPDATE",
+      [employeeId]
+    )).rows.map((r) => r.asset_id);
+    if (current.length < 2) throw AppError.conflict(`${emp.full_name} is no longer assigned to more than one asset.`);
+    const seen = new Set(wanted);
+    if (current.length !== seen.size || current.some((id) => !seen.has(id))) throw changed();
+    for (const assetId of current) {
+      const ended = await assets.endDriverAssignment(c, principal, assetId, requestId, { endReason: "duplicate_cancelled", note: " (duplicate drivers clean-up)", employeeId });
+      if (!ended) throw changed();
+    }
+  });
   return duplicates();
 }
 

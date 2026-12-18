@@ -394,24 +394,29 @@ async function assignDriver(principal, id, { employeeId, cancelOthers }, request
 }
 
 /**
- * End the current driver assignment. endReason "duplicate_cancelled" when done from Duplicate Drivers (CR-11).
- * With employeeId, only when that employee is still the asset's driver.
+ * End the current driver assignment inside the caller's transaction: the assignment, its audit entry and
+ * its FMS update are written with client c. With employeeId, only when that employee is still the asset's
+ * driver. Returns true when an assignment was ended.
  */
-async function unassignDriver(principal, id, requestId, { endReason = "unassigned", note = "", employeeId = null } = {}) {
-  await db.withTransaction(async (c) => {
-    const asset = await lockAsset(c, id);
-    const cur = await c.query(
-      "SELECT da.id, da.employee_id, e.badge, e.full_name FROM driver_assignments da JOIN employees e ON e.id = da.employee_id WHERE da.asset_id = $1 AND da.ended_at IS NULL",
-      [id]
-    );
-    if (!cur.rows[0]) return;
-    if (employeeId && cur.rows[0].employee_id !== employeeId) return;
-    await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = $3 WHERE id = $1", [cur.rows[0].id, principal.userId, endReason]);
-    await audit.record(c, { actor: audit.actorOf(principal), action: "asset.driver_unassigned", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { driver: `${cur.rows[0].badge} ${cur.rows[0].full_name}` }, after: { driver: null }, requestId });
-    const prev = `${cur.rows[0].full_name} (${cur.rows[0].badge})`;
-    await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → No driver${note}`, before: [["Driver", prev]], after: [["Driver", "No driver"]], actor: { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` } });
-  });
+async function endDriverAssignment(c, principal, id, requestId, { endReason = "unassigned", note = "", employeeId = null } = {}) {
+  const asset = await lockAsset(c, id);
+  const cur = await c.query(
+    "SELECT da.id, da.employee_id, e.badge, e.full_name FROM driver_assignments da JOIN employees e ON e.id = da.employee_id WHERE da.asset_id = $1 AND da.ended_at IS NULL FOR UPDATE OF da",
+    [id]
+  );
+  if (!cur.rows[0]) return false;
+  if (employeeId && cur.rows[0].employee_id !== employeeId) return false;
+  await c.query("UPDATE driver_assignments SET ended_at = now(), ended_by_user_id = $2, end_reason = $3 WHERE id = $1", [cur.rows[0].id, principal.userId, endReason]);
+  await audit.record(c, { actor: audit.actorOf(principal), action: "asset.driver_unassigned", entityType: "asset", entityId: id, entityLabel: asset.asset_no, before: { driver: `${cur.rows[0].badge} ${cur.rows[0].full_name}` }, after: { driver: null }, requestId });
+  const prev = `${cur.rows[0].full_name} (${cur.rows[0].badge})`;
+  await fms.createTask(c, { type: "driver", assetId: id, what: `${prev} → No driver${note}`, before: [["Driver", prev]], after: [["Driver", "No driver"]], actor: { userId: principal.userId, label: `Changed by ${audit.actorOf(principal).label}` } });
+  return true;
+}
+
+/** End the current driver assignment. endReason "duplicate_cancelled" when done from Duplicate Drivers (CR-11). */
+async function unassignDriver(principal, id, requestId, opts = {}) {
+  await db.withTransaction((c) => endDriverAssignment(c, principal, id, requestId, opts));
   return get(id, principal);
 }
 
-module.exports = { list, exportRows, get, setDepartment, assignDriver, unassignDriver };
+module.exports = { list, exportRows, get, setDepartment, assignDriver, unassignDriver, endDriverAssignment };
